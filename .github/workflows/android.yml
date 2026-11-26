@@ -38,20 +38,33 @@ jobs:
 
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           p = Path("android/app/build.gradle.kts")
           if not p.exists():
-              raise SystemExit("Gradle file was not created")
+              p = Path("android/app/build.gradle")
+
+          if not p.exists():
+              raise SystemExit("Gradle file not found")
 
           s = p.read_text()
-          s = s.replace(
-              "compileSdk = flutter.compileSdkVersion",
-              "compileSdk = 36"
+
+          s, count = re.subn(
+              r'compileSdk\s*=\s*[^ \n]+',
+              'compileSdk = 36',
+              s
           )
+
+          if count == 0:
+              raise SystemExit("compileSdk setting not found")
+
           p.write_text(s)
 
-          print("Android compile SDK configured:")
-          print([x.strip() for x in s.splitlines() if "compileSdk" in x])
+          print("UPDATED FILE:", p)
+          print("COMPILE SDK:", [
+              line.strip() for line in s.splitlines()
+              if "compileSdk" in line
+          ])
           PY
 
           flutter pub get
