@@ -30,23 +30,43 @@ jobs:
           PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Build APK
+            - name: Build APK
         run: |
           cd "$PROJECT_DIR"
 
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
-          p = Path("android/app/build.gradle.kts")
-          s = p.read_text()
-          s = s.replace(
-              "compileSdk = flutter.compileSdkVersion",
-              "compileSdk = 36"
+          files = list(Path(".").rglob("build.gradle.kts"))
+          files += list(Path(".").rglob("build.gradle"))
+
+          target = next(
+              (f for f in files if f.parent.name == "app"),
+              None
           )
-          p.write_text(s)
 
-          print("Android compileSdk set to 36")
-          print([x for x in s.splitlines() if "compileSdk" in x])
+          if target is None:
+              raise SystemExit("Android app Gradle file not found")
+
+          s = target.read_text()
+
+          s = re.sub(
+              r'compileSdk\s*=\s*flutter\.compileSdkVersion',
+              'compileSdk = 36',
+              s
+          )
+
+          s = re.sub(
+              r'compileSdk\s+flutter\.compileSdkVersion',
+              'compileSdk 36',
+              s
+          )
+
+          target.write_text(s)
+
+          print("Updated:", target)
+          print([line.strip() for line in s.splitlines() if "compileSdk" in line])
           PY
 
           flutter pub get
