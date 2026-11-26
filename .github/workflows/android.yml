@@ -30,7 +30,7 @@ jobs:
           PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-            - name: Build APK
+      - name: Build APK
         run: |
           cd "$PROJECT_DIR"
 
