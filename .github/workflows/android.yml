@@ -33,22 +33,22 @@ jobs:
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
-          flutter create --platforms=android --project-name neon_music .
+
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("android/settings.gradle.kts")
+
+          p = Path("android/app/build.gradle.kts")
           s = p.read_text()
           s = s.replace(
-              "repositories {",
-              "repositories {\n        maven { url = uri(\"https://maven-central.storage-download.googleapis.com/maven2\") }"
+              "compileSdk = flutter.compileSdkVersion",
+              "compileSdk = 36"
           )
           p.write_text(s)
 
-          app = Path("android/app/build.gradle.kts")
-          a = app.read_text()
-          a = a.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
-          app.write_text(a)
+          print("Android compileSdk set to 36")
+          print([x for x in s.splitlines() if "compileSdk" in x])
           PY
+
           flutter pub get
           flutter build apk --release
 
