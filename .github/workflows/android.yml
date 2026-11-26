@@ -40,11 +40,11 @@ jobs:
           s = p.read_text()
           s = s.replace(
               "repositories {",
-              'repositories {\n        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }',
-              1
+              "repositories {\n        maven { url = uri(\"https://maven-central.storage-download.googleapis.com/maven2\") }"
           )
           p.write_text(s)
-                    app = Path("android/app/build.gradle.kts")
+
+          app = Path("android/app/build.gradle.kts")
           a = app.read_text()
           a = a.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
           app.write_text(a)
