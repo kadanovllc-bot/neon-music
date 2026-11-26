@@ -44,6 +44,10 @@ jobs:
               1
           )
           p.write_text(s)
+                    app = Path("android/app/build.gradle.kts")
+          a = app.read_text()
+          a = a.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
+          app.write_text(a)
           PY
           flutter pub get
           flutter build apk --release
