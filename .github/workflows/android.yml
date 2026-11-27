@@ -29,6 +29,7 @@ jobs:
           unzip -q NEON_MUSIC_with_APK_build.zip -d project
           PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project directory: $PROJECT_DIR"
 
       - name: Build APK
         run: |
@@ -56,18 +57,43 @@ jobs:
           )
 
           if count == 0:
-              raise SystemExit("compileSdk setting not found")
+              s, count = re.subn(
+                  r'compileSdkVersion\s+[^ \n]+',
+                  'compileSdkVersion 36',
+                  s
+              )
+
+          if count == 0:
+              raise SystemExit("App compileSdk setting not found")
 
           p.write_text(s)
-
-          print("UPDATED FILE:", p)
-          print("COMPILE SDK:", [
-              line.strip() for line in s.splitlines()
-              if "compileSdk" in line
-          ])
+          print("APP COMPILE SDK SET TO 36")
           PY
 
           flutter pub get
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          cache = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
+          changed = 0
+
+          for p in cache.glob("*/android/build.gradle*"):
+              s = p.read_text()
+              new = re.sub(
+                  r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)([^\s;]+)',
+                  r'\g<1>36',
+                  s
+              )
+              if new != s:
+                  p.write_text(new)
+                  changed += 1
+                  print("UPDATED:", p)
+
+          print("PLUGIN FILES UPDATED:", changed)
+          PY
+
           flutter build apk --release
 
       - name: Upload APK
@@ -75,3 +101,4 @@ jobs:
         with:
           name: NEON-MUSIC-APK
           path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
