@@ -253,7 +253,7 @@ class _EfirHomeState extends State<EfirHome>{
  void switchTab(int value){Navigator.of(context).pop();setState(()=>tab=value);}
  Future<void> add() async {
   try {
-   final result=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true,withReadStream:true,withData:true);
+   final result=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true,withReadStream:true,withData:false);
    if(result==null)return;
    final directory=await getApplicationDocumentsDirectory();
    final musicDirectory=Directory('${directory.path}${Platform.pathSeparator}efir_music');
