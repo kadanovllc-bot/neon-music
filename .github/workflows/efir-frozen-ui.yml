@@ -35,66 +35,7 @@ jobs:
           PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
           test -n "$PROJECT_DIR"
           test -f "$PROJECT_DIR/lib/main.dart"
-          # Keep the approved UI intact, but never let audio-service startup
-          # prevent Flutter from displaying the first screen indefinitely.
-          python3 - "$PROJECT_DIR/lib/main.dart" <<'PY'
-          from pathlib import Path
-          import sys
-
-          path = Path(sys.argv[1])
-          source = path.read_text()
-          old = """Future<void> main() async {
-            WidgetsFlutterBinding.ensureInitialized();
-            await JustAudioBackground.init(
-              androidNotificationChannelId: 'ru.efir.music.playback',
-              androidNotificationChannelName: 'Эфир — воспроизведение',
-              androidNotificationChannelDescription: 'Управление музыкой и подкастами',
-              androidNotificationOngoing: true,
-              androidStopForegroundOnPause: true,
-            );
-
-            // Configure Android/iOS audio focus for music playback and interruptions.
-            final session = await AudioSession.instance;
-            await session.configure(const AudioSessionConfiguration.music());
-
-            runApp(const NeonMusicApp());
-          }"""
-          new = """Future<void> main() async {
-            WidgetsFlutterBinding.ensureInitialized();
-
-            // Bound platform-plugin startup so a device-specific audio error
-            // cannot leave the user staring at a black screen forever.
-            try {
-              await JustAudioBackground.init(
-                androidNotificationChannelId: 'ru.efir.music.playback',
-                androidNotificationChannelName: 'Эфир — воспроизведение',
-                androidNotificationChannelDescription: 'Управление музыкой и подкастами',
-                androidNotificationOngoing: true,
-                androidStopForegroundOnPause: true,
-              ).timeout(const Duration(seconds: 12));
-            } catch (error, stackTrace) {
-              debugPrint('Эфир: audio background init failed: $error');
-              debugPrintStack(stackTrace: stackTrace);
-            }
-
-            try {
-              final session = await AudioSession.instance
-                  .timeout(const Duration(seconds: 8));
-              await session.configure(const AudioSessionConfiguration.music())
-                  .timeout(const Duration(seconds: 8));
-            } catch (error, stackTrace) {
-              debugPrint('Эфир: audio session setup failed: $error');
-              debugPrintStack(stackTrace: stackTrace);
-            }
-
-            // Always start the app UI, even if optional audio setup failed.
-            runApp(const NeonMusicApp());
-          }"""
-          if old not in source:
-              raise SystemExit("Expected startup block was not found; refusing to alter source.")
-          path.write_text(source.replace(old, new, 1))
-          print("Applied guarded audio startup; UI widgets and layout were not changed.")
-          PY
+          # The checked-in restored UI already has bounded audio startup.
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           cd "$PROJECT_DIR"
           sha256sum lib/main.dart | tee "$RUNNER_TEMP/efir-main-before.sha"
