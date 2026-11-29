@@ -42,7 +42,14 @@ jobs:
           s = p.read_text()
           replacement = """Future<void> main() async {
             WidgetsFlutterBinding.ensureInitialized();
-            // Audio plugins must not be allowed to hold the native splash screen forever.
+            // Render the app first. Audio service setup must never block the first frame.
+            runApp(const NeonMusicApp());
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _initializeAudio();
+            });
+          }
+
+          Future<void> _initializeAudio() async {
             try {
               await JustAudioBackground.init(
                 androidNotificationChannelId: 'ru.efir.music.playback',
@@ -58,7 +65,6 @@ jobs:
               debugPrint('Эфир: audio initialization failed: $error');
               debugPrintStack(stackTrace: stack);
             }
-            runApp(const NeonMusicApp());
           }
 
           """
@@ -72,7 +78,7 @@ jobs:
           if count != 1:
               raise SystemExit("Could not locate main() startup block")
           p.write_text(s)
-          print("Startup guard applied: app UI will launch even if audio setup fails.")
+          print("Startup fixed: Flutter UI renders before audio initialization.")
           PY
 
       - name: Prepare Android project
