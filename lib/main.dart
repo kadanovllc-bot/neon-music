@@ -902,6 +902,15 @@ class _ChatsPageState extends State<ChatsPage> {
     await _saveChats();
   }
 
+  Future<void> _clearSelectedHistories() async {
+    if(selectedChats.isEmpty)return;
+    final count=selectedChats.length;
+    final ok=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Очистить историю?',style:TextStyle(color:ink,fontSize:14)),content:Text('История выбранных чатов ($count) будет очищена. Сами чаты останутся в списке.',style:TextStyle(color:muted,fontSize:10)),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,true),child:Text('Очистить',style:TextStyle(color:teal)))]));
+    if(ok!=true)return;
+    setState((){for(final name in selectedChats){chats[name]?.clear();unreadCounts[name]=0;}});
+    await _saveChats();
+  }
+
   Future<void> _setSelectedRead(bool read) async {
     for(final name in selectedChats){unreadCounts[name]=read?0:((chats[name]??<String>[]).where((m)=>!m.startsWith('Вы: ')).length.clamp(1,9999).toInt());}
     await _saveChats();if(mounted)setState((){});
@@ -1195,7 +1204,7 @@ class _ChatsPageState extends State<ChatsPage> {
                 IconButton(tooltip:'Прочитано',onPressed:()=>_setSelectedRead(true),icon:Icon(Icons.mark_email_read_outlined,color:teal,size:21)),
                 IconButton(tooltip:'Закрепить / открепить',onPressed:_toggleSelectedPin,icon:Icon(Icons.push_pin_outlined,color:teal,size:21)),
                 IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedChats,icon:Icon(Icons.delete_outline,color:Colors.redAccent,size:21)),
-                PopupMenuButton<String>(onSelected:(v){if(v=='all')setState(()=>selectedChats.addAll(visibleChats));if(v=='unread')_setSelectedRead(false);},itemBuilder:(_)=>[PopupMenuItem(value:'all',child:Text('Выбрать все')),PopupMenuItem(value:'unread',child:Text('Отметить непрочитанным'))]),
+                PopupMenuButton<String>(onSelected:(v){if(v=='all')setState(()=>selectedChats.addAll(visibleChats));if(v=='unread')_setSelectedRead(false);if(v=='clear')_clearSelectedHistories();},itemBuilder:(_)=>[PopupMenuItem(value:'all',child:Text('Выбрать все')),PopupMenuItem(value:'unread',child:Text('Отметить непрочитанным')),PopupMenuItem(value:'clear',child:Text('Очистить историю'))]),
               ]else ...[
                 IconButton(tooltip:'Поделиться историей',onPressed:_shareStory,icon:Icon(Icons.add_circle_outline_rounded,color:teal,size:23)),
                 IconButton(tooltip:'Создать группу',onPressed:_createGroup,icon:Icon(Icons.group_add_outlined,color:teal,size:22)),
