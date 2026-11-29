@@ -9,6 +9,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:xml/xml.dart';
 
 const _bg=Color(0xFFD8DADB),_surface=Color(0xFFF0F2F3),_tile=Color(0xFFE8ECEE),_ink=Color(0xFF203643),_muted=Color(0xFF788991),_teal=Color(0xFF5B858B);
+extension _FirstOrNull<T> on Iterable<T> { T? get firstOrNull => isEmpty ? null : first; }
 
 class PodcastShow {
  final String title,author,feedUrl,artwork,genre;
