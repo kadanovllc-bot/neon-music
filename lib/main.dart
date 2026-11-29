@@ -293,7 +293,7 @@ class _EfirHomeState extends State<EfirHome>{
   final pages=<Widget>[
    CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
    PodcastsPage(onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),ShortsPage(),ChatsPage(),
-   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
+   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
   return Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
@@ -1162,18 +1162,164 @@ class _ChatPageState2 extends State<ChatPage> {
 }
 
 class ProfilePage extends StatelessWidget{
- final int trackCount,favoriteCount;final VoidCallback onSettings,onPlaylists;
- ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists});
- @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.fromLTRB(18,8,18,15),children:[
-  Align(alignment:Alignment.centerRight,child:GestureDetector(onTap:onSettings,child:Glyph('settings',color:teal,size:18))),
-  SizedBox(height:4),Center(child:ClipOval(child:Cover('assets/mountain_cover.jpg',size:76,radius:50))),SizedBox(height:8),
+ final int trackCount,favoriteCount;
+ final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio;
+ ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio});
+ @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.fromLTRB(18,12,18,24),children:[
+  Center(child:ClipOval(child:Cover('assets/mountain_cover.jpg',size:76,radius:50))),SizedBox(height:8),
   Center(child:Text('Eugeni Che',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),Center(child:Text('● В сети',style:TextStyle(color:teal,fontSize:9))),
-  SizedBox(height:22),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[_stat('247','Треков'),_stat(favoriteCount==0?'128':favoriteCount.toString(),'Избранное'),_stat('12','Друзей')]),
-  SizedBox(height:18),_menu('list','Мои плейлисты',onPlaylists),_menu('trophy','Достижения',onSettings),_menu('settings','Настройки',onSettings),_menu('bell','Уведомления',onSettings),_menu('info','О приложении',onSettings),
+  SizedBox(height:20),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[_stat(trackCount.toString(),'Треков'),_stat(favoriteCount.toString(),'Избранное'),_stat('12','Друзей')]),
+  Section('МОЯ БИБЛИОТЕКА'),
+  _menu('list','Мои плейлисты',onPlaylists),
+  _menu('heart','Избранное',onPlaylists),
+  Section('МОЙ КОНТЕНТ'),
+  _menu('shorts','Мои Shorts',onStudio),
+  _menu('music','Моя музыка',onStudio),
+  _menu('mic','Мои подкасты',onStudio),
+  _menu('group','Мои группы и чаты',onStudio),
+  Section('БИЗНЕС И ПРОДВИЖЕНИЕ'),
+  CardSurface(child:InkWell(onTap:onStudio,child:Row(children:[
+   Container(width:42,height:42,decoration:BoxDecoration(color:teal.withOpacity(.12),borderRadius:BorderRadius.circular(11)),child:Center(child:Glyph('compose',color:teal,size:20))),
+   SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text('Эфир — Студия',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)),
+    SizedBox(height:3),Text('Создание контента, продвижение и реклама',style:TextStyle(color:muted,fontSize:9)),
+   ])),Glyph('chevron',color:muted,size:14),
+  ]))),
+  _menu('trophy','Статистика и доходы',onStudio),
+  Section('НАСТРОЙКИ'),
+  _menu('settings','Общие настройки',onSettings),
+  _menu('shorts','Настройки Shorts',onShortsSettings),
+  _menu('music','Настройки музыки и подкастов',onSettings),
+  _menu('chat','Настройки чатов',onSettings),
+  _menu('bell','Уведомления',onSettings),
+  _menu('lock','Конфиденциальность',onSettings),
+  Section('О ПРИЛОЖЕНИИ'),
+  _menu('info','О приложении',onSettings),
  ]);
  Widget _stat(String n,String t)=>Column(children:[Text(n,style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700)),Text(t,style:TextStyle(color:muted,fontSize:9))]);
- Widget _menu(String i,String t,VoidCallback f)=>InkWell(onTap:f,child:Padding(padding:EdgeInsets.symmetric(vertical:11,horizontal:3),child:Row(children:[Glyph(i,color:teal,size:16),SizedBox(width:15),Expanded(child:Text(t,style:TextStyle(color:ink,fontSize:11))),Glyph('chevron',color:muted,size:13)])));
+ Widget _menu(String i,String t,VoidCallback f)=>InkWell(onTap:f,child:Padding(padding:EdgeInsets.symmetric(vertical:10,horizontal:3),child:Row(children:[Glyph(i,color:teal,size:16),SizedBox(width:13),Expanded(child:Text(t,style:TextStyle(color:ink,fontSize:10.5))),Glyph('chevron',color:muted,size:13)])));
 }
+
+class EfirStudioPage extends StatefulWidget{
+ const EfirStudioPage({super.key});
+ @override State<EfirStudioPage> createState()=>_EfirStudioPageState();
+}
+class _EfirStudioPageState extends State<EfirStudioPage>{
+ final List<Map<String,dynamic>> drafts=[];
+ @override void initState(){super.initState();_load();}
+ Future<void> _load() async {
+  try{
+   final p=await SharedPreferences.getInstance();
+   final raw=p.getString('efir_studio_drafts_v1');
+   if(raw!=null){final data=jsonDecode(raw) as List;drafts.addAll(data.map((e)=>Map<String,dynamic>.from(e as Map)));}
+  }catch(e){debugPrint('Studio drafts read: $e');}
+  if(mounted)setState((){});
+ }
+ Future<void> _saveDraft(Map<String,dynamic> draft) async {
+  drafts.insert(0,draft);
+  final p=await SharedPreferences.getInstance();
+  await p.setString('efir_studio_drafts_v1',jsonEncode(drafts));
+  if(mounted)setState((){});
+ }
+ Future<void> _createDraft(String category,{bool advertiser=false}) async {
+  final title=TextEditingController();
+  final description=TextEditingController();
+  final budget=TextEditingController();
+  String? mediaPath;
+  final result=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,refresh)=>AlertDialog(
+   backgroundColor:surface,
+   title:Text(advertiser?'Новая рекламная кампания':'Новый материал: '+category,style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:title,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:advertiser?'Название кампании':'Название',labelStyle:TextStyle(color:muted,fontSize:10))),
+    TextField(controller:description,maxLines:3,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'Описание и детали',labelStyle:TextStyle(color:muted,fontSize:10))),
+    if(advertiser)TextField(controller:budget,keyboardType:TextInputType.number,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'Планируемый бюджет (не списывается)',labelStyle:TextStyle(color:muted,fontSize:10))),
+    if(category=='Shorts')Padding(padding:EdgeInsets.only(top:10),child:OutlinedButton.icon(
+     onPressed:()async{final f=await FilePicker.platform.pickFiles(type:FileType.video,allowMultiple:false);if(f!=null){mediaPath=f.files.single.path;refresh((){});}},
+     icon:Glyph('plus',color:teal,size:15),label:Text(mediaPath==null?'Выбрать видео':'Видео выбрано',style:TextStyle(color:teal,fontSize:10)))),
+    if(mediaPath!=null)Text(mediaPath!.split(Platform.pathSeparator).last,style:TextStyle(color:muted,fontSize:9)),
+   ])),
+   actions:[
+    TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text('Отмена',style:TextStyle(color:muted))),
+    TextButton(onPressed:()=>Navigator.pop(dialogContext,true),child:Text('Сохранить черновик',style:TextStyle(color:teal))),
+   ],
+  )));
+  if(result==true&&title.text.trim().isNotEmpty){
+   await _saveDraft({'category':category,'title':title.text.trim(),'description':description.text.trim(),'budget':budget.text.trim(),'mediaPath':mediaPath??'','advertiser':advertiser,'createdAt':DateTime.now().toIso8601String(),'status':'Черновик'});
+  }
+  title.dispose();description.dispose();budget.dispose();
+ }
+ Widget _tile(String icon,String title,String subtitle,VoidCallback onTap)=>Padding(padding:EdgeInsets.only(bottom:8),child:CardSurface(child:InkWell(onTap:onTap,child:Row(children:[
+  Container(width:40,height:40,decoration:BoxDecoration(color:teal.withOpacity(.12),borderRadius:BorderRadius.circular(10)),child:Center(child:Glyph(icon,color:teal,size:19))),
+  SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),SizedBox(height:3),Text(subtitle,style:TextStyle(color:muted,fontSize:9))])),Glyph('chevron',color:muted,size:14),
+ ])))));
+ void _showDrafts()=>showModalBottomSheet(context:context,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(_)=>SafeArea(child:ListView(padding:EdgeInsets.all(18),shrinkWrap:true,children:[
+  Text('Мои материалы',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
+  if(drafts.isEmpty)Padding(padding:EdgeInsets.only(top:20),child:Text('Пока нет сохранённых черновиков.',style:TextStyle(color:muted,fontSize:10))),
+  ...drafts.map((d)=>ListTile(dense:true,leading:Glyph(d['advertiser']==true?'compose':'list',color:teal,size:17),title:Text((d['title']??'Без названия').toString(),style:TextStyle(color:ink,fontSize:10)),subtitle:Text(d['category'].toString()+' · Черновик',style:TextStyle(color:muted,fontSize:9))))
+ ])));
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Эфир — Студия',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:EdgeInsets.fromLTRB(18,8,18,24),children:[
+   CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text('Единое пространство для авторов и рекламодателей',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)),
+    SizedBox(height:5),Text('Готовьте публикации и рекламные кампании. Сейчас материалы сохраняются как черновики на этом устройстве.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
+   ])),
+   Section('ИНСТРУМЕНТЫ АВТОРА'),
+   _tile('shorts','Создать Shorts','Выбрать видео и сохранить черновик',()=>_createDraft('Shorts')),
+   _tile('music','Продвижение музыки','Релизы, треки и плейлисты',()=>_createDraft('Музыка')),
+   _tile('mic','Продвижение подкаста','Выпуски и спонсорские интеграции',()=>_createDraft('Подкасты')),
+   _tile('group','Группы и чаты','Сообщества и рекламные размещения',()=>_createDraft('Группы и чаты')),
+   Section('КАБИНЕТ РЕКЛАМОДАТЕЛЯ'),
+   _tile('compose','Создать рекламную кампанию','Подготовить размещение и бюджет',()=>_createDraft('Реклама',advertiser:true)),
+   _tile('list','Мои кампании','Черновики и подготовленные заявки',_showDrafts),
+   Section('ПЛАТЕЖИ И МОНЕТИЗАЦИЯ'),
+   CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[Glyph('info',color:teal,size:17),SizedBox(width:8),Expanded(child:Text('Платные тарифы, рекламный бюджет и выплаты подключим отдельным этапом.',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600)))]),
+    SizedBox(height:5),Text('Сейчас оплата и фактический запуск рекламы не выполняются. Здесь можно подготовить и сохранить черновики.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
+   ])),
+  ]),
+ );
+}
+
+class ShortsSettingsPage extends StatefulWidget{
+ const ShortsSettingsPage({super.key});
+ @override State<ShortsSettingsPage> createState()=>_ShortsSettingsPageState();
+}
+class _ShortsSettingsPageState extends State<ShortsSettingsPage>{
+ final Map<String,bool> values={'shorts_autoplay':true,'shorts_wifi_only':false,'shorts_data_saver':false,'shorts_recommendations':true,'shorts_comments':true,'shorts_notifications':true};
+ @override void initState(){super.initState();_load();}
+ Future<void> _load() async {
+  final p=await SharedPreferences.getInstance();
+  for(final k in values.keys){values[k]=p.getBool('efir_'+k)??values[k]!;}
+  if(mounted)setState((){});
+ }
+ Future<void> _set(String key,bool v) async {
+  setState(()=>values[key]=v);
+  final p=await SharedPreferences.getInstance();
+  await p.setBool('efir_'+key,v);
+ }
+ Widget _toggle(String key,String title,String subtitle)=>SwitchListTile(contentPadding:EdgeInsets.symmetric(horizontal:10),activeColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(title,style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600)),subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:8.5)));
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки Shorts',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:EdgeInsets.fromLTRB(18,8,18,24),children:[
+   Section('ВОСПРОИЗВЕДЕНИЕ'),
+   CardSurface(child:Column(children:[
+    _toggle('shorts_autoplay','Автоматическое воспроизведение','Для будущей видеоленты'),
+    _toggle('shorts_wifi_only','Только по Wi-Fi','Не загружать видео через мобильную сеть'),
+    _toggle('shorts_data_saver','Экономия трафика','Предпочитать уменьшенное качество видео'),
+   ])),
+   Section('ЛЕНТА И РЕКОМЕНДАЦИИ'),
+   CardSurface(child:_toggle('shorts_recommendations','Персональные рекомендации','Учитывать интересы при подборе видео')),
+   Section('ОБЩЕНИЕ И УВЕДОМЛЕНИЯ'),
+   CardSurface(child:Column(children:[
+    _toggle('shorts_comments','Разрешить комментарии','Настройка для будущих публикаций'),
+    _toggle('shorts_notifications','Уведомления Shorts','Новые реакции и комментарии'),
+   ])),
+   Padding(padding:EdgeInsets.only(top:12),child:Text('Настройки сохраняются на устройстве. Часть параметров начнёт влиять на работу Shorts после подключения видеоплатформы.',style:TextStyle(color:muted,fontSize:9,height:1.4))),
+  ]),
+ );
+}
+
 class SettingsPage extends StatefulWidget{
  final ValueChanged<int> onTabChanged;
  final AudioPlayer audio;
