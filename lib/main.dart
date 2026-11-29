@@ -912,93 +912,218 @@ class ChatPage extends StatefulWidget {
   final String name;
   final List<String> messages;
   final ValueChanged<String> onSend;
-  ChatPage({super.key, required this.name, required this.messages, required this.onSend});
+  final VoidCallback? onChanged;
+  const ChatPage({super.key, required this.name, required this.messages, required this.onSend, this.onChanged});
   @override
   State<ChatPage> createState() => _ChatPageState2();
 }
 
 class _ChatPageState2 extends State<ChatPage> {
   final input = TextEditingController();
+  final Map<int, String> reactions = {};
+  String? replyTo;
+  int? pinnedIndex;
+  bool mutedChat = false, compactMode = false;
+
+  String get _settingsKey => 'efir_chat_settings_' + widget.name.hashCode.toString();
+
   @override
-  void dispose() {
-    input.dispose();
-    super.dispose();
+  void initState() { super.initState(); _loadSettings(); }
+
+  Future<void> _loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      pinnedIndex = prefs.getInt(_settingsKey + '_pin');
+      mutedChat = prefs.getBool(_settingsKey + '_muted') ?? false;
+      compactMode = prefs.getBool(_settingsKey + '_compact') ?? false;
+    });
+  }
+
+  Future<void> _saveSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (pinnedIndex == null) { await prefs.remove(_settingsKey + '_pin'); }
+    else { await prefs.setInt(_settingsKey + '_pin', pinnedIndex!); }
+    await prefs.setBool(_settingsKey + '_muted', mutedChat);
+    await prefs.setBool(_settingsKey + '_compact', compactMode);
+  }
+
+  @override
+  void dispose() { input.dispose(); super.dispose(); }
+
+  void _changed() => widget.onChanged?.call();
+
+  void _send() {
+    final value = input.text.trim();
+    if (value.isEmpty) return;
+    widget.onSend(replyTo == null ? value : '↪ Ответ на: ' + replyTo! + '\n' + value);
+    input.clear();
+    setState(() => replyTo = null);
+    _changed();
+  }
+
+  Future<void> _attachFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(withData: false);
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      final size = file.size > 0 ? ' · ' + (file.size / 1024).toStringAsFixed(0) + ' КБ' : '';
+      final path = file.path == null ? '' : '\n' + file.path!;
+      widget.onSend('📎 ' + file.name + size + path);
+      _changed();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Не удалось прикрепить файл.')));
+      debugPrint('Эфир chat attachment: $e');
+    }
+  }
+
+  Widget _actionTile(BuildContext sheet, String value, IconData icon, String title) => ListTile(
+    dense: true, leading: Icon(icon, color: teal, size: 19),
+    title: Text(title, style: TextStyle(color: ink, fontSize: 11)),
+    onTap: () => Navigator.pop(sheet, value),
+  );
+
+  Future<void> _messageActions(int index) async {
+    if (index < 0 || index >= widget.messages.length) return;
+    final message = widget.messages[index];
+    final action = await showModalBottomSheet<String>(
+      context: context, backgroundColor: surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.all(14), child: Text(message.split('\n').first, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600))),
+        _actionTile(sheet, 'reply', Icons.reply_rounded, 'Ответить'),
+        _actionTile(sheet, 'copy', Icons.copy_rounded, 'Копировать'),
+        _actionTile(sheet, 'edit', Icons.edit_outlined, 'Изменить'),
+        _actionTile(sheet, 'forward', Icons.forward_rounded, 'Переслать'),
+        _actionTile(sheet, 'react', Icons.add_reaction_outlined, 'Поставить реакцию'),
+        _actionTile(sheet, 'pin', Icons.push_pin_outlined, pinnedIndex == index ? 'Открепить' : 'Закрепить'),
+        _actionTile(sheet, 'delete', Icons.delete_outline, 'Удалить'),
+      ])),
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'reply': setState(() => replyTo = message.split('\n').last); break;
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: message));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
+        break;
+      case 'edit':
+        final controller = TextEditingController(text: message);
+        final edited = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
+          backgroundColor: surface, title: Text('Изменить сообщение', style: TextStyle(color: ink, fontSize: 14)),
+          content: TextField(controller: controller, autofocus: true, maxLines: 4, style: TextStyle(color: ink, fontSize: 12)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog), child: Text('Отмена', style: TextStyle(color: muted))),
+            TextButton(onPressed: () => Navigator.pop(dialog, controller.text.trim()), child: Text('Сохранить', style: TextStyle(color: teal))),
+          ],
+        ));
+        controller.dispose();
+        if (edited != null && edited.isNotEmpty) { setState(() => widget.messages[index] = edited); _changed(); }
+        break;
+      case 'forward': await Share.share(message, subject: 'Сообщение из Эфира'); break;
+      case 'react':
+        final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
+          child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25))).toList())),
+        ));
+        if (emoji != null) setState(() => reactions[index] = emoji);
+        break;
+      case 'pin': setState(() => pinnedIndex = pinnedIndex == index ? null : index); await _saveSettings(); break;
+      case 'delete':
+        final ok = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+          backgroundColor: surface, title: Text('Удалить сообщение?', style: TextStyle(color: ink, fontSize: 14)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text('Отмена', style: TextStyle(color: muted))),
+            TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Удалить', style: TextStyle(color: Colors.redAccent))),
+          ],
+        ));
+        if (ok == true) {
+          setState(() {
+            widget.messages.removeAt(index); reactions.remove(index);
+            if (pinnedIndex == index) pinnedIndex = null;
+            else if (pinnedIndex != null && pinnedIndex! > index) pinnedIndex = pinnedIndex! - 1;
+          });
+          await _saveSettings(); _changed();
+        }
+        break;
+    }
+  }
+
+  Future<void> _openChatSettings() async {
+    await showModalBottomSheet<void>(context: context, backgroundColor: surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (sheet) => StatefulBuilder(builder: (sheet, refresh) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Настройки чата', style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w700)),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Без уведомлений', style: TextStyle(color: ink, fontSize: 11)), value: mutedChat, activeColor: teal, onChanged: (v) { setState(() => mutedChat = v); refresh(() {}); _saveSettings(); }),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Компактные сообщения', style: TextStyle(color: ink, fontSize: 11)), value: compactMode, activeColor: teal, onChanged: (v) { setState(() => compactMode = v); refresh(() {}); _saveSettings(); }),
+          ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: const Icon(Icons.cleaning_services_outlined, color: Colors.redAccent, size: 18), title: const Text('Очистить историю', style: TextStyle(color: Colors.redAccent, fontSize: 11)), onTap: () async {
+            final ok = await showDialog<bool>(context: sheet, builder: (d) => AlertDialog(backgroundColor: surface,
+              title: Text('Очистить переписку?', style: TextStyle(color: ink, fontSize: 14)),
+              content: Text('Все сообщения этого чата будут удалены на этом устройстве.', style: TextStyle(color: muted, fontSize: 11)),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Отмена', style: TextStyle(color: muted))),
+                TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Очистить', style: TextStyle(color: Colors.redAccent))),
+              ]));
+            if (ok == true) { setState(() { widget.messages.clear(); pinnedIndex = null; reactions.clear(); }); await _saveSettings(); _changed(); if (mounted) Navigator.pop(sheet); }
+          }),
+          Text('Настройки применяются на этом устройстве.', style: TextStyle(color: muted, fontSize: 9)),
+        ]),
+      ))),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final pinned = pinnedIndex != null && pinnedIndex! < widget.messages.length ? widget.messages[pinnedIndex!] : null;
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: Glyph('back', size: 18),
-        ),
-        title: Text(widget.name, style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700)),
+      appBar: AppBar(backgroundColor: bg, elevation: 0,
+        leading: IconButton(onPressed: () => Navigator.pop(context), icon: Glyph('back', size: 18)),
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.name, style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700)),
+          Text(mutedChat ? 'Уведомления отключены' : 'Локальный чат', style: TextStyle(color: muted, fontSize: 9)),
+        ]),
+        actions: [IconButton(onPressed: _openChatSettings, icon: Icon(Icons.tune_rounded, color: teal, size: 19))],
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.all(14),
-              children: widget.messages.map<Widget>((message) {
-                return Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    margin: EdgeInsets.only(bottom: 7),
-                    padding: EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(11)),
-                    child: Text(message, style: TextStyle(color: ink, fontSize: 11)),
-                  ),
-                );
-              }).toList(),
+      body: Column(children: [
+        if (pinned != null) Material(color: tile, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), child: Row(children: [
+          Icon(Icons.push_pin, color: teal, size: 15), const SizedBox(width: 8),
+          Expanded(child: Text(pinned, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 10))),
+          IconButton(onPressed: () async { setState(() => pinnedIndex = null); await _saveSettings(); }, icon: Icon(Icons.close, color: muted, size: 15)),
+        ]))),
+        Expanded(child: ListView.builder(padding: const EdgeInsets.all(14), itemCount: widget.messages.length, itemBuilder: (context, index) {
+          final message = widget.messages[index];
+          return GestureDetector(onLongPress: () => _messageActions(index), child: Align(
+            alignment: message.startsWith('Вы: ') ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+              margin: EdgeInsets.only(bottom: compactMode ? 4 : 8),
+              padding: EdgeInsets.all(compactMode ? 8 : 11),
+              decoration: BoxDecoration(color: tile, borderRadius: BorderRadius.circular(13), border: pinnedIndex == index ? Border.all(color: teal, width: 1.2) : null),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Align(alignment: Alignment.centerLeft, child: Text(message, style: TextStyle(color: ink, fontSize: compactMode ? 10 : 11))),
+                if (reactions.containsKey(index)) Padding(padding: const EdgeInsets.only(top: 4), child: Text(reactions[index]!, style: const TextStyle(fontSize: 15))),
+              ]),
             ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(12, 6, 12, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: input,
-                    style: TextStyle(color: ink, fontSize: 11),
-                    decoration: InputDecoration(
-                      hintText: 'Сообщение...',
-                      hintStyle: TextStyle(fontSize: 10, color: muted),
-                      filled: true,
-                      fillColor: surface,
-                      isDense: true,
-                      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(width: 9),
-                GestureDetector(
-                  onTap: () {
-                    final value = input.text.trim();
-                    if (value.isNotEmpty) {
-                      widget.onSend(value);
-                      input.clear();
-                      setState(() {});
-                    }
-                  },
-                  child: CircleAvatar(
-                    radius: 18,
-                    backgroundColor: teal,
-                    child: Glyph('send', color: Colors.white, size: 15),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+          ));
+        })),
+        if (replyTo != null) Container(color: tile, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child: Row(children: [
+          Icon(Icons.reply, color: teal, size: 16), const SizedBox(width: 8),
+          Expanded(child: Text(replyTo!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 10))),
+          IconButton(onPressed: () => setState(() => replyTo = null), icon: Icon(Icons.close, color: muted, size: 15)),
+        ])),
+        Padding(padding: const EdgeInsets.fromLTRB(8, 6, 12, 12), child: Row(children: [
+          IconButton(onPressed: _attachFile, icon: Icon(Icons.attach_file_rounded, color: teal, size: 19)),
+          Expanded(child: TextField(controller: input, minLines: 1, maxLines: 4, style: TextStyle(color: ink, fontSize: 11),
+            decoration: InputDecoration(hintText: 'Сообщение...', hintStyle: TextStyle(fontSize: 10, color: muted), filled: true, fillColor: surface, isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)),
+            onSubmitted: (_) => _send())),
+          const SizedBox(width: 8),
+          GestureDetector(onTap: _send, child: CircleAvatar(radius: 18, backgroundColor: teal, child: Glyph('send', color: Colors.white, size: 15))),
+        ])),
+      ]),
     );
   }
 }
