@@ -341,7 +341,7 @@ class _EfirHomeState extends State<EfirHome>{
    PodcastsPage(audio:audio,onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),ShortsPage(),ChatsPage(),
    ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
-  return WillPopScope(onWillPop:() async { try { await efirPlatformChannel.invokeMethod<bool>('moveTaskToBack'); } catch(e) { debugPrint('Move app to background: $e'); await SystemNavigator.pop(); } return false; },child:Scaffold(body:SafeArea(child:Column(children:[
+  return WillPopScope(onWillPop:() async { try { await efirPlatformChannel.invokeMethod<bool>('moveTaskToBack'); } catch(e) { debugPrint('Move app to background failed; keeping the app open: $e'); } return false; },child:Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
    if(active!=null&&miniPlayerVisible)MiniPlayer(track:active!,audio:audio,onTap:player,onToggle:toggle,onPrevious:()=>skip(-1),onNext:()=>skip(1),onDismiss:()=>setState(()=>miniPlayerVisible=false)),
    BottomBar(index:tab,onChange:(v)=>setState(()=>tab=v)),
