@@ -987,6 +987,78 @@ class _ChatPageState2 extends State<ChatPage> {
 
   void _changed() => widget.onChanged?.call();
 
+  Future<void> _comingSoon(String title, String description) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(title, style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700)),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(description, style: TextStyle(color: muted, fontSize: 11, height: 1.45)),
+          const SizedBox(height: 12),
+          Row(children: [Icon(Icons.info_outline, color: teal, size: 16), const SizedBox(width: 7), Text('Функция появится после подключения сервера.', style: TextStyle(color: teal, fontSize: 9))]),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text('Понятно', style: TextStyle(color: teal)))],
+      ),
+    );
+  }
+
+  Future<void> _openChatTools() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context, backgroundColor: surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.all(15), child: Text('Дополнительные функции', style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700))),
+        _actionTile(sheet, 'search', Icons.search, 'Поиск по переписке'),
+        _actionTile(sheet, 'archive', Icons.archive_outlined, 'Архивировать чат'),
+        _actionTile(sheet, 'group', Icons.group_add_outlined, 'Добавить участников'),
+        _actionTile(sheet, 'media', Icons.photo_library_outlined, 'Общие фото и файлы'),
+        _actionTile(sheet, 'privacy', Icons.lock_outline, 'Приватность и безопасность'),
+        _actionTile(sheet, 'export', Icons.ios_share, 'Экспорт переписки'),
+      ])),
+    );
+    if (!mounted || choice == null) return;
+    const descriptions = {
+      'search': ['Поиск по переписке', 'Здесь будет поиск сообщений, ссылок и файлов внутри этого чата.'],
+      'archive': ['Архив чатов', 'Архивирование и восстановление чатов появится в следующем этапе. Пока переписка остаётся в общем списке.'],
+      'group': ['Участники чата', 'Добавление участников и управление группой требует серверной авторизации.'],
+      'media': ['Общие медиафайлы', 'Здесь будут собраны отправленные фотографии, видео, документы и ссылки.'],
+      'privacy': ['Приватность и безопасность', 'Настройки блокировки, шифрования, скрытия статуса и управления сеансами подключатся вместе с сервером.'],
+      'export': ['Экспорт переписки', 'Экспорт истории чата будет доступен после завершения формата хранения сообщений.'],
+    };
+    final data = descriptions[choice]!;
+    await _comingSoon(data[0], data[1]);
+  }
+
+  Future<void> _voiceMessagePlaceholder() async {
+    await _comingSoon('Голосовые сообщения', 'Кнопка записи будет находиться здесь. Для полноценной отправки голосовых сообщений нужны запись аудио, разрешение микрофона и серверная доставка собеседнику.');
+  }
+
+  Future<void> _callPlaceholder(bool video) async {
+    await _comingSoon(video ? 'Видеозвонок' : 'Аудиозвонок', 'Интерфейс звонка предусмотрен, но соединение между пользователями требует сигнального сервера и WebRTC. Сейчас звонок не будет инициирован.');
+  }
+
+  Future<void> _attachmentOptions() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context, backgroundColor: surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.all(14), child: Text('Прикрепить', style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700))),
+        _actionTile(sheet, 'file', Icons.insert_drive_file_outlined, 'Документ'),
+        _actionTile(sheet, 'photo', Icons.photo_outlined, 'Фото'),
+        _actionTile(sheet, 'video', Icons.videocam_outlined, 'Видео'),
+        _actionTile(sheet, 'location', Icons.location_on_outlined, 'Геопозиция'),
+        _actionTile(sheet, 'music', Icons.music_note_outlined, 'Музыка'),
+      ])),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'file') { await _attachFile(); return; }
+    final labels = {'photo':'Отправка фото', 'video':'Отправка видео', 'location':'Геопозиция', 'music':'Отправка музыки'};
+    await _comingSoon(labels[choice]!, 'Этот тип вложений появится после подключения загрузки медиа. Пока можно прикрепить документ с устройства.');
+  }
+
   void _send() {
     final value = input.text.trim();
     if (value.isEmpty) return;
@@ -1101,7 +1173,13 @@ class _ChatPageState2 extends State<ChatPage> {
               ]));
             if (ok == true) { setState(() { widget.messages.clear(); pinnedIndex = null; reactions.clear(); }); await _saveSettings(); _changed(); if (mounted) Navigator.pop(sheet); }
           }),
-          Text('Настройки применяются на этом устройстве.', style: TextStyle(color: muted, fontSize: 9)),
+          const Divider(height: 18),
+          Text('ДОПОЛНИТЕЛЬНЫЕ НАСТРОЙКИ', style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700)),
+          ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: Icon(Icons.notifications_active_outlined, color: teal, size: 18), title: Text('Звук и вибрация', style: TextStyle(color: ink, fontSize: 11)), onTap: () { Navigator.pop(sheet); _comingSoon('Звук и вибрация', 'Выбор отдельного звука, вибрации и режима уведомлений будет доступен после внедрения системных уведомлений.'); }),
+          ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: Icon(Icons.visibility_outlined, color: teal, size: 18), title: Text('Предпросмотр сообщений', style: TextStyle(color: ink, fontSize: 11)), onTap: () { Navigator.pop(sheet); _comingSoon('Предпросмотр сообщений', 'Здесь появится управление показом текста сообщений в уведомлениях.'); }),
+          ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: Icon(Icons.download_outlined, color: teal, size: 18), title: Text('Автозагрузка медиа', style: TextStyle(color: ink, fontSize: 11)), onTap: () { Navigator.pop(sheet); _comingSoon('Автозагрузка медиа', 'Можно будет выбрать, какие фото, видео и документы загружать автоматически по Wi-Fi или мобильной сети.'); }),
+          ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: Icon(Icons.group_outlined, color: teal, size: 18), title: Text('Права участников', style: TextStyle(color: ink, fontSize: 11)), onTap: () { Navigator.pop(sheet); _comingSoon('Права участников', 'Управление администраторами, приглашениями и разрешениями группы появится для групповых чатов.'); }),
+          Text('Локальные настройки сохраняются на этом устройстве. Серверные функции пока представлены заглушками.', style: TextStyle(color: muted, fontSize: 9)),
         ]),
       ))),
     );
@@ -1118,7 +1196,20 @@ class _ChatPageState2 extends State<ChatPage> {
           Text(widget.name, style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700)),
           Text(mutedChat ? 'Уведомления отключены' : 'Локальный чат', style: TextStyle(color: muted, fontSize: 9)),
         ]),
-        actions: [IconButton(onPressed: _openChatSettings, icon: Icon(Icons.tune_rounded, color: teal, size: 19))],
+        actions: [
+          IconButton(tooltip: 'Поиск', onPressed: () => _comingSoon('Поиск по переписке', 'Здесь появится поиск сообщений по тексту, датам и вложениям.'), icon: Icon(Icons.search_rounded, color: teal, size: 19)),
+          IconButton(tooltip: 'Аудиозвонок', onPressed: () => _callPlaceholder(false), icon: Icon(Icons.call_outlined, color: teal, size: 18)),
+          IconButton(tooltip: 'Видеозвонок', onPressed: () => _callPlaceholder(true), icon: Icon(Icons.videocam_outlined, color: teal, size: 19)),
+          PopupMenuButton<String>(
+            icon: Icon(Icons.more_vert, color: teal, size: 20),
+            color: surface,
+            onSelected: (v) { if (v == 'settings') _openChatSettings(); else _openChatTools(); },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'tools', child: Text('Дополнительные функции', style: TextStyle(color: ink, fontSize: 11))),
+              PopupMenuItem(value: 'settings', child: Text('Настройки чата', style: TextStyle(color: ink, fontSize: 11))),
+            ],
+          ),
+        ],
       ),
       body: Column(children: [
         if (pinned != null) Material(color: tile, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), child: Row(children: [
@@ -1148,13 +1239,14 @@ class _ChatPageState2 extends State<ChatPage> {
           IconButton(onPressed: () => setState(() => replyTo = null), icon: Icon(Icons.close, color: muted, size: 15)),
         ])),
         Padding(padding: const EdgeInsets.fromLTRB(8, 6, 12, 12), child: Row(children: [
-          IconButton(onPressed: _attachFile, icon: Icon(Icons.attach_file_rounded, color: teal, size: 19)),
+          IconButton(onPressed: _attachmentOptions, icon: Icon(Icons.attach_file_rounded, color: teal, size: 19)),
           Expanded(child: TextField(controller: input, minLines: 1, maxLines: 4, style: TextStyle(color: ink, fontSize: 11),
             decoration: InputDecoration(hintText: 'Сообщение...', hintStyle: TextStyle(fontSize: 10, color: muted), filled: true, fillColor: surface, isDense: true,
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)),
             onSubmitted: (_) => _send())),
           const SizedBox(width: 8),
+          IconButton(tooltip: 'Голосовое сообщение', onPressed: _voiceMessagePlaceholder, icon: Icon(Icons.mic_none_rounded, color: teal, size: 20)),
           GestureDetector(onTap: _send, child: CircleAvatar(radius: 18, backgroundColor: teal, child: Glyph('send', color: Colors.white, size: 15))),
         ])),
       ]),
