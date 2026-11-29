@@ -298,14 +298,13 @@ class _EfirHomeState extends State<EfirHome>{
   onEqualizer:()=>open(EqualizerPage(equalizer:efirEqualizer))));
  @override Widget build(BuildContext c){
   final pages=<Widget>[
-   CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
+   CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
    PodcastsPage(onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),ShortsPage(),ChatsPage(),
    ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
   return Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
    if(active!=null&&miniPlayerVisible)MiniPlayer(track:active!,audio:audio,onTap:player,onToggle:toggle,onPrevious:()=>skip(-1),onNext:()=>skip(1),onDismiss:()=>setState(()=>miniPlayerVisible=false)),
-   if(active!=null&&!miniPlayerVisible)Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>setState(()=>miniPlayerVisible=true),icon:Glyph('music',color:teal,size:13),label:Text('Показать мини-плеер',style:TextStyle(color:teal,fontSize:10)))),
    BottomBar(index:tab,onChange:(v)=>setState(()=>tab=v)),
   ])));
  }
@@ -391,10 +390,11 @@ class BottomBar extends StatelessWidget{
  @override Widget build(BuildContext c)=>Container(height:58.3,decoration:BoxDecoration(color:surface,border:Border(top:BorderSide(color:line,width:.7))),child:Row(children:List.generate(5,(i)=>Expanded(child:InkWell(onTap:()=>onChange(i),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(icons[i],size:16,color:index==i?teal:muted),SizedBox(height:3),Text(labels[i],style:TextStyle(fontSize:8.5,color:index==i?teal:muted))]))))));
 }
 class CatalogPage extends StatelessWidget{
- final List<Track> tracks;final VoidCallback onAdd,onPlayer,onSearch;final ValueChanged<int> onPlay;
- CatalogPage({super.key,required this.tracks,required this.onAdd,required this.onPlayer,required this.onSearch,required this.onPlay});
+ final List<Track> tracks;final VoidCallback onAdd,onPlayer,onSearch,onShowMiniPlayer;final ValueChanged<int> onPlay;final bool miniPlayerHidden;
+ CatalogPage({super.key,required this.tracks,required this.onAdd,required this.onPlayer,required this.onSearch,required this.onPlay,required this.miniPlayerHidden,required this.onShowMiniPlayer});
  @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.zero,children:[
   Header('Эфир',search:onSearch),
+  if(miniPlayerHidden)Padding(padding:EdgeInsets.fromLTRB(18,0,18,8),child:Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:onShowMiniPlayer,icon:Glyph('music',color:teal,size:14),label:Text('Сейчас играет · показать плеер',style:TextStyle(color:teal,fontSize:10))))),
   Padding(padding:EdgeInsets.symmetric(horizontal:17),child:GestureDetector(onTap:onPlayer,child:ClipRRect(borderRadius:BorderRadius.circular(12),child:SizedBox(height:153,child:Stack(fit:StackFit.expand,children:[
    Image.asset('assets/deep_vibes.jpg',fit:BoxFit.cover),
    DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0x990D2028)]))),
@@ -611,7 +611,7 @@ class _ShortsPageState extends State<ShortsPage>{
    Text('Комментарии',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
    SizedBox(height:10),
    ...((comments[index]??['Пока нет комментариев. Будь первым!']).map((v)=>ListTile(dense:true,leading:CircleAvatar(radius:14,backgroundColor:tile,child:Glyph('user',color:teal,size:13)),title:Text(v,style:TextStyle(color:ink,fontSize:10))))),
-   Row(children:[Expanded(child:TextField(controller:input,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:'Написать комментарий...',hintStyle:TextStyle(color:shortsMuted,fontSize:10),filled:true,fillColor:tile,isDense:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(20),borderSide:BorderSide.none)))),IconButton(onPressed:(){final v=input.text.trim();if(v.isNotEmpty){setState(()=>comments.putIfAbsent(index,()=>[]).add(v));input.clear();refresh((){});}},icon:Glyph('send',color:teal,size:17))])
+   Row(children:[Expanded(child:TextField(controller:input,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:'Написать комментарий...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,isDense:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(20),borderSide:BorderSide.none)))),IconButton(onPressed:(){final v=input.text.trim();if(v.isNotEmpty){setState(()=>comments.putIfAbsent(index,()=>[]).add(v));input.clear();refresh((){});}},icon:Glyph('send',color:teal,size:17))])
   ]))));
   input.dispose();
  }
