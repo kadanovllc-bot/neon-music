@@ -589,7 +589,7 @@ class _ShortsPageState extends State<ShortsPage>{
   final width=areaSize.width;
   final x=details.localPosition.dx;
   final forward=x>=width/2;
-  setState(()=>{seekingForward=forward,seekingBackward=!forward});
+  setState(() { seekingForward=forward; seekingBackward=!forward; });
   _seekTimer?.cancel();
   _seekTimer=Timer.periodic(const Duration(milliseconds:250),(_){
    final c=_video;
@@ -605,7 +605,7 @@ class _ShortsPageState extends State<ShortsPage>{
  void _stopSeeking(){
   _seekTimer?.cancel();_seekTimer=null;
   if(seekingForward||seekingBackward){
-   if(mounted)setState(()=>{seekingForward=false,seekingBackward=false});
+   if(mounted)setState(() { seekingForward=false; seekingBackward=false; });
   }
  }
  Future<void> _showComments() async {
