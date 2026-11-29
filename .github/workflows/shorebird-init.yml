@@ -1,4 +1,4 @@
-name: Configure Эфир for Shorebird
+name: Register Эфир in Shorebird
 
 on:
   workflow_dispatch:
@@ -7,31 +7,29 @@ permissions:
   contents: write
 
 jobs:
-  configure:
+  register:
     runs-on: ubuntu-latest
+    env:
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: true
 
-      - name: Validate Shorebird App ID
-        env:
-          SHOREBIRD_APP_ID: ${{ vars.SHOREBIRD_APP_ID }}
+      - name: Verify Shorebird token
         run: |
           set -e
-          if [ -z "$SHOREBIRD_APP_ID" ]; then
-            echo "::error::Add the app ID from Shorebird Console as repository variable SHOREBIRD_APP_ID (Settings > Secrets and variables > Actions > Variables)."
-            exit 1
-          fi
-          if ! [[ "$SHOREBIRD_APP_ID" =~ ^[0-9a-fA-F-]{36}$ ]]; then
-            echo "::error::SHOREBIRD_APP_ID must be the UUID shown in Shorebird Console."
+          if [ -z "$SHOREBIRD_TOKEN" ]; then
+            echo "::error::Repository secret SHOREBIRD_TOKEN is missing."
             exit 1
           fi
 
-      - name: Restore Flutter project and add Shorebird configuration
-        env:
-          SHOREBIRD_APP_ID: ${{ vars.SHOREBIRD_APP_ID }}
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+          # The CLI authenticates using SHOREBIRD_TOKEN.
+
+      - name: Restore Flutter project
         run: |
           set -e
           test -f EFIR_restored_source.zip
@@ -40,22 +38,25 @@ jobs:
           test -n "$PROJECT_DIR"
           cp lib/main.dart "$PROJECT_DIR/lib/main.dart"
           cp pubspec.yaml "$PROJECT_DIR/pubspec.yaml"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          cat > "$PROJECT_DIR/shorebird.yaml" <<EOF
-          app_id: $SHOREBIRD_APP_ID
-          EOF
-
-          if ! grep -q 'shorebird.yaml' "$PROJECT_DIR/pubspec.yaml"; then
-            sed -i '/^  assets:$/a\\    - shorebird.yaml' "$PROJECT_DIR/pubspec.yaml"
-          fi
-
-          cp "$PROJECT_DIR/shorebird.yaml" "$GITHUB_WORKSPACE/shorebird.yaml"
-          cp "$PROJECT_DIR/pubspec.yaml" "$GITHUB_WORKSPACE/pubspec.yaml"
-          echo "Shorebird configuration prepared for app ID: $SHOREBIRD_APP_ID"
+      - name: Initialize Shorebird app
+        run: |
+          set -e
+          cd "$PROJECT_DIR"
+          shorebird --version
+          shorebird init --display-name "Эфир"
+          test -s shorebird.yaml
+          grep -q '^app_id:' shorebird.yaml
+          cp shorebird.yaml "$GITHUB_WORKSPACE/shorebird.yaml"
+          cp pubspec.yaml "$GITHUB_WORKSPACE/pubspec.yaml"
+          echo "Shorebird app initialized. App ID:"
+          sed -n 's/^app_id: */app_id: /p' shorebird.yaml
 
       - name: Commit Shorebird configuration
         run: |
           set -e
+          cd "$GITHUB_WORKSPACE"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add shorebird.yaml pubspec.yaml
@@ -63,5 +64,5 @@ jobs:
             echo "No Shorebird configuration changes to commit."
             exit 0
           fi
-          git commit -m "Configure Efir for Shorebird"
+          git commit -m "Initialize Shorebird for Efir"
           git push
