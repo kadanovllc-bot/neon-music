@@ -1435,7 +1435,7 @@ class _ChatPageState2 extends State<ChatPage> {
         actions: selectedMessages.isNotEmpty ? [
           Center(child:Text(selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),
           IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages.addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
-          IconButton(tooltip:'Переслать выбранное',onPressed:()=>Share.share(selectedMessages.toList()..sort()..map((i)=>widget.messages[i]).join('\\n')),icon:Icon(Icons.forward,color:teal)),
+          IconButton(tooltip:'Переслать выбранное',onPressed:(){final ids=selectedMessages.toList()..sort();Share.share(ids.map((i)=>widget.messages[i]).join('\\n'));},icon:Icon(Icons.forward,color:teal)),
           IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedMessages,icon:Icon(Icons.delete_outline,color:Colors.redAccent)),
           IconButton(tooltip:'Отменить выделение',onPressed:()=>setState(()=>selectedMessages.clear()),icon:Icon(Icons.close,color:muted)),
         ] : [
