@@ -32,6 +32,15 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
 
+      - name: Audit source against approved reference
+        run: |
+          cd "$PROJECT_DIR"
+          echo '===== EFIR MAIN DART SOURCE BEGIN ====='
+          cat lib/main.dart
+          echo '===== EFIR MAIN DART SOURCE END ====='
+          echo '===== ASSET FILES ====='
+          find assets -maxdepth 2 -type f -print | sort
+
       - name: Apply approved light design and demo sections
         run: |
           cd "$PROJECT_DIR"
