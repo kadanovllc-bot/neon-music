@@ -55,12 +55,21 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v4
-      - name: Apply initial schema
+      - name: Apply all database migrations in order
         env:
           PGPASSWORD: efir_test_password
-        run: psql -h 127.0.0.1 -U efir_test -d efir_test -v ON_ERROR_STOP=1 -f backend/db/migrations/001_initial_schema.sql
+        run: |
+          set -euo pipefail
+          for migration in backend/db/migrations/*.sql; do
+            echo "Applying $migration"
+            psql -h 127.0.0.1 -U efir_test -d efir_test -v ON_ERROR_STOP=1 -f "$migration"
+          done
       - name: Verify expected tables
         env:
           PGPASSWORD: efir_test_password
         run: |
           test "$(psql -h 127.0.0.1 -U efir_test -d efir_test -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")" -ge 15
+      - name: Verify catalog and chat integrity constraints
+        env:
+          PGPASSWORD: efir_test_password
+        run: psql -h 127.0.0.1 -U efir_test -d efir_test -v ON_ERROR_STOP=1 -f backend/db/tests/002_integrity_checks.sql
