@@ -61,6 +61,8 @@ Future<void> saveAppearance() async {
 
 Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
+ efirEqualizer=AndroidEqualizer();
+ efirAudioPlayer=AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
  try { final prefs=await SharedPreferences.getInstance(); applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
  try { await JustAudioBackground.init(androidNotificationChannelId:'ru.efir.music.playback',androidNotificationChannelName:'Эфир',androidNotificationChannelDescription:'Музыка и подкасты',androidNotificationOngoing:true,androidStopForegroundOnPause:true).timeout(Duration(seconds:6)); } catch(e){debugPrint('Audio init: $e');}
  await ShorebirdUpdater.initialize(
@@ -110,8 +112,8 @@ Future<void> saveEditorConfig() async {
 }
 class Track { final String title,path; Track(this.title,this.path); }
 
-final AndroidEqualizer efirEqualizer = AndroidEqualizer();
-final AudioPlayer efirAudioPlayer = AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
+late final AndroidEqualizer efirEqualizer;
+late final AudioPlayer efirAudioPlayer;
 class EfirApp extends StatelessWidget {
  EfirApp({super.key});
  @override Widget build(BuildContext c)=>AnimatedBuilder(animation:themeRevision,builder:(context,_)=>
@@ -215,6 +217,7 @@ class _EfirHomeState extends State<EfirHome>{
     final source=ConcatenatingAudioSource(children:tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList());
     await audio.setAudioSource(source,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
     await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop); await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
+    if(p.getBool('efir_was_playing')??false){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
    }
   } catch(e){debugPrint('Library restore: $e');}
   if(mounted)setState((){});
@@ -228,7 +231,7 @@ class _EfirHomeState extends State<EfirHome>{
  }
  Future<void> _persistPlaybackState() async {
   final index=current;final position=audio.position.inMilliseconds;
-  try {final p=await SharedPreferences.getInstance();await p.setInt('efir_current_index',index);await p.setInt('efir_position_ms',position);await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());} catch(e){debugPrint('Playback state save: $e');}
+  try {final p=await SharedPreferences.getInstance();await p.setInt('efir_current_index',index);await p.setInt('efir_position_ms',position);await p.setBool('efir_was_playing',audio.playing);await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());} catch(e){debugPrint('Playback state save: $e');}
  }
  void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
  void switchTab(int value){Navigator.of(context).pop();setState(()=>tab=value);}
