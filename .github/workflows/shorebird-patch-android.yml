@@ -5,9 +5,7 @@ on:
   push:
     paths:
       - "lib/**"
-      - "pubspec.yaml"
       - "EFIR_restored_source.zip"
-      - ".github/workflows/shorebird-patch-android.yml"
     branches: [main]
 
 permissions:
@@ -124,4 +122,4 @@ jobs:
           set -e
           cd "$PROJECT_DIR"
           shorebird --version
-          shorebird patch android --release-version=1.2.0+3 --track=stable
+          shorebird patch android --release-version=1.2.1+4 --track=stable
