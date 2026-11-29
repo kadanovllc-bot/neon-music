@@ -204,11 +204,48 @@ class _EfirHomeState extends State<EfirHome>{
  void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
  void switchTab(int value){Navigator.of(context).pop();setState(()=>tab=value);}
  Future<void> add() async {
-  final r=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true); if(r==null)return;
-  final known=tracks.map((e)=>e.path).toSet(); final a=r.files.where((f)=>f.path!=null&&!known.contains(f.path)).toList();
-  if(a.isEmpty)return; setState(()=>tracks.addAll(a.map((f)=>Track(f.name,f.path!))));
-  await _persistLibrary();
-  if(tracks.length==a.length)await play(0);
+  try {
+   final result=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true,withReadStream:true);
+   if(result==null)return;
+   final directory=await getApplicationDocumentsDirectory();
+   final musicDirectory=Directory('${directory.path}${Platform.pathSeparator}efir_music');
+   await musicDirectory.create(recursive:true);
+   final known=tracks.map((e)=>e.path).toSet();
+   final added=<Track>[];
+   for(var i=0;i<result.files.length;i++){
+    final picked=result.files[i];
+    final safeName=picked.name.replaceAll(RegExp(r'[^A-Za-z0-9А-Яа-яЁё._ -]'),'_');
+    final destination='${musicDirectory.path}${Platform.pathSeparator}${DateTime.now().microsecondsSinceEpoch}_${i}_$safeName';
+    final target=File(destination);
+    try {
+     final stream=picked.readStream;
+     if(stream!=null){
+      final output=target.openWrite();
+      try { await for(final chunk in stream){output.add(chunk);} await output.flush(); }
+      finally { await output.close(); }
+     } else if(picked.path!=null) {
+      await File(picked.path!).copy(destination);
+     } else {
+      throw StateError('Файловый менеджер не предоставил содержимое файла');
+     }
+     if(!await target.exists()||await target.length()==0)throw StateError('Выбранный файл пуст или недоступен');
+     if(!known.contains(destination))added.add(Track(picked.name,destination));
+    } catch(e) {
+     if(await target.exists())await target.delete();
+     debugPrint('Import audio ${picked.name}: $e');
+    }
+   }
+   if(added.isEmpty){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось импортировать аудио. Проверьте формат и доступ к файлу.')));
+    return;
+   }
+   setState(()=>tracks.addAll(added));
+   await _persistLibrary();
+   if(tracks.length==added.length)await play(0);
+  } catch(e) {
+   debugPrint('File picker error: $e');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть аудиофайл. Попробуйте выбрать его ещё раз.')));
+  }
  }
  Future<void> play(int i) async {
   if(tracks.isEmpty)return; current=(i+tracks.length)%tracks.length; setState((){});
