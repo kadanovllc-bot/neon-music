@@ -704,7 +704,7 @@ class _ShortsPageState extends State<ShortsPage>{
   _video=null;
   if(old!=null){await old.pause();await old.dispose();}
   if(!mounted)return;
-  setState(()=>{index=normalized;viewed.add(normalized);});
+  setState((){index=normalized;viewed.add(normalized);});
   unawaited(_saveShortsState());
   if(index>=images.length){
    final path=videoPaths[index-images.length];
@@ -815,6 +815,7 @@ class _ShortsPageState extends State<ShortsPage>{
   }));
   input.dispose();
  }
+ void _openCreator(){Navigator.push(context,MaterialPageRoute(builder:(_)=>EfirShortsCreatorPage(name:_isVideo?'Автор видео':'Эфир',description:_isVideo?'Автор локального видео':'Официальный канал Эфира')));}
  Future<void> _showAudioInfo() async {
   if(_isVideo){try{final path=videoPaths[index-images.length];await efirAudioPlayer.setAudioSource(AudioSource.uri(Uri.file(path),tag:MediaItem(id:path,title:'Звук из Shorts',artist:'Эфир',album:'Shorts')));await efirAudioPlayer.play();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Звук видео запущен в аудиоплеере.')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось запустить звук видео.')));debugPrint('Shorts audio: $e');}return;}
   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('У демонстрационного ролика нет отдельной аудиодорожки.')));
@@ -1217,7 +1218,7 @@ class _ChatsPageState extends State<ChatsPage> {
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 84),
           children: [
             Padding(padding:const EdgeInsets.fromLTRB(18,10,14,12),child:Row(children:[
-              if(selectedChats.isEmpty)Padding(padding:EdgeInsets.only(right:10),child(InkWell(onTap:_shareStory,borderRadius:BorderRadius.circular(28),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:teal,width:2),color:tile),child:myStoryPath!=null&&File(myStoryPath!).existsSync()&&!RegExp(r'\.(mp4|mov|m4v|webm)$',caseSensitive:false).hasMatch(myStoryPath!)?ClipOval(child:Image.file(File(myStoryPath!),fit:BoxFit.cover,width:42,height:42)):Icon(myStoryPath!=null?Icons.play_arrow_rounded:Icons.add_a_photo_outlined,color:teal,size:20)),SizedBox(height:3),Text('История',style:TextStyle(color:teal,fontSize:8,fontWeight:FontWeight.w700))]))))
+              if(selectedChats.isEmpty)Padding(padding:EdgeInsets.only(right:10),child:InkWell(onTap:_shareStory,borderRadius:BorderRadius.circular(28),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:teal,width:2),color:tile),child:myStoryPath!=null&&File(myStoryPath!).existsSync()&&!RegExp(r'\.(mp4|mov|m4v|webm)$',caseSensitive:false).hasMatch(myStoryPath!)?ClipOval(child:Image.file(File(myStoryPath!),fit:BoxFit.cover,width:42,height:42)):Icon(myStoryPath!=null?Icons.play_arrow_rounded:Icons.add_a_photo_outlined,color:teal,size:20)),SizedBox(height:3),Text('История',style:TextStyle(color:teal,fontSize:8,fontWeight:FontWeight.w700))]))))
               else IconButton(tooltip:'Снять выделение',onPressed:()=>setState(()=>selectedChats.clear()),icon:Icon(Icons.close,color:muted,size:21)),
               Expanded(child:Text(selectedChats.isEmpty?'Чаты':'Выбрано: ${selectedChats.length}',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
               if(selectedChats.isNotEmpty)...[
@@ -1978,7 +1979,7 @@ class _EfirPlaybackSettingsPageState extends State<EfirPlaybackSettingsPage>{
  double speed=1.0;
  @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>speed=p.getDouble('efir_playback_speed')??1.0);});}
  Future<void> _setSpeed(double value)async{await widget.audio.setSpeed(value);final p=await SharedPreferences.getInstance();await p.setDouble('efir_playback_speed',value);if(mounted)setState(()=>speed=value);}
- Future<void> _sleep()async{final minutes=await showModalBottomSheet<int>(context:context,backgroundColor:surface,builder:(c)=>SafeArea(child:Wrap(children:[Padding(padding:EdgeInsets.all(16),child:Text('Таймер остановки',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),...([15,30,45,60,90].map((m)=>ListTile(title:Text('Через $m минут',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(c,m))),ListTile(title:Text('Выключить таймер',style:TextStyle(color:teal,fontSize:11)),onTap:()=>Navigator.pop(c,0))])));if(minutes==null)return;efirSleepTimer?.cancel();if(minutes==0){efirSleepLabel='Выключен';}else{efirSleepLabel='Через $minutes мин.';efirSleepTimer=Timer(Duration(minutes:minutes),()async{await widget.audio.pause();efirSleepTimer=null;efirSleepLabel='Выключен';});}if(mounted)setState((){});}
+ Future<void> _sleep()async{final minutes=await showModalBottomSheet<int>(context:context,backgroundColor:surface,builder:(c)=>SafeArea(child:Wrap(children:<Widget>[Padding(padding:EdgeInsets.all(16),child:Text('Таймер остановки',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),... [15,30,45,60,90].map<Widget>((m)=>ListTile(title:Text('Через $m минут',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(c,m))),ListTile(title:Text('Выключить таймер',style:TextStyle(color:teal,fontSize:11)),onTap:()=>Navigator.pop(c,0))])));if(minutes==null)return;efirSleepTimer?.cancel();if(minutes==0){efirSleepLabel='Выключен';}else{efirSleepLabel='Через $minutes мин.';efirSleepTimer=Timer(Duration(minutes:minutes),()async{await widget.audio.pause();efirSleepTimer=null;efirSleepLabel='Выключен';});}if(mounted)setState((){});}
  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Музыка и подкасты',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:EdgeInsets.all(18),children:[
   Section('ГРОМКОСТЬ'),CardSurface(child:Padding(padding:EdgeInsets.fromLTRB(12,10,12,8),child:StreamBuilder<double>(stream:widget.audio.volumeStream,builder:(context,snapshot){final v=(snapshot.data??1.0).clamp(0.0,1.0).toDouble();return Column(children:[Row(children:[Expanded(child:Text('Уровень громкости',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),Text('${(v*100).round()}%',style:TextStyle(color:teal,fontSize:10))]),Slider(value:v,min:0,max:1,activeColor:teal,inactiveColor:line,onChanged:(value)=>widget.audio.setVolume(value))]);}))),
   Section('СКОРОСТЬ'),CardSurface(child:Padding(padding:EdgeInsets.all(12),child:Wrap(spacing:7,children:[0.75,1.0,1.25,1.5,1.75,2.0].map((v)=>ChoiceChip(label:Text('${v}x',style:TextStyle(color:speed==v?Colors.white:ink,fontSize:10)),selected:speed==v,selectedColor:teal,backgroundColor:tile,side:BorderSide.none,onSelected:(_)=>_setSpeed(v))).toList()))),
