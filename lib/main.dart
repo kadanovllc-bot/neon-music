@@ -17,8 +17,8 @@ const themePalettes=[
 ];
 const accentColors=[Color(0xFF5B858B),Color(0xFF4F86C6),Color(0xFFB36B83),Color(0xFFB27B43),Color(0xFF648D62),Color(0xFF8A72B0)];
 void applyPalette(int theme,int accent){
- selectedTheme=theme.clamp(0,themePalettes.length-1);
- selectedAccent=accent.clamp(0,accentColors.length-1);
+ selectedTheme=theme.clamp(0,themePalettes.length-1).toInt();
+ selectedAccent=accent.clamp(0,accentColors.length-1).toInt();
  final p=themePalettes[selectedTheme];
  bg=p[0];surface=p[1];tile=p[2];ink=p[3];muted=p[4];line=p[5];teal=accentColors[selectedAccent];
  themeRevision.value++;
