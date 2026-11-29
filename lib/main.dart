@@ -432,9 +432,9 @@ class _ShortsPageState extends State<ShortsPage>{
  final comments=<int,List<String>>{};
  static const images=['assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/chill_morning.jpg'];
  static const captions=['В каждом мгновении\\nсвоя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
- void _showComments(){
+ Future<void> _showComments() async {
   final input=TextEditingController();
-  showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>StatefulBuilder(builder:(context,refresh)=>Padding(padding:EdgeInsets.fromLTRB(16,14,16,MediaQuery.of(context).viewInsets.bottom+14),child:Column(mainAxisSize:MainAxisSize.min,children:[
+  await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>StatefulBuilder(builder:(context,refresh)=>Padding(padding:EdgeInsets.fromLTRB(16,14,16,MediaQuery.of(context).viewInsets.bottom+14),child:Column(mainAxisSize:MainAxisSize.min,children:[
    Text('Комментарии',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
    SizedBox(height:10),
    ...((comments[index]??['Пока нет комментариев. Будь первым!']).map((v)=>ListTile(dense:true,leading:CircleAvatar(radius:14,backgroundColor:tile,child:Glyph('user',color:teal,size:13)),title:Text(v,style:TextStyle(color:ink,fontSize:10))))),
