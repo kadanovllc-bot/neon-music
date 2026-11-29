@@ -68,19 +68,30 @@ jobs:
           cd "$PROJECT_DIR"
           flutter pub get
 
-      - name: Align Android plugin compile SDK
+      - name: Force Android API 36 for app and cached plugins
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
+          project = Path(__import__("os").environ["PROJECT_DIR"])
+          app_candidates = [project / "android/app/build.gradle.kts", project / "android/app/build.gradle"]
+          app_files = [p for p in app_candidates if p.exists()]
+          if not app_files:
+              raise SystemExit("Android app Gradle file not found")
+          for p in app_files:
+              s = p.read_text()
+              s = re.sub(r'compileSdk\\s*=\\s*[^\\s]+', 'compileSdk = 36', s)
+              s = re.sub(r'compileSdkVersion\\s+[^\\s]+', 'compileSdkVersion 36', s)
+              p.write_text(s)
+
           root = Path.home() / ".pub-cache" / "hosted"
           changed = []
           for p in root.glob("**/android/build.gradle*"):
               if p.suffix not in (".gradle", ".kts"):
                   continue
               s = p.read_text(errors="ignore")
-              ns = re.sub(r'(compileSdk\\s*=\\s*)34\\b', r'\\g<1>36', s)
-              ns = re.sub(r'(compileSdkVersion\\s+)34\\b', r'\\g<1>36', ns)
+              ns = re.sub(r'compileSdk\\s*=\\s*(?:flutter\\.compileSdkVersion|34)', 'compileSdk = 36', s)
+              ns = re.sub(r'compileSdkVersion\\s+(?:flutter\\.compileSdkVersion|34)', 'compileSdkVersion 36', ns)
               if ns != s:
                   p.write_text(ns)
                   changed.append(str(p))
