@@ -1097,9 +1097,7 @@ class _ChatsPageState extends State<ChatsPage> {
                 child: Center(child: Text('Чаты не найдены', style: TextStyle(color: muted, fontSize: 11))),
               )
             else
-              ...visibleChats.asMap().entries.map((entry) {
-                final index = entry.key;
-                final name = entry.value;
+              ...visibleChats.map((name) {
                 return InkWell(
                   onTap: () => openChat(name),
                   child: Padding(
@@ -1472,6 +1470,7 @@ class _ChatPageState2 extends State<ChatPage> {
             onDismissed:(_){setState((){widget.messages.removeAt(index);selectedMessages.clear();reactions.clear();pinnedIndex=null;});_saveSettings();_changed();},
             child:GestureDetector(
               onLongPress:()=>_toggleMessageSelection(index),
+              onDoubleTap:()=>_messageActions(index),
               onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index):null,
               child:Align(
                 alignment:message.startsWith('Вы: ')?Alignment.centerRight:Alignment.centerLeft,
