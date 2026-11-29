@@ -458,9 +458,9 @@ class PlayerPage extends StatelessWidget{
       ]);
      }),
      SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-      GestureDetector(onTap:onShuffle,child:Glyph('shuffle',color:shuffle?teal:muted,size:17)),GestureDetector(onTap:()=>onSkip(-1),child:Glyph('back',size:20)),
+      StreamBuilder<bool>(stream:audio.shuffleModeEnabledStream,initialData:shuffle,builder:(c,s)=>GestureDetector(onTap:onShuffle,child:Glyph('shuffle',color:(s.data??shuffle)?teal:muted,size:17))),GestureDetector(onTap:()=>onSkip(-1),child:Glyph('back',size:20)),
       StreamBuilder<PlayerState>(stream:audio.playerStateStream,builder:(c,s)=>GestureDetector(onTap:onToggle,child:Container(width:43,height:43,decoration:BoxDecoration(color:teal,shape:BoxShape.circle),child:Center(child:Glyph(s.data?.playing==true?'pause':'play',color:Colors.white,size:18))))),
-      GestureDetector(onTap:()=>onSkip(1),child:Transform.rotate(angle:3.14159,child:Glyph('back',size:20))),GestureDetector(onTap:onLoop,child:Glyph(loop==LoopMode.one?'repeat_one':'repeat',color:loop==LoopMode.off?muted:teal,size:17)),
+      GestureDetector(onTap:()=>onSkip(1),child:Transform.rotate(angle:3.14159,child:Glyph('back',size:20))),StreamBuilder<LoopMode>(stream:audio.loopModeStream,initialData:loop,builder:(c,s){final mode=s.data??loop;return GestureDetector(onTap:onLoop,child:Glyph(mode==LoopMode.one?'repeat_one':'repeat',color:mode==LoopMode.off?muted:teal,size:17));}),
      ]),
      SizedBox(height:12),
      CardSurface(padding:EdgeInsets.symmetric(horizontal:10,vertical:7),child:Row(children:[
@@ -489,9 +489,11 @@ class EqualizerPage extends StatefulWidget {
  @override State<EqualizerPage> createState()=>_EqualizerPageState();
 }
 class _EqualizerPageState extends State<EqualizerPage> {
+ late final Future<AndroidEqualizerParameters> _parameters;
+ @override void initState(){super.initState();_parameters=widget.equalizer.parameters.timeout(const Duration(seconds:6));}
  @override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
   Header('Эквалайзер',back:()=>Navigator.pop(context)),
-  Expanded(child:FutureBuilder<AndroidEqualizerParameters>(future:widget.equalizer.parameters,builder:(context,snapshot){
+  Expanded(child:FutureBuilder<AndroidEqualizerParameters>(future:_parameters,builder:(context,snapshot){
    if(snapshot.hasError)return Center(child:Padding(padding:const EdgeInsets.all(22),child:Text('Эквалайзер недоступен на этом устройстве: ${snapshot.error}',style:TextStyle(color:muted,fontSize:11),textAlign:TextAlign.center)));
    if(!snapshot.hasData)return Center(child:CircularProgressIndicator(color:teal));
    final params=snapshot.data!;
@@ -785,7 +787,8 @@ class _ChatsPageState extends State<ChatsPage> {
     'Иван Петров': ['Хорошо, увидимся!'],
     'Relax Music': ['Отправил трек ♫'],
   };
-  final times = ['19:32', '18:46', '17:20', '16:50', '15:23'];
+  final unreadCounts=<String,int>{};
+  final groupMembers=<String,List<String>>{};
 
   @override
   void initState() {
@@ -800,10 +803,12 @@ class _ChatsPageState extends State<ChatsPage> {
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       if (!mounted) return;
+      final unreadRaw=prefs.getString('efir_chat_unread_v1');
+      final groupsRaw=prefs.getString('efir_group_members_v1');
       setState(() {
-        chats
-          ..clear()
-          ..addAll(decoded.map((key, value) => MapEntry(key, List<String>.from(value as List))));
+        chats..clear()..addAll(decoded.map((key, value) => MapEntry(key, List<String>.from(value as List))));
+        if(unreadRaw!=null){final data=jsonDecode(unreadRaw) as Map<String,dynamic>;unreadCounts..clear()..addAll(data.map((k,v)=>MapEntry(k,(v as num).toInt())));}
+        if(groupsRaw!=null){final data=jsonDecode(groupsRaw) as Map<String,dynamic>;groupMembers..clear()..addAll(data.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
       });
     } catch (e) {
       debugPrint('Эфир chat history read: $e');
@@ -813,6 +818,8 @@ class _ChatsPageState extends State<ChatsPage> {
   Future<void> _saveChats() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('efir_local_chats_v1', jsonEncode(chats));
+    await prefs.setString('efir_chat_unread_v1',jsonEncode(unreadCounts));
+    await prefs.setString('efir_group_members_v1',jsonEncode(groupMembers));
   }
 
   @override
@@ -822,6 +829,8 @@ class _ChatsPageState extends State<ChatsPage> {
   }
 
   void openChat(String name) {
+    setState(()=>unreadCounts[name]=0);
+    _saveChats();
     Navigator.push(context, MaterialPageRoute(
       builder: (_) => ChatPage(
         name: name,
@@ -863,6 +872,43 @@ class _ChatsPageState extends State<ChatsPage> {
       await _saveChats();
       openChat(name);
     }
+  }
+
+  Future<void> _createGroup() async {
+    final nameController=TextEditingController();
+    final selected=<String>{};
+    final result=await showDialog<Map<String,dynamic>>(context:context,builder:(dialog)=>StatefulBuilder(builder:(dialog,refresh)=>AlertDialog(
+      backgroundColor:surface,title:Text('Новая группа',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
+      content:SizedBox(width:double.maxFinite,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:nameController,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:'Название группы',hintStyle:TextStyle(color:muted,fontSize:10))),
+        const SizedBox(height:10),Align(alignment:Alignment.centerLeft,child:Text('Добавить участников',style:TextStyle(color:muted,fontSize:10,fontWeight:FontWeight.w700))),
+        SizedBox(height:220,child:ListView(children:chats.keys.map((person)=>CheckboxListTile(dense:true,contentPadding:EdgeInsets.zero,activeColor:teal,value:selected.contains(person),title:Text(person,style:TextStyle(color:ink,fontSize:10)),onChanged:(v)=>refresh((){if(v==true)selected.add(person);else selected.remove(person);}))).toList())),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(dialog,{'name':nameController.text.trim(),'members':selected.toList()}),child:Text('Создать',style:TextStyle(color:teal)))],
+    )));
+    nameController.dispose();
+    if(result==null)return;
+    final groupName=(result['name'] as String).trim();
+    final members=List<String>.from(result['members'] as List);
+    if(groupName.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Укажите название группы.')));return;}
+    if(chats.containsKey(groupName)){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Чат с таким названием уже существует.')));return;}
+    setState((){chats[groupName]=['Группа создана на этом устройстве.'];groupMembers[groupName]=members;});
+    await _saveChats();if(mounted)openChat(groupName);
+  }
+  Future<void> _shareStory() async {
+    final kind=await showModalBottomSheet<String>(context:context,backgroundColor:surface,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      Padding(padding:const EdgeInsets.all(14),child:Text('Поделиться историей',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),
+      ListTile(leading:Icon(Icons.music_note,color:teal),title:Text('Музыка',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(sheet,'audio')),
+      ListTile(leading:Icon(Icons.videocam_outlined,color:teal),title:Text('Видео',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(sheet,'video')),
+      ListTile(leading:Icon(Icons.image_outlined,color:teal),title:Text('Картинка с музыкой',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(sheet,'image')),
+    ])));
+    if(kind==null)return;
+    try{
+      final type=kind=='audio'?FileType.audio:(kind=='video'?FileType.video:FileType.image);
+      final result=await FilePicker.platform.pickFiles(type:type,allowMultiple:false);
+      if(result==null||result.files.single.path==null)return;
+      await Share.shareXFiles([XFile(result.files.single.path!)],text:'История из «Эфира»',subject:'История Эфира');
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось поделиться историей.')));debugPrint('Story share: $e');}
   }
 
   Future<void> _inviteFriend() async {
@@ -1013,7 +1059,11 @@ class _ChatsPageState extends State<ChatsPage> {
         ListView(
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 84),
           children: [
-            Header('Чаты'),
+            Padding(padding:const EdgeInsets.fromLTRB(18,10,14,12),child:Row(children:[
+              IconButton(tooltip:'Поделиться историей',onPressed:_shareStory,icon:Icon(Icons.add_circle_outline_rounded,color:teal,size:23)),
+              Expanded(child:Text('Чаты',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
+              IconButton(tooltip:'Создать группу',onPressed:_createGroup,icon:Icon(Icons.group_add_outlined,color:teal,size:22)),
+            ])),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
               child: TextField(
@@ -1065,12 +1115,11 @@ class _ChatsPageState extends State<ChatsPage> {
                         ],
                       )),
                       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text(index < times.length ? times[index] : 'Сейчас', style: TextStyle(color: muted, fontSize: 8)),
-                        if (index < 2) Container(
-                          margin: const EdgeInsets.only(top: 5),
-                          width: 15, height: 15,
-                          decoration: BoxDecoration(color: teal, shape: BoxShape.circle),
-                          child: Center(child: Text(index == 0 ? '3' : '12', style: const TextStyle(color: Colors.white, fontSize: 8))),
+                        Text(chats[name]!.isEmpty?'':'Сейчас', style: TextStyle(color: muted, fontSize: 8)),
+                        if ((unreadCounts[name]??0)>0) Container(
+                          margin: const EdgeInsets.only(top: 5),padding:const EdgeInsets.symmetric(horizontal:5,vertical:2),
+                          decoration: BoxDecoration(color: teal, borderRadius:BorderRadius.circular(10)),
+                          child: Text((unreadCounts[name]??0).toString(), style: const TextStyle(color: Colors.white, fontSize: 8)),
                         ),
                       ]),
                     ]),
@@ -1123,6 +1172,7 @@ class _ChatPageState2 extends State<ChatPage> {
   String? replyTo;
   int? pinnedIndex;
   bool mutedChat = false, compactMode = false;
+  final Set<int> selectedMessages=<int>{};
 
   String get _settingsKey => 'efir_chat_settings_' + widget.name.hashCode.toString();
 
@@ -1254,6 +1304,27 @@ class _ChatPageState2 extends State<ChatPage> {
     onTap: () => Navigator.pop(sheet, value),
   );
 
+  void _toggleMessageSelection(int index){
+    setState(()=>selectedMessages.contains(index)?selectedMessages.remove(index):selectedMessages.add(index));
+  }
+  Future<void> _deleteSelectedMessages() async {
+    if(selectedMessages.isEmpty)return;
+    final count=selectedMessages.length;
+    final ok=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
+      backgroundColor:surface,title:Text('Удалить '+count.toString()+' сообщений?',style:TextStyle(color:ink,fontSize:14)),
+      content:Text('Сообщения будут удалены из этой переписки на этом устройстве.',style:TextStyle(color:muted,fontSize:11)),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))],
+    ));
+    if(ok==true){
+      final indices=selectedMessages.toList()..sort((a,b)=>b.compareTo(a));
+      setState((){
+        for(final i in indices){if(i>=0&&i<widget.messages.length)widget.messages.removeAt(i);}
+        selectedMessages.clear();reactions.clear();pinnedIndex=null;
+      });
+      await _saveSettings();_changed();
+    }
+  }
+
   Future<void> _messageActions(int index) async {
     if (index < 0 || index >= widget.messages.length) return;
     final message = widget.messages[index];
@@ -1361,7 +1432,13 @@ class _ChatPageState2 extends State<ChatPage> {
           Text(widget.name, style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700)),
           Text(mutedChat ? 'Уведомления отключены' : 'Локальный чат', style: TextStyle(color: muted, fontSize: 9)),
         ]),
-        actions: [
+        actions: selectedMessages.isNotEmpty ? [
+          Center(child:Text(selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),
+          IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages.addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
+          IconButton(tooltip:'Переслать выбранное',onPressed:()=>Share.share(selectedMessages.toList()..sort()..map((i)=>widget.messages[i]).join('\\n')),icon:Icon(Icons.forward,color:teal)),
+          IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedMessages,icon:Icon(Icons.delete_outline,color:Colors.redAccent)),
+          IconButton(tooltip:'Отменить выделение',onPressed:()=>setState(()=>selectedMessages.clear()),icon:Icon(Icons.close,color:muted)),
+        ] : [
           IconButton(tooltip: 'Поиск', onPressed: () => _comingSoon('Поиск по переписке', 'Здесь появится поиск сообщений по тексту, датам и вложениям.'), icon: Icon(Icons.search_rounded, color: teal, size: 19)),
           IconButton(tooltip: 'Аудиозвонок', onPressed: () => _callPlaceholder(false), icon: Icon(Icons.call_outlined, color: teal, size: 18)),
           IconButton(tooltip: 'Видеозвонок', onPressed: () => _callPlaceholder(true), icon: Icon(Icons.videocam_outlined, color: teal, size: 19)),
@@ -1384,20 +1461,32 @@ class _ChatPageState2 extends State<ChatPage> {
         ]))),
         Expanded(child: ListView.builder(padding: const EdgeInsets.all(14), itemCount: widget.messages.length, itemBuilder: (context, index) {
           final message = widget.messages[index];
-          return GestureDetector(onLongPress: () => _messageActions(index), child: Align(
-            alignment: message.startsWith('Вы: ') ? Alignment.centerRight : Alignment.centerLeft,
-            child: Container(
-              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
-              margin: EdgeInsets.only(bottom: compactMode ? 4 : 8),
-              padding: EdgeInsets.all(compactMode ? 8 : 11),
-              decoration: BoxDecoration(color: tile, borderRadius: BorderRadius.circular(13), border: pinnedIndex == index ? Border.all(color: teal, width: 1.2) : null),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Align(alignment: Alignment.centerLeft, child: Text(message, style: TextStyle(color: ink, fontSize: compactMode ? 10 : 11))),
-                if (reactions.containsKey(index)) Padding(padding: const EdgeInsets.only(top: 4), child: Text(reactions[index]!, style: const TextStyle(fontSize: 15))),
-              ]),
+          final selected=selectedMessages.contains(index);
+          return Dismissible(
+            key:ValueKey('chat-message-'+index.toString()+'-'+message.hashCode.toString()),
+            direction:DismissDirection.endToStart,
+            background:Container(margin:EdgeInsets.only(bottom:compactMode?4:8),alignment:Alignment.centerRight,padding:const EdgeInsets.only(right:18),decoration:BoxDecoration(color:Colors.redAccent,borderRadius:BorderRadius.circular(13)),child:const Row(mainAxisAlignment:MainAxisAlignment.end,children:[Icon(Icons.delete_outline,color:Colors.white),SizedBox(width:7),Text('Удалить',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700))])),
+            confirmDismiss:(_)=>showDialog<bool>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Удалить сообщение?',style:TextStyle(color:ink,fontSize:14)),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))])),
+            onDismissed:(_){setState((){widget.messages.removeAt(index);selectedMessages.clear();reactions.clear();pinnedIndex=null;});_saveSettings();_changed();},
+            child:GestureDetector(
+              onLongPress:()=>_toggleMessageSelection(index),
+              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index):null,
+              child:Align(
+                alignment:message.startsWith('Вы: ')?Alignment.centerRight:Alignment.centerLeft,
+                child:Container(
+                  constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.78),
+                  margin:EdgeInsets.only(bottom:compactMode?4:8),padding:EdgeInsets.all(compactMode?8:11),
+                  decoration:BoxDecoration(color:selected?teal.withOpacity(.22):tile,borderRadius:BorderRadius.circular(13),border:selected?Border.all(color:teal,width:1.2):(pinnedIndex==index?Border.all(color:teal,width:1.2):null)),
+                  child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
+                    Align(alignment:Alignment.centerLeft,child:Text(message,style:TextStyle(color:ink,fontSize:compactMode?10:11))),
+                    if(reactions.containsKey(index))Padding(padding:const EdgeInsets.only(top:4),child:Text(reactions[index]!,style:const TextStyle(fontSize:15))),
+                  ]),
+                ),
+              ),
             ),
-          ));
+          );
         })),
+        if (selectedMessages.isNotEmpty) Container(color:tile,padding:const EdgeInsets.symmetric(horizontal:14,vertical:8),child:Row(children:[Icon(Icons.check_circle,color:teal,size:16),const SizedBox(width:8),Expanded(child:Text('Выбрано сообщений: '+selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:10))),TextButton(onPressed:_deleteSelectedMessages,child:const Text('Удалить',style:TextStyle(color:Colors.redAccent,fontSize:10))),TextButton(onPressed:()=>setState(()=>selectedMessages.clear()),child:Text('Отмена',style:TextStyle(color:muted,fontSize:10)))])),
         if (replyTo != null) Container(color: tile, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child: Row(children: [
           Icon(Icons.reply, color: teal, size: 16), const SizedBox(width: 8),
           Expanded(child: Text(replyTo!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 10))),
