@@ -73,7 +73,7 @@ jobs:
           }.items(): s=s.replace(old,new)
           # Shrink all explicit icon glyphs by 40%, preserving album artwork and text.
           import re
-          s=re.sub(r'size:(\\d+)', lambda m: 'size:'+str(max(10,round(int(m.group(1))*0.6))), s)
+          s=re.sub(r'size:(\d+)', lambda m: 'size:'+str(max(10,round(int(m.group(1))*0.6))), s)
           s=s.replace('SizedBox(width:42,height:42,child:Icon(icon,color:ink,size:19))',
                       'SizedBox(width:32,height:32,child:Icon(icon,color:ink,size:12))')
           s=s.replace('height: 58, backgroundColor:', 'height: 50, backgroundColor:')
