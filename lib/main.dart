@@ -3,113 +3,326 @@ import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
+const bg=Color(0xFFD8DADB), surface=Color(0xFFF0F2F3), tile=Color(0xFFE8ECEE);
+const ink=Color(0xFF203643), muted=Color(0xFF788991), teal=Color(0xFF5B858B), line=Color(0xFFD0D6D9);
+
 Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
- try { await JustAudioBackground.init(androidNotificationChannelId:'ru.efir.music.playback',androidNotificationChannelName:'Эфир',androidNotificationChannelDescription:'Музыка и подкасты',androidNotificationOngoing:true,androidStopForegroundOnPause:true).timeout(const Duration(seconds:12)); } catch(e){debugPrint('Audio init: $e');}
+ try { await JustAudioBackground.init(androidNotificationChannelId:'ru.efir.music.playback',androidNotificationChannelName:'Эфир',androidNotificationChannelDescription:'Музыка и подкасты',androidNotificationOngoing:true,androidStopForegroundOnPause:true).timeout(const Duration(seconds:6)); } catch(e){debugPrint('Audio init: $e');}
  runApp(const EfirApp());
 }
-const bg=Color(0xFFE4E6E7), panel=Color(0xFFF2F3F4), ink=Color(0xFF20313A), muted=Color(0xFF75858B), teal=Color(0xFF64858A), edge=Color(0xFFD4D9DB);
-class Song { final String title,path; const Song(this.title,this.path); }
-class EfirApp extends StatelessWidget { const EfirApp({super.key}); @override Widget build(BuildContext c)=>MaterialApp(title:'Эфир',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:bg,colorScheme:ColorScheme.fromSeed(seedColor:teal)),home:const Home()); }
-class Home extends StatefulWidget { const Home({super.key}); @override State<Home> createState()=>_HomeState(); }
-class _HomeState extends State<Home>{
- final audio=AudioPlayer(handleInterruptions:true); final songs=<Song>[]; int tab=0,now=0;
- Song? get active=>songs.isEmpty?null:songs[now.clamp(0,songs.length-1)];
+class Track { final String title,path; const Track(this.title,this.path); }
+class EfirApp extends StatelessWidget {
+ const EfirApp({super.key});
+ @override Widget build(BuildContext c)=>MaterialApp(title:'Эфир',debugShowCheckedModeBanner:false,
+  theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:bg,colorScheme:ColorScheme.fromSeed(seedColor:teal,brightness:Brightness.light),visualDensity:VisualDensity.compact,fontFamily:'Roboto'),
+  home:const EfirHome());
+}
+class EfirHome extends StatefulWidget { const EfirHome({super.key}); @override State<EfirHome> createState()=>_EfirHomeState(); }
+class _EfirHomeState extends State<EfirHome>{
+ final audio=AudioPlayer(handleInterruptions:true); final tracks=<Track>[]; final favorites=<String>{};
+ int tab=0,current=0; bool shuffle=false; LoopMode loop=LoopMode.off;
+ Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
  @override void dispose(){audio.dispose();super.dispose();}
- Future<void> add() async {final r=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true);if(r==null)return;final known=songs.map((e)=>e.path).toSet();final a=r.files.where((f)=>f.path!=null&&!known.contains(f.path)).toList();setState(()=>songs.addAll(a.map((f)=>Song(f.name,f.path!))));if(songs.isNotEmpty&&audio.sequence==null)await play(0);}
- Future<void> play(int i) async {if(songs.isEmpty)return;now=i%songs.length;setState((){});try{await audio.setAudioSource(ConcatenatingAudioSource(children:songs.map((s)=>AudioSource.uri(Uri.file(s.path),tag:MediaItem(id:s.path,title:s.title,artist:'Локальный файл'))).toList()),initialIndex:now);await audio.play();}catch(e){debugPrint('play: $e');}}
- Future<void> toggle() async {if(active==null){await add();return;}if(audio.playing){await audio.pause();}else{await audio.play();}setState((){});}
- Future<void> skip(int d)=>songs.isEmpty?Future.value():play((now+d+songs.length)%songs.length);
- void push(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
- void player()=>push(Player(song:active,audio:audio,toggle:toggle,skip:skip,onAdd:add));
+ void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
+ Future<void> add() async {
+  final r=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true); if(r==null)return;
+  final known=tracks.map((e)=>e.path).toSet(); final a=r.files.where((f)=>f.path!=null&&!known.contains(f.path)).toList();
+  if(a.isEmpty)return; setState(()=>tracks.addAll(a.map((f)=>Track(f.name,f.path!))));
+  if(tracks.length==a.length)await play(0);
+ }
+ Future<void> play(int i) async {
+  if(tracks.isEmpty)return; current=(i+tracks.length)%tracks.length; setState((){});
+  try {
+   final source=ConcatenatingAudioSource(children:tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList());
+   await audio.setAudioSource(source,initialIndex:current); await audio.setShuffleModeEnabled(shuffle); await audio.setLoopMode(loop); await audio.play();
+  } catch(e){debugPrint('Playback error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть аудиофайл')));}
+  if(mounted)setState((){});
+ }
+ Future<void> toggle() async { if(active==null){await add();return;} if(audio.playing){await audio.pause();}else{await audio.play();} if(mounted)setState((){}); }
+ Future<void> skip(int d)=>tracks.isEmpty?Future.value():play(current+d);
+ void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));}
+ void player()=>open(PlayerPage(audio:audio,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
+  onShuffle:()async{shuffle=!shuffle;await audio.setShuffleModeEnabled(shuffle);setState((){});},
+  onLoop:()async{loop=loop==LoopMode.off?LoopMode.one:LoopMode.off;await audio.setLoopMode(loop);setState((){});}));
  @override Widget build(BuildContext c){
- final pages=<Widget>[
- Catalog(songs:songs,onAdd:add,onPlay:play,onPlayer:player,onSearch:()=>push(const Search())),
- Podcast(onEpisode:()=>push(const Episode())),
- Shorts(onTap:()=>push(const Episode())),
- Chats(onChat:(s)=>push(Chat(title:s))),
- Profile(onSettings:()=>push(const Settings()),onLists:()=>push(Playlists(songs:songs,onPlay:play))),
- ];
- return Scaffold(body:SafeArea(child:Column(children:[Expanded(child:IndexedStack(index:tab,children:pages)),if(active!=null)Mini(song:active!,playing:audio.playing,onTap:player,onToggle:toggle,onNext:()=>skip(1)),Nav(index:tab,onChange:(v)=>setState(()=>tab=v))])));
+  final pages=<Widget>[
+   CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,onSearch:()=>open(SearchPage(tracks:tracks,onPlay:play))),
+   PodcastsPage(onEpisode:()=>open(const EpisodePage())),const ShortsPage(),const ChatsPage(),
+   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(const SettingsPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,onPlay:play))),
+  ];
+  return Scaffold(body:SafeArea(child:Column(children:[
+   Expanded(child:IndexedStack(index:tab,children:pages)),
+   if(active!=null)MiniPlayer(track:active!,audio:audio,onTap:player,onToggle:toggle,onNext:()=>skip(1)),
+   BottomBar(index:tab,onChange:(v)=>setState(()=>tab=v)),
+  ])));
  }
 }
-class Nav extends StatelessWidget{final int index;final ValueChanged<int> onChange;const Nav({super.key,required this.index,required this.onChange});@override Widget build(BuildContext c){const names=['Музыка','Подкаст','Shorts','Чаты','Профиль'];const icons=[Icons.music_note,Icons.mic_none,Icons.smart_display_outlined,Icons.chat_bubble_outline,Icons.person_outline];return Container(height:58,decoration:const BoxDecoration(color:panel,border:Border(top:BorderSide(color:edge))),child:Row(children:List.generate(5,(i)=>Expanded(child:InkWell(onTap:()=>onChange(i),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icons[i],size:17,color:index==i?teal:muted),Text(names[i],style:TextStyle(fontSize:9,color:index==i?teal:muted))]))))));}}
-class Head extends StatelessWidget{final String title;final VoidCallback? search;const Head(this.title,{super.key,this.search});@override Widget build(BuildContext c)=>Padding(padding:const EdgeInsets.fromLTRB(20,15,16,12),child:Row(children:[Expanded(child:Text(title,style:const TextStyle(fontSize:21,fontWeight:FontWeight.w700,color:ink))),if(search!=null)IconButton(onPressed:search,icon:const Icon(Icons.search,color:ink,size:21))]));}
-class Art extends StatelessWidget{final String file;final double size;const Art(this.file,{super.key,this.size=52});@override Widget build(BuildContext c)=>ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.asset(file,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:size,height:size,color:edge,child:const Icon(Icons.music_note,color:teal))));}
-class CardBox extends StatelessWidget{final Widget child;const CardBox({super.key,required this.child});@override Widget build(BuildContext c)=>Container(padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(13),boxShadow:[BoxShadow(color:ink.withOpacity(.05),blurRadius:10,offset:const Offset(0,3))]),child:child);}
-class Catalog extends StatelessWidget {
-  final List<Song> songs;
-  final VoidCallback onAdd, onPlayer, onSearch;
-  final ValueChanged<int> onPlay;
-  const Catalog({super.key, required this.songs, required this.onAdd, required this.onPlayer, required this.onPlay, required this.onSearch});
 
-  @override
-  Widget build(BuildContext c) => ListView(
-    padding: EdgeInsets.zero,
-    children: [
-      Head('Эфир', search: onSearch),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: GestureDetector(
-          onTap: onPlayer,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(13),
-            child: Stack(
-              alignment: Alignment.bottomLeft,
-              children: [
-                Image.asset('assets/deep_vibes.jpg', height: 150, width: double.infinity, fit: BoxFit.cover),
-                Container(height: 150, decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black.withOpacity(.55)]))),
-                const Padding(padding: EdgeInsets.all(14), child: Text('Лучшая музыка\\nдля тебя', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700))),
-                const Positioned(right: 12, bottom: 12, child: CircleAvatar(radius: 15, backgroundColor: panel, child: Icon(Icons.play_arrow, color: teal, size: 20))),
-              ],
-            ),
-          ),
-        ),
-      ),
-      const Padding(padding: EdgeInsets.fromLTRB(20, 15, 20, 8), child: Text('Жанры                         Все ›', style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 14))),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: ['Поп', 'Рок', 'Электроника', 'Хип-хоп', 'Джаз', 'Relax'].map((genre) => Container(
-            width: (MediaQuery.of(c).size.width - 60) / 3,
-            padding: const EdgeInsets.symmetric(vertical: 13),
-            decoration: BoxDecoration(color: const Color(0xFFE9EBED), borderRadius: BorderRadius.circular(12)),
-            child: Column(children: [const Icon(Icons.graphic_eq, color: teal, size: 17), const SizedBox(height: 4), Text(genre, style: const TextStyle(fontSize: 10, color: ink))]),
-          )).toList(),
-        ),
-      ),
-      const Padding(padding: EdgeInsets.fromLTRB(20, 16, 20, 8), child: Text('Плейлисты                         Все ›', style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 14))),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: Row(children: [
-          Expanded(child: _playlist('Top-100', 'Эфир', 'assets/mountain_cover.jpg', onPlayer)),
-          const SizedBox(width: 8),
-          Expanded(child: _playlist('Dreamer', 'NEON MUSIC', 'assets/chill_morning.jpg', onPlayer)),
-        ]),
-      ),
-      const Padding(padding: EdgeInsets.fromLTRB(20, 18, 20, 4), child: Text('Моя музыка', style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 14))),
-      if (songs.isEmpty)
-        ListTile(leading: const Icon(Icons.library_music, color: teal), title: const Text('Добавить музыку с телефона', style: TextStyle(fontSize: 12, color: ink)), trailing: TextButton(onPressed: onAdd, child: const Text('Выбрать')))
-      else
-        ...songs.asMap().entries.map((e) => ListTile(dense: true, leading: const Art('assets/electronic.jpg', size: 42), title: Text(e.value.title, style: const TextStyle(fontSize: 12, color: ink)), trailing: IconButton(onPressed: () => onPlay(e.key), icon: const Icon(Icons.play_circle_outline, color: teal)))),
-      const SizedBox(height: 18),
-    ],
-  );
+class Glyph extends StatelessWidget {
+ final String name;final Color color;final double size;
+ const Glyph(this.name,{super.key,this.color=ink,this.size=18});
+ @override Widget build(BuildContext c)=>CustomPaint(size:Size.square(size),painter:_GlyphPainter(name,color));
 }
-Widget _playlist(String a,String b,String f,VoidCallback tap)=>GestureDetector(onTap:tap,child:CardBox(child:Row(children:[Art(f,size:40),const SizedBox(width:7),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:ink)),Text(b,style:const TextStyle(fontSize:9,color:muted))])),const Icon(Icons.play_circle_fill,size:17,color:teal)])));
-class Mini extends StatelessWidget{final Song song;final bool playing;final VoidCallback onTap,onToggle,onNext;const Mini({super.key,required this.song,required this.playing,required this.onTap,required this.onToggle,required this.onNext});@override Widget build(BuildContext c)=>InkWell(onTap:onTap,child:Container(height:52,color:panel,padding:const EdgeInsets.symmetric(horizontal:13),child:Row(children:[const Art('assets/deep_vibes.jpg',size:36),const SizedBox(width:9),Expanded(child:Text(song.title,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:ink),maxLines:1)),IconButton(onPressed:onToggle,icon:Icon(playing?Icons.pause:Icons.play_arrow,color:teal)),IconButton(onPressed:onNext,icon:const Icon(Icons.skip_next,color:teal))])));}
-class Player extends StatelessWidget{final Song? song;final AudioPlayer audio;final VoidCallback toggle,onAdd;final ValueChanged<int> skip;const Player({super.key,required this.song,required this.audio,required this.toggle,required this.skip,required this.onAdd});@override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,body:SafeArea(child:Column(children:[Row(children:[IconButton(onPressed:()=>Navigator.pop(c),icon:const Icon(Icons.arrow_back,color:ink)),const Spacer(),const Text('Э Ф И Р',style:TextStyle(color:ink,letterSpacing:2)),const Spacer(),const Icon(Icons.more_vert,color:ink),const SizedBox(width:12)]),Expanded(child:LayoutBuilder(builder:(c,b)=>ListView(padding:const EdgeInsets.symmetric(horizontal:25),children:[const SizedBox(height:10),Art('assets/mountain_cover.jpg',size:b.maxWidth),const SizedBox(height:16),Center(child:Text(song?.title??'Bequem_-_Sit_Back...',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w700,color:ink))),const Center(child:Text('Локальный файл',style:TextStyle(fontSize:11,color:muted))),const SizedBox(height:20),StreamBuilder<Duration>(stream:audio.positionStream,builder:(c,s){final p=s.data??Duration.zero;final d=audio.duration??Duration.zero;return Column(children:[Slider(value:d.inMilliseconds==0?0:p.inMilliseconds.clamp(0,d.inMilliseconds).toDouble(),max:d.inMilliseconds==0?1:d.inMilliseconds.toDouble(),onChanged:(v)=>audio.seek(Duration(milliseconds:v.round())),activeColor:teal,inactiveColor:edge),const Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('0:00',style:TextStyle(fontSize:9,color:muted)),Text('0:00',style:TextStyle(fontSize:9,color:muted))])]);}),const SizedBox(height:8),Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[IconButton(onPressed:()=>audio.setShuffleModeEnabled(!audio.shuffleModeEnabled),icon:const Icon(Icons.shuffle,color:teal)),IconButton(onPressed:()=>skip(-1),icon:const Icon(Icons.skip_previous,color:ink,size:27)),CircleAvatar(radius:23,backgroundColor:teal,child:IconButton(onPressed:toggle,icon:Icon(audio.playing?Icons.pause:Icons.play_arrow,color:Colors.white))),IconButton(onPressed:()=>skip(1),icon:const Icon(Icons.skip_next,color:ink,size:27)),IconButton(onPressed:()=>audio.setLoopMode(LoopMode.one),icon:const Icon(Icons.repeat,color:teal))]),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[const Icon(Icons.favorite_border,color:teal,size:18),const Icon(Icons.equalizer,color:teal,size:18),IconButton(onPressed:onAdd,icon:const Icon(Icons.download_outlined,color:teal,size:18)),const Icon(Icons.share_outlined,color:teal,size:18),const Icon(Icons.queue_music,color:teal,size:18)]),const Row(children:[Icon(Icons.volume_down,color:teal,size:16),Expanded(child:Slider(value:.6,onChanged:null,activeColor:teal)),Icon(Icons.volume_up,color:teal,size:16)])])))])));}
-class Podcast extends StatelessWidget{final VoidCallback onEpisode;const Podcast({super.key,required this.onEpisode});@override Widget build(BuildContext c)=>ListView(children:[const Head('Подкаст',search:null),const Padding(padding:EdgeInsets.symmetric(horizontal:20),child:Text('Популярные      Новинки      Категории',style:TextStyle(fontSize:11,color:ink))),...['Здоровье и баланс','Технологии будущего','Психология сегодня','Путешествия и мир','Бизнес идеи'].asMap().entries.map((e)=>ListTile(onTap:onEpisode,leading:Art(['assets/chill_morning.jpg','assets/electronic.jpg','assets/deep_vibes.jpg','assets/mountain_cover.jpg','assets/chill_morning.jpg'][e.key],size:48),title:Text(e.value,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:ink)),subtitle:Text((12+e.key*2).toString()+' выпусков',style:const TextStyle(fontSize:10,color:muted)),trailing:const Icon(Icons.play_circle,color:teal))),Padding(padding:const EdgeInsets.all(15),child:CardBox(child:ListTile(onTap:onEpisode,leading:const Art('assets/chill_morning.jpg',size:38),title:const Text('Здоровье и баланс',style:TextStyle(fontSize:11,color:ink)),subtitle:const Text('Выпуск 12',style:TextStyle(fontSize:9,color:muted)),trailing:const Icon(Icons.pause,color:teal))))]);}
-class Shorts extends StatelessWidget{final VoidCallback onTap;const Shorts({super.key,required this.onTap});@override Widget build(BuildContext c)=>Stack(children:[Positioned.fill(child:Image.asset('assets/mountain_cover.jpg',fit:BoxFit.cover)),const Positioned(top:18,left:20,child:Text('Shorts',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w700))),Positioned(right:12,bottom:100,child:Column(children:[_action(Icons.favorite,'125K'),_action(Icons.mode_comment_outlined,'342'),_action(Icons.share,'12K'),_action(Icons.download,'12K')])),const Positioned(left:18,bottom:28,child:Text('@neon_music ✓\nВ каждом мгновении своя музыка ♫\n♫ Imagine Dragons – Believer',style:TextStyle(color:Colors.white,fontSize:11,height:1.6))),Positioned.fill(child:GestureDetector(onDoubleTap:onTap,onLongPress:onTap,child:const SizedBox()))]);}
-Widget _action(IconData i,String s)=>Padding(padding:const EdgeInsets.only(bottom:13),child:Column(children:[Icon(i,color:Colors.white,size:21),Text(s,style:const TextStyle(color:Colors.white,fontSize:9))]));
-class Chats extends StatelessWidget{final ValueChanged<String> onChat;const Chats({super.key,required this.onChat});@override Widget build(BuildContext c)=>ListView(children:[const Head('Чаты'),const Padding(padding:EdgeInsets.symmetric(horizontal:18),child:Text('Все       Личные       Группы',style:TextStyle(fontSize:11,color:muted))),...['Анна Смирнова','Музыкальный чат','Друзья','Иван Петров','Relax Music'].map((s)=>ListTile(onTap:()=>onChat(s),leading:const CircleAvatar(backgroundColor:edge,child:Icon(Icons.person,color:teal)),title:Text(s,style:const TextStyle(fontSize:12,color:ink,fontWeight:FontWeight.w700)),subtitle:const Text('Отличная песня! ♫',style:TextStyle(fontSize:10,color:muted)),trailing:const Text('19:32',style:TextStyle(fontSize:9,color:muted))))]);}
-class Profile extends StatelessWidget{final VoidCallback onSettings,onLists;const Profile({super.key,required this.onSettings,required this.onLists});@override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(18),children:[Align(alignment:Alignment.centerRight,child:IconButton(onPressed:onSettings,icon:const Icon(Icons.settings_outlined,color:teal))),const CircleAvatar(radius:38,backgroundColor:edge,child:Icon(Icons.person,color:teal,size:35)),const SizedBox(height:9),const Center(child:Text('Eugeni Che',style:TextStyle(fontWeight:FontWeight.w700,color:ink,fontSize:16))),const Center(child:Text('● В сети',style:TextStyle(color:teal,fontSize:10))),const SizedBox(height:22),Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[_stat('247','Треков'),_stat('128','Избранное'),_stat('12','Друзей')]),const SizedBox(height:18),_row(Icons.queue_music,'Мои плейлисты',onLists),_row(Icons.emoji_events_outlined,'Достижения',onSettings),_row(Icons.settings_outlined,'Настройки',onSettings),_row(Icons.notifications_none,'Уведомления',onSettings),_row(Icons.info_outline,'О приложении',onSettings)]);}
-Widget _stat(String n,String t)=>Column(children:[Text(n,style:const TextStyle(color:ink,fontSize:17,fontWeight:FontWeight.w700)),Text(t,style:const TextStyle(color:muted,fontSize:10))]);
-Widget _row(IconData i,String s,VoidCallback f)=>ListTile(dense:true,onTap:f,leading:Icon(i,color:teal,size:18),title:Text(s,style:const TextStyle(color:ink,fontSize:12)),trailing:const Icon(Icons.chevron_right,size:17,color:muted));
-class Settings extends StatelessWidget{const Settings({super.key});@override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,title:const Text('Настройки',style:TextStyle(color:ink)),leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Icon(Icons.arrow_back,color:ink))),body:ListView(padding:const EdgeInsets.all(18),children:[const Text('Аккаунт',style:TextStyle(color:ink,fontWeight:FontWeight.w700)),_row(Icons.person_outline,'Редактировать профиль',()=>{}),_row(Icons.lock_outline,'Конфиденциальность',()=>{}),_row(Icons.notifications_none,'Уведомления',()=>{}),const SizedBox(height:18),const Text('Приложение',style:TextStyle(color:ink,fontWeight:FontWeight.w700)),_row(Icons.palette_outlined,'Тема оформления   Soft Graphite',()=>{}),_row(Icons.language,'Язык   Русский',()=>{}),_row(Icons.info_outline,'О приложении',()=>{})]));}
-class Playlists extends StatelessWidget{final List<Song> songs;final ValueChanged<int> onPlay;const Playlists({super.key,required this.songs,required this.onPlay});@override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,title:const Text('Мои плейлисты',style:TextStyle(color:ink)),leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Icon(Icons.arrow_back,color:ink))),body:ListView(children:['Любимая музыка','Для тренировок','Вечерний плейлист','Дорога','Спокойствие'].asMap().entries.map((e)=>ListTile(leading:Art(['assets/deep_vibes.jpg','assets/mountain_cover.jpg','assets/chill_morning.jpg','assets/electronic.jpg','assets/deep_vibes.jpg'][e.key],size:48),title:Text(e.value,style:const TextStyle(color:ink,fontSize:12)),subtitle:Text((128-e.key*11).toString()+' треков',style:const TextStyle(color:muted,fontSize:10)),trailing:const Icon(Icons.chevron_right,color:muted))).toList()));}
-class Search extends StatelessWidget{const Search({super.key});@override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,title:const Text('Поиск',style:TextStyle(color:ink)),leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Icon(Icons.arrow_back,color:ink))),body:ListView(padding:const EdgeInsets.all(18),children:[const TextField(decoration:InputDecoration(hintText:'Исполнитель, трек, подкаст...',filled:true,fillColor:panel,prefixIcon:Icon(Icons.search),border:OutlineInputBorder(borderSide:BorderSide.none,borderRadius:BorderRadius.all(Radius.circular(20))))),const SizedBox(height:20),const Text('Популярные запросы',style:TextStyle(color:ink,fontWeight:FontWeight.w700)),Wrap(spacing:7,children:['Тайны Вселенной','Релакс','Поп-музыка','Подкасты','Хип-хоп','Классика'].map((s)=>Chip(label:Text(s,style:const TextStyle(fontSize:10)),backgroundColor:panel,side:BorderSide.none)).toList()),const SizedBox(height:18),const Text('Недавние',style:TextStyle(color:ink,fontWeight:FontWeight.w700)),...['Imagine Dragons','Психология','Для тренировок'].map((s)=>ListTile(title:Text(s,style:const TextStyle(color:ink,fontSize:12)),leading:const Icon(Icons.history,color:muted,size:17)))]));}
-class Episode extends StatelessWidget{const Episode({super.key});@override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,title:const Text('Подкаст',style:TextStyle(color:ink)),leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Icon(Icons.arrow_back,color:ink))),body:ListView(padding:const EdgeInsets.all(22),children:[const Center(child:Art('assets/electronic.jpg',size:220)),const SizedBox(height:14),const Center(child:Text('Технологии будущего',style:TextStyle(color:ink,fontWeight:FontWeight.w700,fontSize:18))),const Center(child:Text('Эфир • Выпуск 15',style:TextStyle(color:muted,fontSize:11)),),const SizedBox(height:18),const Center(child:Icon(Icons.play_circle_fill,color:teal,size:52)),const SizedBox(height:20),const Text('Описание',style:TextStyle(color:ink,fontWeight:FontWeight.w700)),const Text('Как технологии меняют нашу жизнь? Разбираемся в главных трендах будущего вместе с экспертами.',style:TextStyle(color:muted,fontSize:12,height:1.6))]));}
-class Chat extends StatelessWidget{final String title;const Chat({super.key,required this.title});@override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,title:Text(title,style:const TextStyle(color:ink)),leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Icon(Icons.arrow_back,color:ink))),body:Column(children:[const Expanded(child:Center(child:Text('Начните общение',style:TextStyle(color:muted)))),Padding(padding:const EdgeInsets.all(12),child:TextField(decoration:InputDecoration(hintText:'Сообщение...',filled:true,fillColor:panel,suffixIcon:const Icon(Icons.send,color:teal),border:OutlineInputBorder(borderRadius:BorderRadius.circular(20),borderSide:BorderSide.none))))]));}
+class _GlyphPainter extends CustomPainter {
+ final String n;final Color c;_GlyphPainter(this.n,this.c);
+ @override void paint(Canvas canvas,Size s){
+  final p=Paint()..color=c..style=PaintingStyle.stroke..strokeWidth=1.6..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
+  final f=Paint()..color=c;final w=s.width,h=s.height;final a=Path();
+  switch(n){
+   case 'music':a.moveTo(w*.4,h*.75);a.lineTo(w*.4,h*.23);a.lineTo(w*.78,h*.15);a.lineTo(w*.78,h*.65);canvas.drawPath(a,p);canvas.drawOval(Rect.fromCenter(center:Offset(w*.27,h*.77),width:w*.28,height:h*.18),f);canvas.drawOval(Rect.fromCenter(center:Offset(w*.66,h*.68),width:w*.28,height:h*.18),f);break;
+   case 'mic':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.36,h*.1,w*.28,h*.54),Radius.circular(w*.15)),p);a.moveTo(w*.2,h*.42);a.quadraticBezierTo(w*.2,h*.8,w*.5,h*.8);a.quadraticBezierTo(w*.8,h*.8,w*.8,h*.42);a.moveTo(w*.5,h*.8);a.lineTo(w*.5,h*.95);canvas.drawPath(a,p);break;
+   case 'shorts':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.2,h*.1,w*.6,h*.8),const Radius.circular(3)),p);a.moveTo(w*.42,h*.32);a.lineTo(w*.68,h*.5);a.lineTo(w*.42,h*.68);a.close();canvas.drawPath(a,p);break;
+   case 'chat':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.12,h*.13,w*.76,h*.62),Radius.circular(3)),p);a.moveTo(w*.3,h*.75);a.lineTo(w*.22,h*.9);a.lineTo(w*.5,h*.75);canvas.drawPath(a,p);break;
+   case 'user':canvas.drawCircle(Offset(w*.5,h*.3),w*.18,p);a.moveTo(w*.14,h*.9);a.quadraticBezierTo(w*.16,h*.58,w*.5,h*.58);a.quadraticBezierTo(w*.84,h*.58,w*.86,h*.9);canvas.drawPath(a,p);break;
+   case 'search':canvas.drawCircle(Offset(w*.42,h*.42),w*.27,p);a.moveTo(w*.62,h*.62);a.lineTo(w*.9,h*.9);canvas.drawPath(a,p);break;
+   case 'back':a.moveTo(w*.72,h*.14);a.lineTo(w*.3,h*.5);a.lineTo(w*.72,h*.86);canvas.drawPath(a,p);break;
+   case 'play':a.moveTo(w*.34,h*.18);a.lineTo(w*.8,h*.5);a.lineTo(w*.34,h*.82);a.close();canvas.drawPath(a,f);break;
+   case 'pause':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.25,h*.18,w*.17,h*.64),const Radius.circular(1)),const Paint()..color=c);canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.58,h*.18,w*.17,h*.64),const Radius.circular(1)),const Paint()..color=c);break;
+   case 'heart':a.moveTo(w*.5,h*.86);a.cubicTo(w*.27,h*.68,w*.08,h*.49,w*.12,h*.3);a.cubicTo(w*.17,h*.08,w*.43,h*.1,w*.5,h*.3);a.cubicTo(w*.63,h*.08,w*.88,h*.1,w*.9,h*.3);a.cubicTo(w*.94,h*.51,w*.7,h*.7,w*.5,h*.86);canvas.drawPath(a,p);break;
+   case 'download':a.moveTo(w*.5,h*.12);a.lineTo(w*.5,h*.68);a.moveTo(w*.28,h*.47);a.lineTo(w*.5,h*.7);a.lineTo(w*.72,h*.47);a.moveTo(w*.17,h*.86);a.lineTo(w*.83,h*.86);canvas.drawPath(a,p);break;
+   case 'share':for(final o in [Offset(w*.76,h*.2),Offset(w*.24,h*.5),Offset(w*.76,h*.8)])canvas.drawCircle(o,w*.1,p);a.moveTo(w*.34,h*.45);a.lineTo(w*.65,h*.25);a.moveTo(w*.34,h*.55);a.lineTo(w*.65,h*.75);canvas.drawPath(a,p);break;
+   case 'list':for(int i=0;i<3;i++){canvas.drawCircle(Offset(w*.16,h*(.25+i*.25)),w*.04,f);canvas.drawLine(Offset(w*.32,h*(.25+i*.25)),Offset(w*.88,h*(.25+i*.25)),p);}break;
+   case 'eq':for(int i=0;i<4;i++){final x=w*(.2+i*.2);canvas.drawLine(Offset(x,h*.75),Offset(x,h*(.25+(i%2)*.2)),p);}break;
+   case 'settings':canvas.drawCircle(Offset(w*.5,h*.5),w*.33,p);canvas.drawCircle(Offset(w*.5,h*.5),w*.12,p);for(int i=0;i<8;i++){final angle=i*3.14159/4;canvas.drawCircle(Offset(w*.5+_cos(angle)*w*.4,h*.5+_sin(angle)*h*.4),w*.035,f);}break;
+   case 'plus':a.moveTo(w*.5,h*.18);a.lineTo(w*.5,h*.82);a.moveTo(w*.18,h*.5);a.lineTo(w*.82,h*.5);canvas.drawPath(a,p);break;
+   case 'chevron':a.moveTo(w*.34,h*.18);a.lineTo(w*.67,h*.5);a.lineTo(w*.34,h*.82);canvas.drawPath(a,p);break;
+   case 'bell':a.moveTo(w*.2,h*.73);a.quadraticBezierTo(w*.31,h*.6,w*.31,h*.38);a.quadraticBezierTo(w*.5,h*.02,w*.69,h*.38);a.quadraticBezierTo(w*.69,h*.6,w*.8,h*.73);a.close();canvas.drawPath(a,p);break;
+   case 'lock':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.2,h*.42,w*.6,h*.46),const Radius.circular(3)),p);canvas.drawArc(Rect.fromLTWH(w*.31,h*.1,w*.38,h*.58),3.14,3.14,false,p);break;
+   case 'info':canvas.drawCircle(Offset(w*.5,h*.5),w*.37,p);canvas.drawCircle(Offset(w*.5,h*.29),w*.035,f);canvas.drawLine(Offset(w*.5,h*.43),Offset(w*.5,h*.72),p);break;
+   case 'group':canvas.drawCircle(Offset(w*.36,h*.32),w*.14,p);canvas.drawCircle(Offset(w*.7,h*.38),w*.11,p);a.moveTo(w*.1,h*.86);a.quadraticBezierTo(w*.13,h*.57,w*.39,h*.57);a.quadraticBezierTo(w*.64,h*.57,w*.68,h*.86);canvas.drawPath(a,p);break;
+   case 'clock':canvas.drawCircle(Offset(w*.5,h*.5),w*.36,p);a.moveTo(w*.5,h*.25);a.lineTo(w*.5,h*.5);a.lineTo(w*.68,h*.62);canvas.drawPath(a,p);break;
+   case 'compose':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.12,h*.12,w*.76,h*.76),const Radius.circular(3)),p);a.moveTo(w*.35,h*.65);a.lineTo(w*.68,h*.32);canvas.drawPath(a,p);break;
+   case 'send':a.moveTo(w*.12,h*.5);a.lineTo(w*.88,h*.14);a.lineTo(w*.68,h*.88);a.lineTo(w*.48,h*.57);a.close();a.moveTo(w*.48,h*.57);a.lineTo(w*.88,h*.14);canvas.drawPath(a,p);break;
+   default:canvas.drawCircle(Offset(w*.5,h*.5),w*.3,p);
+  }
+ }
+ @override bool shouldRepaint(covariant _GlyphPainter old)=>old.n!=n||old.c!=c;
+}
+double _cos(double x){const pi=3.141592653589793;x=x%(2*pi);double t=1,s=1;for(int i=1;i<=8;i++){t*=-x*x/((2*i-1)*(2*i));s+=t;}return s;}
+double _sin(double x)=>_cos(1.5707963267948966-x);
+
+class Header extends StatelessWidget{
+ final String title;final VoidCallback? search,back;final Widget? action;
+ const Header(this.title,{super.key,this.search,this.back,this.action});
+ @override Widget build(BuildContext c)=>Padding(padding:const EdgeInsets.fromLTRB(19,12,17,11),child:Row(children:[
+  if(back!=null)...[GestureDetector(onTap:back,child:const Glyph('back',size:18)),const SizedBox(width:13)],
+  Expanded(child:Text(title,style:const TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
+  if(search!=null)GestureDetector(onTap:search,child:const Glyph('search',size:18)),if(action!=null)action!,
+ ]));
+}
+class Cover extends StatelessWidget{
+ final String asset;final double size;final double radius;
+ const Cover(this.asset,{super.key,this.size=50,this.radius=9});
+ @override Widget build(BuildContext c)=>ClipRRect(borderRadius:BorderRadius.circular(radius),child:Image.asset(asset,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:size,height:size,color:tile,child:const Center(child:Glyph('music',color:teal)))));
+}
+class CardSurface extends StatelessWidget{
+ final Widget child;final EdgeInsets padding;
+ const CardSurface({super.key,required this.child,this.padding=const EdgeInsets.all(9)});
+ @override Widget build(BuildContext c)=>Container(padding:padding,decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(11),border:Border.all(color:const Color(0xFFF7F8F8),width:.5),boxShadow:[BoxShadow(color:ink.withOpacity(.04),blurRadius:8,offset:const Offset(0,3))]),child:child);
+}
+class Section extends StatelessWidget{
+ final String title;final String? right;
+ const Section(this.title,{super.key,this.right});
+ @override Widget build(BuildContext c)=>Padding(padding:const EdgeInsets.fromLTRB(19,14,19,7),child:Row(children:[Expanded(child:Text(title,style:const TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),if(right!=null)Text(right!,style:const TextStyle(color:muted,fontSize:9))]));
+}
+class BottomBar extends StatelessWidget{
+ final int index;final ValueChanged<int> onChange;const BottomBar({super.key,required this.index,required this.onChange});
+ static const labels=['Музыка','Подкаст','Shorts','Чаты','Профиль'],icons=['music','mic','shorts','chat','user'];
+ @override Widget build(BuildContext c)=>Container(height:53,decoration:const BoxDecoration(color:surface,border:Border(top:BorderSide(color:line,width:.7))),child:Row(children:List.generate(5,(i)=>Expanded(child:InkWell(onTap:()=>onChange(i),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(icons[i],size:16,color:index==i?teal:muted),const SizedBox(height:3),Text(labels[i],style:TextStyle(fontSize:8.5,color:index==i?teal:muted))]))))));
+}
+class CatalogPage extends StatelessWidget{
+ final List<Track> tracks;final VoidCallback onAdd,onPlayer,onSearch;final ValueChanged<int> onPlay;
+ const CatalogPage({super.key,required this.tracks,required this.onAdd,required this.onPlayer,required this.onSearch,required this.onPlay});
+ @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.zero,children:[
+  Header('Эфир',search:onSearch),
+  Padding(padding:const EdgeInsets.symmetric(horizontal:17),child:GestureDetector(onTap:onPlayer,child:ClipRRect(borderRadius:BorderRadius.circular(12),child:SizedBox(height:153,child:Stack(fit:StackFit.expand,children:[
+   Image.asset('assets/deep_vibes.jpg',fit:BoxFit.cover),
+   const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0x990D2028)]))),
+   const Positioned(left:13,bottom:12,child:Text('Лучшая музыка\nдля тебя',style:TextStyle(color:Colors.white,fontSize:14,height:1.12,fontWeight:FontWeight.w700))),
+   Positioned(right:10,bottom:10,child:Container(width:25,height:25,decoration:const BoxDecoration(color:Color(0xFFF7F8F8),shape:BoxShape.circle),child:const Center(child:Glyph('play',color:teal,size:11)))),
+  ]))))),
+  const Section('Жанры',right:'Все ›'),
+  Padding(padding:const EdgeInsets.symmetric(horizontal:17),child:LayoutBuilder(builder:(c,b)=>Wrap(spacing:7,runSpacing:7,children:[
+   _genre('Поп','music',b.maxWidth),_genre('Рок','eq',b.maxWidth),_genre('Электроника','eq',b.maxWidth),_genre('Хип-хоп','music',b.maxWidth),_genre('Джаз','music',b.maxWidth),_genre('Relax','eq',b.maxWidth),
+  ]))),
+  const Section('Плейлисты',right:'Все ›'),
+  Padding(padding:const EdgeInsets.symmetric(horizontal:17),child:Row(children:[
+   Expanded(child:_playlist('Top-100','Эфир','assets/mountain_cover.jpg',onPlayer)),const SizedBox(width:8),Expanded(child:_playlist('Dreamer','NEON MUSIC','assets/chill_morning.jpg',onPlayer)),
+  ])),
+  const Section('Моя музыка'),
+  if(tracks.isEmpty)Padding(padding:const EdgeInsets.fromLTRB(17,0,17,12),child:CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:const Glyph('music',color:teal),title:const Text('Добавить музыку с телефона',style:TextStyle(fontSize:11,color:ink)),trailing:TextButton(onPressed:onAdd,child:const Text('Выбрать',style:TextStyle(fontSize:10,color:teal))))))
+  else ...tracks.asMap().entries.map((e)=>ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:18),leading:const Cover('assets/mountain_cover.jpg',size:39),title:Text(e.value.title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:ink,fontWeight:FontWeight.w600)),subtitle:const Text('Локальный файл',style:TextStyle(fontSize:9,color:muted)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:const Glyph('play',color:teal,size:16)))),
+  const SizedBox(height:10),
+ ]);
+ Widget _genre(String label,String glyph,double width)=>Container(width:(width-14)/3,height:47,decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(10)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(glyph,color:teal,size:14),const SizedBox(height:3),Text(label,style:const TextStyle(color:ink,fontSize:9))]));
+ Widget _playlist(String title,String sub,String image,VoidCallback tap)=>GestureDetector(onTap:tap,child:CardSurface(padding:const EdgeInsets.all(6),child:Row(children:[Cover(image,size:36,radius:7),const SizedBox(width:6),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:10,color:ink,fontWeight:FontWeight.w700)),Text(sub,style:const TextStyle(fontSize:8,color:muted))])),const Glyph('play',color:teal,size:13)])));
+}
+class MiniPlayer extends StatelessWidget{
+ final Track track;final AudioPlayer audio;final VoidCallback onTap,onToggle,onNext;
+ const MiniPlayer({super.key,required this.track,required this.audio,required this.onTap,required this.onToggle,required this.onNext});
+ @override Widget build(BuildContext c)=>InkWell(onTap:onTap,child:Container(height:48,color:surface,padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
+  const Cover('assets/chill_morning.jpg',size:34,radius:6),const SizedBox(width:9),
+  Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(track.title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),const Text('Локальный файл',style:TextStyle(color:muted,fontSize:8))])),
+  StreamBuilder<PlayerState>(stream:audio.playerStateStream,builder:(c,s)=>GestureDetector(onTap:onToggle,child:Glyph(s.data?.playing==true?'pause':'play',color:teal,size:16))),
+  const SizedBox(width:15),GestureDetector(onTap:onNext,child:const Glyph('chevron',color:teal,size:15)),
+ ])));
+}
+class PlayerPage extends StatelessWidget{
+ final AudioPlayer audio;final Track? track;final Set<String> favorites;final VoidCallback onToggle,onFavorite,onAdd,onShuffle,onLoop;final ValueChanged<int> onSkip;final bool shuffle;final LoopMode loop;
+ const PlayerPage({super.key,required this.audio,required this.track,required this.favorites,required this.onToggle,required this.onFavorite,required this.onAdd,required this.onShuffle,required this.onLoop,required this.onSkip,required this.shuffle,required this.loop});
+ String _time(Duration d)=>d.inMinutes.toString()+':'+(d.inSeconds%60).toString().padLeft(2,'0');
+ @override Widget build(BuildContext c){
+  final fav=track!=null&&favorites.contains(track!.path);
+  return Scaffold(backgroundColor:bg,body:SafeArea(child:Column(children:[
+   Header('',back:()=>Navigator.pop(c),action:GestureDetector(onTap:onAdd,child:const Glyph('compose',size:17))),
+   Expanded(child:LayoutBuilder(builder:(c,b){
+    final art=(b.maxWidth-38).clamp(210.0,340.0).toDouble();
+    return ListView(padding:const EdgeInsets.fromLTRB(19,0,19,8),children:[
+     Center(child:Cover('assets/mountain_cover.jpg',size:art,radius:14)),const SizedBox(height:14),
+     Center(child:Text(track?.title??'Bequem_-_Sit_Back...',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700))),
+     const SizedBox(height:3),const Center(child:Text('Локальный файл',style:TextStyle(color:muted,fontSize:10))),const SizedBox(height:12),
+     StreamBuilder<Duration>(stream:audio.positionStream,builder:(c,s){
+      final pos=s.data??Duration.zero,dur=audio.duration??Duration.zero,max=dur.inMilliseconds.toDouble();
+      final v=max<=0?0.0:pos.inMilliseconds.clamp(0,dur.inMilliseconds).toDouble();
+      return Column(children:[
+       SliderTheme(data:SliderTheme.of(c).copyWith(trackHeight:2,thumbShape:const RoundSliderThumbShape(enabledThumbRadius:3.5),overlayShape:const RoundSliderOverlayShape(overlayRadius:8)),child:Slider(value:v,max:max<=0?1:max,onChanged:max<=0?null:(x)=>audio.seek(Duration(milliseconds:x.round())),activeColor:teal,inactiveColor:line)),
+       Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(_time(pos),style:const TextStyle(fontSize:9,color:ink)),Text(_time(dur),style:const TextStyle(fontSize:9,color:ink))]),
+      ]);
+     }),
+     const SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+      GestureDetector(onTap:onShuffle,child:Glyph('eq',color:shuffle?teal:muted,size:17)),GestureDetector(onTap:()=>onSkip(-1),child:const Glyph('back',size:20)),
+      StreamBuilder<PlayerState>(stream:audio.playerStateStream,builder:(c,s)=>GestureDetector(onTap:onToggle,child:Container(width:43,height:43,decoration:const BoxDecoration(color:teal,shape:BoxShape.circle),child:Center(child:Glyph(s.data?.playing==true?'pause':'play',color:Colors.white,size:18))))),
+      GestureDetector(onTap:()=>onSkip(1),child:const Transform.rotate(angle:3.14159,child:Glyph('back',size:20))),GestureDetector(onTap:onLoop,child:Glyph('list',color:loop==LoopMode.one?teal:muted,size:17)),
+     ]),
+     const SizedBox(height:14),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[
+      GestureDetector(onTap:onFavorite,child:Glyph('heart',color:fav?teal:muted,size:17)),const Glyph('eq',color:muted,size:17),
+      GestureDetector(onTap:onAdd,child:const Glyph('download',color:muted,size:17)),const Glyph('share',color:muted,size:17),const Glyph('list',color:muted,size:17),
+     ]),
+     const SizedBox(height:12),Row(children:[const Glyph('music',color:muted,size:14),Expanded(child:StreamBuilder<double>(stream:audio.volumeStream,builder:(c,s)=>Slider(value:(s.data??.7).clamp(0,1).toDouble(),onChanged:(v)=>audio.setVolume(v),activeColor:teal,inactiveColor:line))),const Glyph('eq',color:muted,size:14)]),
+    ]);
+   })),
+  ])));
+ }
+}
+
+class PodcastsPage extends StatefulWidget{final VoidCallback onEpisode;const PodcastsPage({super.key,required this.onEpisode});@override State<PodcastsPage> createState()=>_PodcastsPageState();}
+class _PodcastsPageState extends State<PodcastsPage>{
+ int selected=0;static const names=['Здоровье\nи баланс','Технологии\nбудущего','Психология\nсегодня','Путешествия\nи мир','Бизнес идеи'];
+ static const images=['assets/chill_morning.jpg','assets/electronic.jpg','assets/deep_vibes.jpg','assets/mountain_cover.jpg','assets/electronic.jpg'];
+ @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.zero,children:[
+  Header('Подкаст',search:widget.onEpisode),
+  Padding(padding:const EdgeInsets.symmetric(horizontal:17),child:Row(children:List.generate(3,(i)=>Expanded(child:GestureDetector(onTap:()=>setState(()=>selected=i),child:Container(padding:const EdgeInsets.symmetric(vertical:8),decoration:BoxDecoration(color:selected==i?const Color(0xFFD4DDE0):Colors.transparent,borderRadius:BorderRadius.circular(18)),child:Center(child:Text(['Популярные','Новинки','Категории'][i],style:TextStyle(fontSize:9,color:ink,fontWeight:selected==i?FontWeight.w700:FontWeight.w400)))))))),
+  ...List.generate(5,(i)=>InkWell(onTap:widget.onEpisode,child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,8),child:Row(children:[
+   Cover(images[i],size:47,radius:9),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(names[i],style:const TextStyle(color:ink,fontSize:11,height:1.12,fontWeight:FontWeight.w700)),Text((12+i*2).toString()+' выпусков',style:const TextStyle(color:muted,fontSize:9))])),const Glyph('play',color:teal,size:17),
+  ])))),
+  Padding(padding:const EdgeInsets.fromLTRB(16,8,16,10),child:CardSurface(child:Row(children:[const Cover('assets/chill_morning.jpg',size:34,radius:6),const SizedBox(width:8),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Здоровье и баланс',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),Text('Выпуск 12',style:TextStyle(color:muted,fontSize:8))])),const Glyph('pause',color:teal,size:14)]))),
+ ]);
+}
+
+class ShortsPage extends StatefulWidget{const ShortsPage({super.key});@override State<ShortsPage> createState()=>_ShortsPageState();}
+class _ShortsPageState extends State<ShortsPage>{
+ int index=0;final liked=<int>{};static const images=['assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/chill_morning.jpg'];static const captions=['В каждом мгновении\nсвоя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
+ @override Widget build(BuildContext c)=>GestureDetector(onVerticalDragEnd:(d)=>setState(()=>index=(index+((d.primaryVelocity??0)<0?1:2))%3),child:Stack(fit:StackFit.expand,children:[
+  Image.asset(images[index],fit:BoxFit.cover),const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x330D2833),Colors.transparent,Color(0xCC0D2833)]))),
+  const Positioned(left:18,top:16,child:Text('Shorts',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700))),const Positioned(right:18,top:18,child:Glyph('search',color:Colors.white,size:18)),
+  Positioned(right:12,bottom:105,child:Column(children:[
+   _social('heart','125K',()=>setState(()=>liked.contains(index)?liked.remove(index):liked.add(index)),liked.contains(index)),
+   _social('chat','342',(){},false),_social('share','12K',(){},false),_social('download','12K',(){},false),
+  ])),
+  Positioned(left:18,bottom:23,right:68,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   const Text('@neon_music  ✓',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),const SizedBox(height:6),
+   Text(captions[index],style:const TextStyle(color:Colors.white,fontSize:12,height:1.3)),const SizedBox(height:7),
+   const Text('♫  Imagine Dragons - Believer',style:TextStyle(color:Colors.white,fontSize:9)),
+  ])),
+ ]));
+ Widget _social(String icon,String count,VoidCallback tap,bool on)=>Padding(padding:const EdgeInsets.only(bottom:15),child:GestureDetector(onTap:tap,child:Column(children:[Glyph(icon,color:on?const Color(0xFFFFE3E3):Colors.white,size:20),const SizedBox(height:3),Text(count,style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w600))])));
+}
+
+class ChatsPage extends StatefulWidget{const ChatsPage({super.key});@override State<ChatsPage> createState()=>_ChatsPageState();}
+class _ChatsPageState extends State<ChatsPage>{
+ int filter=0;final chats=<String,List<String>>{'Анна Смирнова':['Отличная песня! ♫'],'Музыкальный чат':['Давайте обсудим новинки! 🔊'],'Друзья':['Фото'],'Иван Петров':['Хорошо, увидимся!'],'Relax Music':['Отправил трек ♫']};
+ final times=['19:32','18:46','17:20','16:50','15:23'];
+ void openChat(String n)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatPage(name:n,messages:chats[n]!,onSend:(v)=>setState(()=>chats[n]!.add(v)))));
+ @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.zero,children:[
+  Header('Чаты',search:()=>{}),
+  Padding(padding:const EdgeInsets.fromLTRB(18,0,18,8),child:Row(children:[_filter('Все',0),_filter('Личные',1),_filter('Группы',2),const Spacer(),const Glyph('compose',color:teal,size:18)])),
+  ...chats.keys.toList().asMap().entries.map((e){
+   final i=e.key,n=e.value;if(filter==1&&n=='Музыкальный чат')return const SizedBox.shrink();if(filter==2&&n!='Музыкальный чат'&&n!='Relax Music')return const SizedBox.shrink();
+   return InkWell(onTap:()=>openChat(n),child:Padding(padding:const EdgeInsets.symmetric(horizontal:17,vertical:8),child:Row(children:[
+    CircleAvatar(radius:21,backgroundColor:tile,child:Glyph(n=='Музыкальный чат'?'group':'user',color:teal,size:19)),const SizedBox(width:11),
+    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(n,style:const TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),const SizedBox(height:4),Text(chats[n]!.last,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:9))])),
+    Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(times[i],style:const TextStyle(color:muted,fontSize:8)),if(i<2)Container(margin:const EdgeInsets.only(top:5),width:15,height:15,decoration:const BoxDecoration(color:teal,shape:BoxShape.circle),child:Center(child:Text(i==0?'3':'12',style:const TextStyle(color:Colors.white,fontSize:8))))]),
+   ])));
+  }),
+ ]);
+ Widget _filter(String s,int i)=>GestureDetector(onTap:()=>setState(()=>filter=i),child:Container(margin:const EdgeInsets.only(right:7),padding:const EdgeInsets.symmetric(horizontal:13,vertical:6),decoration:BoxDecoration(color:filter==i?const Color(0xFFD0D9DD):tile,borderRadius:BorderRadius.circular(18)),child:Text(s,style:const TextStyle(color:ink,fontSize:9))));
+}
+class ChatPage extends StatefulWidget{final String name;final List<String> messages;final ValueChanged<String> onSend;const ChatPage({super.key,required this.name,required this.messages,required this.onSend});@override State<ChatPage> createState()=>_ChatPageState2();}
+class _ChatPageState2 extends State<ChatPage>{
+ final input=TextEditingController();@override void dispose(){input.dispose();super.dispose();}
+ @override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Glyph('back',size:18)),title:Text(widget.name,style:const TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),
+ body:Column(children:[
+  Expanded(child:ListView(padding:const EdgeInsets.all(14),children:widget.messages.map((m)=>Align(alignment:Alignment.centerLeft,child:Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(11)),child:Text(m,style:const TextStyle(color:ink,fontSize:11)))).toList())),
+  Padding(padding:const EdgeInsets.fromLTRB(12,6,12,12),child:Row(children:[
+   Expanded(child:TextField(controller:input,style:const TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:'Сообщение...',hintStyle:const TextStyle(fontSize:10,color:muted),filled:true,fillColor:surface,isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide.none)))),
+   const SizedBox(width:9),GestureDetector(onTap:(){final v=input.text.trim();if(v.isNotEmpty){widget.onSend(v);input.clear();setState((){});}},child:const CircleAvatar(radius:18,backgroundColor:teal,child:Glyph('send',color:Colors.white,size:15))),
+  ])),
+ ]));
+}
+
+class ProfilePage extends StatelessWidget{
+ final int trackCount,favoriteCount;final VoidCallback onSettings,onPlaylists;
+ const ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists});
+ @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.fromLTRB(18,8,18,15),children:[
+  Align(alignment:Alignment.centerRight,child:GestureDetector(onTap:onSettings,child:const Glyph('settings',color:teal,size:18))),
+  const SizedBox(height:4),Center(child:ClipOval(child:Cover('assets/mountain_cover.jpg',size:76,radius:50))),const SizedBox(height:8),
+  const Center(child:Text('Eugeni Che',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),const Center(child:Text('● В сети',style:TextStyle(color:teal,fontSize:9))),
+  const SizedBox(height:22),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[_stat('247','Треков'),_stat(favoriteCount==0?'128':favoriteCount.toString(),'Избранное'),_stat('12','Друзей')]),
+  const SizedBox(height:18),_menu('list','Мои плейлисты',onPlaylists),_menu('trophy','Достижения',onSettings),_menu('settings','Настройки',onSettings),_menu('bell','Уведомления',onSettings),_menu('info','О приложении',onSettings),
+ ]);
+ Widget _stat(String n,String t)=>Column(children:[Text(n,style:const TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700)),Text(t,style:const TextStyle(color:muted,fontSize:9))]);
+ Widget _menu(String i,String t,VoidCallback f)=>InkWell(onTap:f,child:Padding(padding:const EdgeInsets.symmetric(vertical:11,horizontal:3),child:Row(children:[Glyph(i,color:teal,size:16),const SizedBox(width:15),Expanded(child:Text(t,style:const TextStyle(color:ink,fontSize:11))),const Glyph('chevron',color:muted,size:13)])));
+}
+class SettingsPage extends StatelessWidget{
+ const SettingsPage({super.key});
+ @override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Glyph('back',size:18)),title:const Text('Настройки',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+ body:ListView(padding:const EdgeInsets.fromLTRB(18,8,18,18),children:[
+  CardSurface(child:Row(children:[const CircleAvatar(radius:22,backgroundColor:tile,child:Glyph('user',color:teal,size:19)),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Eugeni Che',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),Text('neon_music@mail.com',style:TextStyle(color:muted,fontSize:9))])),const Glyph('chevron',color:muted,size:14)])),
+  const Section('Аккаунт'),_setting('user','Редактировать профиль'),_setting('lock','Конфиденциальность'),_setting('bell','Уведомления'),
+  const Section('Приложение'),_setting('settings','Тема оформления','Soft Graphite'),_setting('info','Язык','Русский'),_setting('info','О приложении'),
+ ]));
+ Widget _setting(String i,String t,[String? v])=>Padding(padding:const EdgeInsets.symmetric(horizontal:3,vertical:11),child:Row(children:[Glyph(i,color:teal,size:15),const SizedBox(width:13),Expanded(child:Text(t,style:const TextStyle(color:ink,fontSize:10))),if(v!=null)Text(v,style:const TextStyle(color:muted,fontSize:9)),const SizedBox(width:8),const Glyph('chevron',color:muted,size:12)]));
+}
+class PlaylistsPage extends StatelessWidget{
+ final List<Track> tracks;final ValueChanged<int> onPlay;const PlaylistsPage({super.key,required this.tracks,required this.onPlay});
+ static const names=['Любимая музыка','Для тренировок','Вечерний плейлист','Дорога','Спокойствие'],counts=['128 треков','64 трека','87 треков','52 трека','41 трек'],images=['assets/chill_morning.jpg','assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/electronic.jpg','assets/chill_morning.jpg'];
+ @override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Glyph('back',size:18)),title:const Text('Мои плейлисты',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),actions:const [Padding(padding:EdgeInsets.only(right:17),child:Glyph('plus',color:teal,size:18)),Padding(padding:EdgeInsets.only(right:17),child:Glyph('search',size:17))]),
+ body:ListView(children:[...List.generate(5,(i)=>ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:18,vertical:4),leading:Cover(images[i],size:44,radius:8),title:Text(names[i],style:const TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text(counts[i],style:const TextStyle(color:muted,fontSize:9)),trailing:const Glyph('chevron',color:muted,size:14))),
+ const Section('Музыка с телефона'),if(tracks.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Text('Добавьте аудиофайлы через раздел «Музыка».',style:TextStyle(color:muted,fontSize:10))) else ...tracks.asMap().entries.map((e)=>ListTile(dense:true,title:Text(e.value.title,style:const TextStyle(color:ink,fontSize:10)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:const Glyph('play',color:teal,size:15)))),
+ ]));
+}
+class SearchPage extends StatefulWidget{final List<Track> tracks;final ValueChanged<int> onPlay;const SearchPage({super.key,required this.tracks,required this.onPlay});@override State<SearchPage> createState()=>_SearchPageState();}
+class _SearchPageState extends State<SearchPage>{
+ final input=TextEditingController();static const tags=['Тайны Вселенной','Релакс','Поп-музыка','Подкасты','Хип-хоп','Классика'],recent=['Imagine Dragons','Психология','Для тренировок'];
+ @override void dispose(){input.dispose();super.dispose();}
+ @override Widget build(BuildContext c){final q=input.text.toLowerCase();final found=widget.tracks.asMap().entries.where((e)=>e.value.title.toLowerCase().contains(q)).toList();
+ return Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Glyph('back',size:18)),title:const Text('Поиск',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+ body:ListView(padding:const EdgeInsets.all(18),children:[
+  TextField(controller:input,onChanged:(_)=>setState((){}),style:const TextStyle(color:ink,fontSize:11),decoration:InputDecoration(prefixIcon:const Padding(padding:EdgeInsets.all(12),child:Glyph('search',color:muted,size:15)),hintText:'Исполнитель, трек, подкаст...',hintStyle:const TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,contentPadding:EdgeInsets.zero,border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide.none))),
+  if(q.isEmpty)...[const Section('Популярные запросы'),Wrap(spacing:6,runSpacing:6,children:tags.map((s)=>Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:7),decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(18)),child:Text(s,style:const TextStyle(color:ink,fontSize:9)))).toList()),const Section('Недавние'),...recent.map((s)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:const Glyph('clock',color:muted,size:15),title:Text(s,style:const TextStyle(color:ink,fontSize:10)),trailing:const Glyph('chevron',color:muted,size:12)))]
+  else ...found.map((e)=>ListTile(dense:true,title:Text(e.value.title,style:const TextStyle(color:ink,fontSize:11)),trailing:GestureDetector(onTap:()=>widget.onPlay(e.key),child:const Glyph('play',color:teal,size:15)))),
+ ]));}
+}
+class EpisodePage extends StatelessWidget{
+ const EpisodePage({super.key});
+ @override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Glyph('back',size:18)),title:const Text('Выпуск',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+ body:ListView(padding:const EdgeInsets.fromLTRB(20,6,20,20),children:[
+  Center(child:Cover('assets/electronic.jpg',size:205,radius:12)),const SizedBox(height:13),
+  const Center(child:Text('Технологии будущего',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),const Center(child:Text('Выпуск 15',style:TextStyle(color:muted,fontSize:10))),const SizedBox(height:15),
+  const Row(children:[Text('12:34',style:TextStyle(color:ink,fontSize:9)),Expanded(child:Padding(padding:EdgeInsets.symmetric(horizontal:9),child:LinearProgressIndicator(value:.36,minHeight:2,backgroundColor:line,color:teal))),Text('34:21',style:TextStyle(color:ink,fontSize:9))]),
+  const SizedBox(height:15),const Center(child:Glyph('pause',color:teal,size:34)),const SizedBox(height:16),
+  const Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Glyph('heart',color:muted,size:17),Glyph('download',color:muted,size:17),Glyph('settings',color:muted,size:17),Glyph('share',color:muted,size:17),Glyph('list',color:muted,size:17)]),
+  const Section('Описание'),const Text('Как технологии меняют нашу жизнь? Разбираемся в главных трендах будущего вместе с экспертами.',style:TextStyle(color:muted,fontSize:10,height:1.55)),
+ ]));
+}
