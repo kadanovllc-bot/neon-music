@@ -62,3 +62,53 @@ CREATE INDEX activity_events_feed_time_idx
   WHERE deleted_at IS NULL;
 CREATE INDEX activity_events_track_idx ON activity_events(track_id)
   WHERE track_id IS NOT NULL;
+
+-- Enforce explicit sharing consent at the database boundary as a second line
+-- of defense. The API must still filter each reader's visibility and blocks.
+CREATE OR REPLACE FUNCTION enforce_activity_event_consent()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  prefs user_activity_preferences%ROWTYPE;
+  sharing_enabled boolean;
+BEGIN
+  SELECT * INTO prefs
+  FROM user_activity_preferences
+  WHERE user_id = NEW.actor_user_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'activity sharing preferences are not configured'
+      USING ERRCODE = '23514';
+  END IF;
+
+  CASE NEW.event_type
+    WHEN 'track_listened' THEN sharing_enabled := prefs.share_listening_activity;
+    WHEN 'track_shared' THEN sharing_enabled := prefs.share_track_shares;
+    WHEN 'radio_started' THEN sharing_enabled := prefs.share_radio_activity;
+    ELSE sharing_enabled := false;
+  END CASE;
+
+  IF NOT sharing_enabled THEN
+    RAISE EXCEPTION 'activity event requires explicit sharing consent'
+      USING ERRCODE = '23514';
+  END IF;
+
+  IF NEW.visibility = 'public' AND prefs.profile_visibility <> 'public' THEN
+    RAISE EXCEPTION 'public activity requires a public profile'
+      USING ERRCODE = '23514';
+  END IF;
+
+  IF NEW.visibility = 'followers' AND prefs.profile_visibility = 'private' THEN
+    RAISE EXCEPTION 'followers-only activity requires a followers or public profile'
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER activity_events_consent_check
+BEFORE INSERT OR UPDATE OF actor_user_id, event_type, visibility ON activity_events
+FOR EACH ROW
+EXECUTE FUNCTION enforce_activity_event_consent();
