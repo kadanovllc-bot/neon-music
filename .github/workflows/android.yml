@@ -45,6 +45,7 @@ jobs:
           test -f project/assets/electronic.jpg
           echo "PROJECT_DIR=project" >> "$GITHUB_ENV"
           echo "Using checked-in lib/main.dart as the only app source."
+          echo "Validating feature branch: Shorts, chats, settings, podcast palette."
           sha256sum project/lib/main.dart
 
       - name: Generate Android project
