@@ -1458,19 +1458,29 @@ class _EfirSecuritySettingsPageState extends State<EfirSecuritySettingsPage>{
   Section('ВАЖНО'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Эти переключатели сохраняются локально. Они не заменяют серверные правила доступа, шифрование переписки или защиту входа — такие функции заработают после подключения аккаунтов и сервера.',style:TextStyle(color:muted,fontSize:9,height:1.5))))
  ]));}
 
-class EfirNotificationSettingsPage extends StatefulWidget{const EfirNotificationSettingsPage({super.key});@override State<EfirNotificationSettingsPage> createState()=>_EfirNotificationSettingsPageState();}
-class _EfirNotificationSettingsPageState extends State<EfirNotificationSettingsPage>{
+class EfirNotificationSettingsPage extends StatefulWidget {
+ const EfirNotificationSettingsPage({super.key});
+ @override State<EfirNotificationSettingsPage> createState()=>_EfirNotificationSettingsPageState();
+}
+class _EfirNotificationSettingsPageState extends State<EfirNotificationSettingsPage> {
  final Map<String,bool> values={'music_controls':true,'new_releases':true,'shorts_activity':true,'chat_messages':true,'group_activity':true,'podcast_updates':true,'sound':true,'vibration':true};
- final labels={'music_controls':'Управление воспроизведением','new_releases':'Новые релизы и подкасты','shorts_activity':'Реакции и комментарии Shorts','chat_messages':'Личные сообщения','group_activity':'Группы и сообщества','podcast_updates':'Новые выпуски подкастов','sound':'Звук уведомлений','vibration':'Вибрация'};
+ final Map<String,String> labels={'music_controls':'Управление воспроизведением','new_releases':'Новые релизы и подкасты','shorts_activity':'Реакции и комментарии Shorts','chat_messages':'Личные сообщения','group_activity':'Группы и сообщества','podcast_updates':'Новые выпуски подкастов','sound':'Звук уведомлений','vibration':'Вибрация'};
  @override void initState(){super.initState();_load();}
- Future<void> _load()async{final p=await SharedPreferences.getInstance();for(final k in values.keys){values[k]=p.getBool('efir_notif_'+k)??values[k]!;}if(mounted)setState((){});}
- Future<void> _set(String k,bool v)async{setState(()=>values[k]=v);final p=await SharedPreferences.getInstance();await p.setBool('efir_notif_'+k,v);}
- @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Уведомления',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
-  Section('СОБЫТИЯ'),CardSurface(child:Column(children:values.keys.where((k)=>k!='sound'&&k!='vibration').map((k)=>SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:8),activeColor:teal,value:values[k]!,onChanged:(v)=>_set(k,v),title:Text(labels[k]!,style:TextStyle(color:ink,fontSize:10))).toList())),
-  Section('ЗВУК И ВИБРАЦИЯ'),CardSurface(child:Column(children:['sound','vibration'].map((k)=>SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:8),activeColor:teal,value:values[k]!,onChanged:(v)=>_set(k,v),title:Text(labels[k]!,style:TextStyle(color:ink,fontSize:10))).toList())),
-  Padding(padding:const EdgeInsets.only(top:12),child:Text('Параметры сохраняются на устройстве. Для системных уведомлений также проверь разрешения приложения в настройках Android.',style:TextStyle(color:muted,fontSize:9,height:1.45)))
- ]));}
+ Future<void> _load() async {final p=await SharedPreferences.getInstance();for(final k in values.keys){values[k]=p.getBool('efir_notif_'+k)??values[k]!;}if(mounted)setState((){});}
+ Future<void> _set(String k,bool v) async {setState(()=>values[k]=v);final p=await SharedPreferences.getInstance();await p.setBool('efir_notif_'+k,v);}
+ Widget _tile(String k)=>SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:8),activeThumbColor:teal,value:values[k]!,onChanged:(v)=>_set(k,v),title:Text(labels[k]!,style:TextStyle(color:ink,fontSize:10)));
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Уведомления',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:const EdgeInsets.all(18),children:[
+   Section('СОБЫТИЯ'),
+   CardSurface(child:Column(children:values.keys.where((k)=>k!='sound'&&k!='vibration').map(_tile).toList())),
+   Section('ЗВУК И ВИБРАЦИЯ'),
+   CardSurface(child:Column(children:['sound','vibration'].map(_tile).toList())),
+   Padding(padding:const EdgeInsets.only(top:12),child:Text('Параметры сохраняются на устройстве. Для системных уведомлений также проверь разрешения приложения в настройках Android.',style:TextStyle(color:muted,fontSize:9,height:1.45))),
+  ]),
+ );
 
+}
 class EfirStorageSettingsPage extends StatefulWidget{const EfirStorageSettingsPage({super.key});@override State<EfirStorageSettingsPage> createState()=>_EfirStorageSettingsPageState();}
 class _EfirStorageSettingsPageState extends State<EfirStorageSettingsPage>{int docsBytes=0,cacheBytes=0;bool loading=true;@override void initState(){super.initState();_refresh();}
  Future<int> _size(Directory d)async{if(!await d.exists())return 0;int total=0;try{await for(final e in d.list(recursive:true,followLinks:false)){if(e is File){try{total+=await e.length();}catch(_){}}}}catch(_){}return total;}
