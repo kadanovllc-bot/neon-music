@@ -193,7 +193,7 @@ class PlayerPage extends StatelessWidget{
      const SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       GestureDetector(onTap:onShuffle,child:Glyph('eq',color:shuffle?teal:muted,size:17)),GestureDetector(onTap:()=>onSkip(-1),child:const Glyph('back',size:20)),
       StreamBuilder<PlayerState>(stream:audio.playerStateStream,builder:(c,s)=>GestureDetector(onTap:onToggle,child:Container(width:43,height:43,decoration:const BoxDecoration(color:teal,shape:BoxShape.circle),child:Center(child:Glyph(s.data?.playing==true?'pause':'play',color:Colors.white,size:18))))),
-      GestureDetector(onTap:()=>onSkip(1),child:const Transform.rotate(angle:3.14159,child:Glyph('back',size:20))),GestureDetector(onTap:onLoop,child:Glyph('list',color:loop==LoopMode.one?teal:muted,size:17)),
+      GestureDetector(onTap:()=>onSkip(1),child:Transform.rotate(angle:3.14159,child:const Glyph('back',size:20))),GestureDetector(onTap:onLoop,child:Glyph('list',color:loop==LoopMode.one?teal:muted,size:17)),
      ]),
      const SizedBox(height:14),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[
       GestureDetector(onTap:onFavorite,child:Glyph('heart',color:fav?teal:muted,size:17)),const Glyph('eq',color:muted,size:17),
@@ -206,18 +206,121 @@ class PlayerPage extends StatelessWidget{
  }
 }
 
-class PodcastsPage extends StatefulWidget{final VoidCallback onEpisode;const PodcastsPage({super.key,required this.onEpisode});@override State<PodcastsPage> createState()=>_PodcastsPageState();}
-class _PodcastsPageState extends State<PodcastsPage>{
- int selected=0;static const names=['Здоровье\nи баланс','Технологии\nбудущего','Психология\nсегодня','Путешествия\nи мир','Бизнес идеи'];
- static const images=['assets/chill_morning.jpg','assets/electronic.jpg','assets/deep_vibes.jpg','assets/mountain_cover.jpg','assets/electronic.jpg'];
- @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.zero,children:[
-  Header('Подкаст',search:widget.onEpisode),
-  Padding(padding:const EdgeInsets.symmetric(horizontal:17),child:Row(children:List.generate(3,(i)=>Expanded(child:GestureDetector(onTap:()=>setState(()=>selected=i),child:Container(padding:const EdgeInsets.symmetric(vertical:8),decoration:BoxDecoration(color:selected==i?const Color(0xFFD4DDE0):Colors.transparent,borderRadius:BorderRadius.circular(18)),child:Center(child:Text(['Популярные','Новинки','Категории'][i],style:TextStyle(fontSize:9,color:ink,fontWeight:selected==i?FontWeight.w700:FontWeight.w400))))))))),
-  ...List.generate(5,(i)=>InkWell(onTap:widget.onEpisode,child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,8),child:Row(children:[
-   Cover(images[i],size:47,radius:9),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(names[i],style:const TextStyle(color:ink,fontSize:11,height:1.12,fontWeight:FontWeight.w700)),Text((12+i*2).toString()+' выпусков',style:const TextStyle(color:muted,fontSize:9))])),const Glyph('play',color:teal,size:17),
-  ])))),
-  Padding(padding:const EdgeInsets.fromLTRB(16,8,16,10),child:CardSurface(child:Row(children:[const Cover('assets/chill_morning.jpg',size:34,radius:6),const SizedBox(width:8),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Здоровье и баланс',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),Text('Выпуск 12',style:TextStyle(color:muted,fontSize:8))])),const Glyph('pause',color:teal,size:14)]))),
- ]);
+class PodcastsPage extends StatefulWidget {
+  final VoidCallback onEpisode;
+  const PodcastsPage({super.key, required this.onEpisode});
+  @override
+  State<PodcastsPage> createState() => _PodcastsPageState();
+}
+
+class _PodcastsPageState extends State<PodcastsPage> {
+  int selected = 0;
+  static const names = [
+    'Здоровье\nи баланс',
+    'Технологии\nбудущего',
+    'Психология\nсегодня',
+    'Путешествия\nи мир',
+    'Бизнес идеи',
+  ];
+  static const images = [
+    'assets/chill_morning.jpg',
+    'assets/electronic.jpg',
+    'assets/deep_vibes.jpg',
+    'assets/mountain_cover.jpg',
+    'assets/electronic.jpg',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        Header('Подкаст', search: widget.onEpisode),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 17),
+          child: Row(
+            children: List.generate(3, (i) {
+              return Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => selected = i),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: selected == i ? const Color(0xFFD4DDE0) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Center(
+                      child: Text(
+                        ['Популярные', 'Новинки', 'Категории'][i],
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: ink,
+                          fontWeight: selected == i ? FontWeight.w700 : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+        ...List.generate(5, (i) {
+          return InkWell(
+            onTap: widget.onEpisode,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+              child: Row(
+                children: [
+                  Cover(images[i], size: 47, radius: 9),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          names[i],
+                          style: const TextStyle(
+                            color: ink, fontSize: 11, height: 1.12, fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          (12 + i * 2).toString() + ' выпусков',
+                          style: const TextStyle(color: muted, fontSize: 9),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Glyph('play', color: teal, size: 17),
+                ],
+              ),
+            ),
+          );
+        }),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          child: CardSurface(
+            child: Row(
+              children: [
+                const Cover('assets/chill_morning.jpg', size: 34, radius: 6),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Здоровье и баланс', style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w700)),
+                      Text('Выпуск 12', style: TextStyle(color: muted, fontSize: 8)),
+                    ],
+                  ),
+                ),
+                const Glyph('pause', color: teal, size: 14),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class ShortsPage extends StatefulWidget{const ShortsPage({super.key});@override State<ShortsPage> createState()=>_ShortsPageState();}
@@ -258,17 +361,99 @@ class _ChatsPageState extends State<ChatsPage>{
  ]);
  Widget _filter(String s,int i)=>GestureDetector(onTap:()=>setState(()=>filter=i),child:Container(margin:const EdgeInsets.only(right:7),padding:const EdgeInsets.symmetric(horizontal:13,vertical:6),decoration:BoxDecoration(color:filter==i?const Color(0xFFD0D9DD):tile,borderRadius:BorderRadius.circular(18)),child:Text(s,style:const TextStyle(color:ink,fontSize:9))));
 }
-class ChatPage extends StatefulWidget{final String name;final List<String> messages;final ValueChanged<String> onSend;const ChatPage({super.key,required this.name,required this.messages,required this.onSend});@override State<ChatPage> createState()=>_ChatPageState2();}
-class _ChatPageState2 extends State<ChatPage>{
- final input=TextEditingController();@override void dispose(){input.dispose();super.dispose();}
- @override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Glyph('back',size:18)),title:Text(widget.name,style:const TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),
- body:Column(children:[
-  Expanded(child:ListView(padding:const EdgeInsets.all(14),children:widget.messages.map((m)=>Align(alignment:Alignment.centerLeft,child:Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(11)),child:Text(m,style:const TextStyle(color:ink,fontSize:11)))).toList()))),
-  Padding(padding:const EdgeInsets.fromLTRB(12,6,12,12),child:Row(children:[
-   Expanded(child:TextField(controller:input,style:const TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:'Сообщение...',hintStyle:const TextStyle(fontSize:10,color:muted),filled:true,fillColor:surface,isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide.none)))),
-   const SizedBox(width:9),GestureDetector(onTap:(){final v=input.text.trim();if(v.isNotEmpty){widget.onSend(v);input.clear();setState((){});}},child:const CircleAvatar(radius:18,backgroundColor:teal,child:Glyph('send',color:Colors.white,size:15))),
-  ])),
- ]));
+class ChatPage extends StatefulWidget {
+  final String name;
+  final List<String> messages;
+  final ValueChanged<String> onSend;
+  const ChatPage({super.key, required this.name, required this.messages, required this.onSend});
+  @override
+  State<ChatPage> createState() => _ChatPageState2();
+}
+
+class _ChatPageState2 extends State<ChatPage> {
+  final input = TextEditingController();
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        elevation: 0,
+        leading: IconButton(
+          onPressed: () => Navigator.pop(context),
+          icon: const Glyph('back', size: 18),
+        ),
+        title: Text(widget.name, style: const TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700)),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(14),
+              children: widget.messages.map<Widget>((message) {
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 7),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(11)),
+                    child: Text(message, style: const TextStyle(color: ink, fontSize: 11)),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: input,
+                    style: const TextStyle(color: ink, fontSize: 11),
+                    decoration: InputDecoration(
+                      hintText: 'Сообщение...',
+                      hintStyle: const TextStyle(fontSize: 10, color: muted),
+                      filled: true,
+                      fillColor: surface,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(22),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 9),
+                GestureDetector(
+                  onTap: () {
+                    final value = input.text.trim();
+                    if (value.isNotEmpty) {
+                      widget.onSend(value);
+                      input.clear();
+                      setState(() {});
+                    }
+                  },
+                  child: const CircleAvatar(
+                    radius: 18,
+                    backgroundColor: teal,
+                    child: Glyph('send', color: Colors.white, size: 15),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class ProfilePage extends StatelessWidget{
