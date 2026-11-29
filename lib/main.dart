@@ -294,7 +294,7 @@ class _EfirHomeState extends State<EfirHome>{
  void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));unawaited(_persistLibrary());}
  Future<void> createPlaylist(String name) async {final n=name.trim();if(n.isEmpty||playlists.containsKey(n))return;playlists[n]=[];await _persistLibrary();if(mounted)setState((){});}
  Future<void> addToPlaylist(String name,int index) async {if(index<0||index>=tracks.length)return;final path=tracks[index].path;final list=playlists.putIfAbsent(name,()=>[]);if(!list.contains(path))list.add(path);await _persistLibrary();if(mounted){setState((){});ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Добавлено в «$name»')));}}
- void player()=>open(PlayerPage(audio:audio,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
+ void player()=>open(PlayerPage(audio:audio,equalizer:efirEqualizer,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
   onShuffle:()async{shuffle=!shuffle;await audio.setShuffleModeEnabled(shuffle);await _persistLibrary();setState((){});},
   onQueue:()=>open(QueuePage(tracks:tracks,currentIndex:current,onPlay:play,onAdd:add)),
   onLoop:()async{loop=loop==LoopMode.off?LoopMode.all:(loop==LoopMode.all?LoopMode.one:LoopMode.off);await audio.setLoopMode(loop);await _persistLibrary();setState((){});},
