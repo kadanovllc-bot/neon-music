@@ -204,7 +204,7 @@ class _EfirHomeState extends State<EfirHome>{
     current=(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
     final source=ConcatenatingAudioSource(children:tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList());
     await audio.setAudioSource(source,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
-    await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop);
+    await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop); await audio.setSpeed(prefs.getDouble('efir_playback_speed')??1.0);
    }
   } catch(e){debugPrint('Library restore: $e');}
   if(mounted)setState((){});
@@ -433,9 +433,19 @@ class PlayerPage extends StatelessWidget{
       StreamBuilder<PlayerState>(stream:audio.playerStateStream,builder:(c,s)=>GestureDetector(onTap:onToggle,child:Container(width:43,height:43,decoration:BoxDecoration(color:teal,shape:BoxShape.circle),child:Center(child:Glyph(s.data?.playing==true?'pause':'play',color:Colors.white,size:18))))),
       GestureDetector(onTap:()=>onSkip(1),child:Transform.rotate(angle:3.14159,child:Glyph('back',size:20))),GestureDetector(onTap:onLoop,child:Glyph('list',color:loop==LoopMode.one?teal:muted,size:17)),
      ]),
-     SizedBox(height:14),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[
-      GestureDetector(onTap:onFavorite,child:Glyph('heart',color:fav?teal:muted,size:17)),Glyph('eq',color:muted,size:17),
-      GestureDetector(onTap:onAdd,child:Glyph('download',color:muted,size:17)),Glyph('share',color:muted,size:17),Glyph('list',color:muted,size:17),
+     SizedBox(height:12),
+     CardSurface(padding:EdgeInsets.symmetric(horizontal:10,vertical:7),child:Row(children:[
+      Expanded(child:InkWell(onTap:()async{final p=audio.position;await audio.seek(p-Duration(seconds:10)<Duration.zero?Duration.zero:p-Duration(seconds:10));},child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.replay_10_rounded,color:teal,size:19),SizedBox(width:4),Text('−10 сек',style:TextStyle(color:ink,fontSize:9))]))),
+      Container(width:1,height:23,color:line),
+      Expanded(child:Center(child:PopupMenuButton<double>(tooltip:'Скорость воспроизведения',initialValue:audio.speed,onSelected:(v)async{await audio.setSpeed(v);final p=await SharedPreferences.getInstance();await p.setDouble('efir_playback_speed',v);},itemBuilder:(_)=>[0.75,1.0,1.25,1.5,1.75,2.0].map((v)=>PopupMenuItem<double>(value:v,child:Text('${v}×',style:TextStyle(color:ink,fontSize:11)))).toList(),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph('eq',color:teal,size:14),SizedBox(width:5),Text('${audio.speed}×',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),Icon(Icons.expand_more,color:muted,size:15)])))),
+      Container(width:1,height:23,color:line),
+      Expanded(child:InkWell(onTap:()async{final d=audio.duration;final p=audio.position+Duration(seconds:10);await audio.seek(d!=null&&p>d?d:p);},child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.forward_10_rounded,color:teal,size:19),SizedBox(width:4),Text('+10 сек',style:TextStyle(color:ink,fontSize:9))]))),
+     ])),
+     SizedBox(height:12),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[
+      GestureDetector(onTap:onFavorite,child:Glyph('heart',color:fav?teal:muted,size:17)),
+      GestureDetector(onTap:()=>Share.shareXFiles([XFile(track!.path)],text:'Слушай музыку вместе с Эфиром'),child:Glyph('share',color:muted,size:17)),
+      GestureDetector(onTap:()=>ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Этот трек уже сохранён на устройстве'),duration:Duration(seconds:2))),child:Glyph('download',color:muted,size:17)),
+      Glyph('list',color:muted,size:17),
      ]),
      SizedBox(height:12),Row(children:[Glyph('music',color:muted,size:14),Expanded(child:StreamBuilder<double>(stream:audio.volumeStream,builder:(c,s)=>Slider(value:(s.data??.7).clamp(0,1).toDouble(),onChanged:(v)=>audio.setVolume(v),activeColor:teal,inactiveColor:line))),Glyph('eq',color:muted,size:14)]),
     ]);
