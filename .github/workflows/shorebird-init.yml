@@ -45,6 +45,9 @@ jobs:
           set -e
           cd "$PROJECT_DIR"
           shorebird --version
+          echo "Checking organizations available to this Shorebird credential:"
+          shorebird orgs list
+          echo "Initializing Эфир. If multiple organizations are listed, the CLI may require an organization selection."
           shorebird init --display-name "Эфир"
           test -s shorebird.yaml
           grep -q '^app_id:' shorebird.yaml
