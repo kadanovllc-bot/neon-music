@@ -903,6 +903,7 @@ class _ChatsPageState extends State<ChatsPage> {
   final groupMembers=<String,List<String>>{};
   final selectedChats=<String>{};
   final pinnedChats=<String>{};
+  String? myStoryPath;
 
   @override
   void initState() {
@@ -912,6 +913,7 @@ class _ChatsPageState extends State<ChatsPage> {
 
   Future<void> _loadChats() async {
     final prefs = await SharedPreferences.getInstance();
+    myStoryPath=prefs.getString('efir_my_story_path_v1');
     final raw = prefs.getString('efir_local_chats_v1');
     if (raw == null) return;
     try {
@@ -1047,59 +1049,38 @@ class _ChatsPageState extends State<ChatsPage> {
   }
   Future<void> _shareStory() async {
     final kind=await showModalBottomSheet<String>(
-      context:context,
-      backgroundColor:surface,
+      context:context,backgroundColor:surface,
       shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
       builder:(sheet)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
         Padding(padding:const EdgeInsets.all(14),child:Text('Добавить историю',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),
-        ListTile(
-          leading:Icon(Icons.photo_outlined,color:teal),
-          title:Text('Фото',style:TextStyle(color:ink,fontSize:11)),
-          onTap:()=>Navigator.pop(sheet,'photo'),
-        ),
-        ListTile(
-          leading:Icon(Icons.videocam_outlined,color:teal),
-          title:Text('Видео',style:TextStyle(color:ink,fontSize:11)),
-          onTap:()=>Navigator.pop(sheet,'video'),
-        ),
-        ListTile(
-          leading:Icon(Icons.wifi_tethering,color:teal),
-          title:Text('Прямая трансляция',style:TextStyle(color:ink,fontSize:11)),
-          onTap:()=>Navigator.pop(sheet,'live'),
-        ),
+        ListTile(leading:Icon(Icons.photo_outlined,color:teal),title:Text('Фото',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(sheet,'photo')),
+        ListTile(leading:Icon(Icons.videocam_outlined,color:teal),title:Text('Видео',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(sheet,'video')),
+        ListTile(leading:Icon(Icons.wifi_tethering,color:teal),title:Text('Прямая трансляция',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(sheet,'live')),
       ])),
     );
     if(kind==null)return;
     if(kind=='live'){
-      if(!mounted)return;
-      await showDialog<void>(
-        context:context,
-        builder:(dialog)=>AlertDialog(
-          backgroundColor:surface,
-          title:Text('Прямая трансляция',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),
-          content:Text(
-            'Раздел добавлен. Чтобы начать настоящий эфир и подключать зрителей, нужно настроить сервер видеотрансляций. Он пока не подключён.',
-            style:TextStyle(color:muted,fontSize:12,height:1.4),
-          ),
-          actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:Text('Понятно',style:TextStyle(color:teal)))],
-        ),
-      );
+      await showDialog<void>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Прямая трансляция',style:TextStyle(color:ink,fontSize:14)),content:Text('Для настоящего эфира и зрителей нужен сервер видеотрансляций. Он пока не подключён.',style:TextStyle(color:muted,fontSize:11)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Понятно',style:TextStyle(color:teal)))]));
       return;
     }
     try{
-      final type=kind=='video'?FileType.video:FileType.image;
-      final result=await FilePicker.platform.pickFiles(type:type,allowMultiple:false);
+      final result=await FilePicker.platform.pickFiles(type:kind=='video'?FileType.video:FileType.image,allowMultiple:false);
       if(result==null||result.files.single.path==null)return;
-      await Share.shareXFiles(
-        [XFile(result.files.single.path!)],
-        text:'История из «Эфира»',
-        subject:'История Эфира',
-      );
+      final source=File(result.files.single.path!);
+      final dir=await getApplicationDocumentsDirectory();
+      final folder=Directory('${dir.path}/efir_stories');
+      await folder.create(recursive:true);
+      final ext=source.path.contains('.')?source.path.substring(source.path.lastIndexOf('.')):(kind=='video'?'.mp4':'.jpg');
+      final target=File('${folder.path}/my_story_${DateTime.now().millisecondsSinceEpoch}$ext');
+      await source.copy(target.path);
+      final prefs=await SharedPreferences.getInstance();
+      await prefs.setString('efir_my_story_path_v1',target.path);
+      if(!mounted)return;
+      setState(()=>myStoryPath=target.path);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('История добавлена на этом устройстве. Публикация для других пользователей появится после подключения сервера.')));
     }catch(e){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content:Text('Не удалось выбрать или отправить файл истории.')),
-      );
-      debugPrint('Story share: $e');
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось добавить историю.')));
+      debugPrint('Story save: $e');
     }
   }
 
@@ -1253,7 +1234,976 @@ class _ChatsPageState extends State<ChatsPage> {
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 84),
           children: [
             Padding(padding:const EdgeInsets.fromLTRB(18,10,14,12),child:Row(children:[
-              if(selectedChats.isEmpty)Padding(padding:EdgeInsets.only(right:10),child(InkWell(onTap:_shareStory,borderRadius:BorderRadius.circular(28),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:teal,width:2),color:tile),child:Icon(Icons.add_a_photo_outlined,color:teal,size:20)),SizedBox(height:3),Text('История',style:TextStyle(color:teal,fontSize:8,fontWeight:FontWeight.w700))]))))
+              if(selectedChats.isEmpty)Padding(padding:EdgeInsets.only(right:10),child(InkWell(onTap:_shareStory,borderRadius:BorderRadius.circular(28),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:teal,width:2),color:tile),child:myStoryPath!=null&&File(myStoryPath!).existsSync()&&!RegExp(r'\\.(mp4|mov|m4v|webm),SizedBox(height:3),Text('История',style:TextStyle(color:teal,fontSize:8,fontWeight:FontWeight.w700))]))))
+              else IconButton(tooltip:'Снять выделение',onPressed:()=>setState(()=>selectedChats.clear()),icon:Icon(Icons.close,color:muted,size:21)),
+              Expanded(child:Text(selectedChats.isEmpty?'Чаты':'Выбрано: ${selectedChats.length}',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
+              if(selectedChats.isNotEmpty)...[
+                IconButton(tooltip:'Прочитано',onPressed:()=>_setSelectedRead(true),icon:Icon(Icons.mark_email_read_outlined,color:teal,size:21)),
+                IconButton(tooltip:'Закрепить / открепить',onPressed:_toggleSelectedPin,icon:Icon(Icons.push_pin_outlined,color:teal,size:21)),
+                IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedChats,icon:Icon(Icons.delete_outline,color:Colors.redAccent,size:21)),
+                PopupMenuButton<String>(onSelected:(v){if(v=='all')setState(()=>selectedChats.addAll(visibleChats));if(v=='unread')_setSelectedRead(false);if(v=='clear')_clearSelectedHistories();},itemBuilder:(_)=>[PopupMenuItem(value:'all',child:Text('Выбрать все')),PopupMenuItem(value:'unread',child:Text('Отметить непрочитанным')),PopupMenuItem(value:'clear',child:Text('Очистить историю'))]),
+              ]else ...[
+                IconButton(tooltip:'Создать группу',onPressed:_createGroup,icon:Icon(Icons.group_add_outlined,color:teal,size:22)),
+              ],
+            ])),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
+              child: TextField(
+                controller: searchController,
+                onChanged: (value) => setState(() => query = value),
+                style: TextStyle(color: ink, fontSize: 11),
+                decoration: InputDecoration(
+                  prefixIcon: Icon(Icons.search_rounded, color: muted, size: 18),
+                  hintText: 'Поиск по чатам',
+                  hintStyle: TextStyle(color: muted, fontSize: 10),
+                  filled: true,
+                  fillColor: surface,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+                  suffixIcon: query.isEmpty ? null : IconButton(
+                    icon: Icon(Icons.close, color: muted, size: 16),
+                    onPressed: () { searchController.clear(); setState(() => query = ''); },
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+              child: Row(children: [_filter('Все', 0), _filter('Личные', 1), _filter('Группы', 2)]),
+            ),
+            if (visibleChats.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 42),
+                child: Center(child: Text('Чаты не найдены', style: TextStyle(color: muted, fontSize: 11))),
+              )
+            else
+              ...visibleChats.map((name) {
+                final isSelected=selectedChats.contains(name);
+                return InkWell(
+                  onLongPress:()=>_toggleChatSelection(name),
+                  onTap: () => selectedChats.isNotEmpty?_toggleChatSelection(name):openChat(name),
+                  child: Container(
+                    decoration:BoxDecoration(color:isSelected?teal.withOpacity(.12):Colors.transparent,border:Border(bottom:BorderSide(color:line.withOpacity(.45),width:.5))),
+                    child:Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
+                    child: Row(children: [
+                      if(selectedChats.isNotEmpty)Padding(padding:const EdgeInsets.only(right:8),child:Icon(isSelected?Icons.check_circle:Icons.radio_button_unchecked,color:isSelected?teal:muted,size:20)),
+                      ClipOval(child:SizedBox(width:42,height:42,child:Stack(fit:StackFit.expand,children:[Image.asset(['assets/mountain_cover.jpg','assets/chill_morning.jpg','assets/deep_vibes.jpg'][name.hashCode.abs()%3],fit:BoxFit.cover,errorBuilder:(_,__,___)=>ColoredBox(color:tile,child:Icon((groupMembers.containsKey(name)||name=='Музыкальный чат'||name=='Relax Music')?Icons.groups_rounded:Icons.person,color:teal))),if(groupMembers.containsKey(name)||name=='Музыкальный чат'||name=='Relax Music')Align(alignment:Alignment.bottomRight,child:Container(padding:EdgeInsets.all(2),decoration:BoxDecoration(color:teal,shape:BoxShape.circle),child:Icon(Icons.groups_rounded,color:Colors.white,size:10)))]))),
+                      const SizedBox(width: 11),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children:[if(pinnedChats.contains(name))Padding(padding:const EdgeInsets.only(right:5),child:Icon(Icons.push_pin,color:teal,size:11)),Expanded(child:Text(name,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis))]),
+                          const SizedBox(height: 4),
+                          Text(chats[name]!.isEmpty ? '' : chats[name]!.last, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 9)),
+                        ],
+                      )),
+                      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text(chats[name]!.isEmpty?'':'Сейчас', style: TextStyle(color: muted, fontSize: 8)),
+                        if ((unreadCounts[name]??0)>0) Container(
+                          margin: const EdgeInsets.only(top: 5),padding:const EdgeInsets.symmetric(horizontal:5,vertical:2),
+                          decoration: BoxDecoration(color: teal, borderRadius:BorderRadius.circular(10)),
+                          child: Text((unreadCounts[name]??0).toString(), style: const TextStyle(color: Colors.white, fontSize: 8)),
+                        ),
+                      ]),
+                    ]),
+                  ),
+                  ),
+                );
+              }),
+          ],
+        ),
+        Positioned(
+          right: 18,
+          bottom: 14,
+          child: PopupMenuButton<String>(
+            onSelected: _onMenuSelected,
+            color: surface,
+            elevation: 8,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            offset: const Offset(0, -8),
+            itemBuilder: (context) => [
+              PopupMenuItem(value: 'new', child: Row(children: [Icon(Icons.chat_bubble_outline, color: teal, size: 18), const SizedBox(width: 10), Text('Новый чат', style: TextStyle(color: ink, fontSize: 11))])),
+              PopupMenuItem(value: 'contact', child: Row(children: [Icon(Icons.contacts_outlined, color: teal, size: 18), const SizedBox(width: 10), Text('Добавить контакт', style: TextStyle(color: ink, fontSize: 11))])),
+              PopupMenuItem(value: 'invite', child: Row(children: [Icon(Icons.person_add_alt_1_outlined, color: teal, size: 18), const SizedBox(width: 10), Text('Пригласить друга', style: TextStyle(color: ink, fontSize: 11))])),
+            ],
+            child: Container(
+              width: 54, height: 54,
+              decoration: BoxDecoration(color: teal, shape: BoxShape.circle, boxShadow: [
+                BoxShadow(color: ink.withOpacity(.18), blurRadius: 12, offset: const Offset(0, 5)),
+              ]),
+              child: const Icon(Icons.add_rounded, color: Colors.white, size: 27),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class ChatPage extends StatefulWidget {
+  final String name;
+  final List<String> messages;
+  final ValueChanged<String> onSend;
+  final VoidCallback? onChanged;
+  const ChatPage({super.key, required this.name, required this.messages, required this.onSend, this.onChanged});
+  @override
+  State<ChatPage> createState() => _ChatPageState2();
+}
+
+class _ChatPageState2 extends State<ChatPage> {
+  final input = TextEditingController();
+  final Map<int, String> reactions = {};
+  String? replyTo;
+  int? pinnedIndex;
+  bool mutedChat = false, compactMode = false;
+  final Set<int> selectedMessages=<int>{};
+
+  String get _settingsKey => 'efir_chat_settings_' + widget.name.hashCode.toString();
+
+  @override
+  void initState() { super.initState(); _loadSettings(); }
+
+  Future<void> _loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      pinnedIndex = prefs.getInt(_settingsKey + '_pin');
+      mutedChat = prefs.getBool(_settingsKey + '_muted') ?? false;
+      compactMode = prefs.getBool(_settingsKey + '_compact') ?? false;
+    });
+  }
+
+  Future<void> _saveSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (pinnedIndex == null) { await prefs.remove(_settingsKey + '_pin'); }
+    else { await prefs.setInt(_settingsKey + '_pin', pinnedIndex!); }
+    await prefs.setBool(_settingsKey + '_muted', mutedChat);
+    await prefs.setBool(_settingsKey + '_compact', compactMode);
+  }
+
+  @override
+  void dispose() { input.dispose(); super.dispose(); }
+
+  void _changed() => widget.onChanged?.call();
+
+  Future<void> _comingSoon(String title, String description) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(title, style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700)),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(description, style: TextStyle(color: muted, fontSize: 11, height: 1.45)),
+          const SizedBox(height: 12),
+          Row(children: [Icon(Icons.info_outline, color: teal, size: 16), const SizedBox(width: 7), Text('Функция появится после подключения сервера.', style: TextStyle(color: teal, fontSize: 9))]),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text('Понятно', style: TextStyle(color: teal)))],
+      ),
+    );
+  }
+
+  Future<void> _openChatTools() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context, backgroundColor: surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.all(15), child: Text('Дополнительные функции', style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700))),
+        _actionTile(sheet, 'search', Icons.search, 'Поиск по переписке'),
+        _actionTile(sheet, 'archive', Icons.archive_outlined, 'Архивировать чат'),
+        _actionTile(sheet, 'group', Icons.group_add_outlined, 'Добавить участников'),
+        _actionTile(sheet, 'media', Icons.photo_library_outlined, 'Общие фото и файлы'),
+        _actionTile(sheet, 'privacy', Icons.lock_outline, 'Приватность и безопасность'),
+        _actionTile(sheet, 'export', Icons.ios_share, 'Экспорт переписки'),
+      ])),
+    );
+    if (!mounted || choice == null) return;
+    const descriptions = {
+      'search': ['Поиск по переписке', 'Здесь будет поиск сообщений, ссылок и файлов внутри этого чата.'],
+      'archive': ['Архив чатов', 'Архивирование и восстановление чатов появится в следующем этапе. Пока переписка остаётся в общем списке.'],
+      'group': ['Участники чата', 'Добавление участников и управление группой требует серверной авторизации.'],
+      'media': ['Общие медиафайлы', 'Здесь будут собраны отправленные фотографии, видео, документы и ссылки.'],
+      'privacy': ['Приватность и безопасность', 'Настройки блокировки, шифрования, скрытия статуса и управления сеансами подключатся вместе с сервером.'],
+      'export': ['Экспорт переписки', 'Экспорт истории чата будет доступен после завершения формата хранения сообщений.'],
+    };
+    final data = descriptions[choice]!;
+    await _comingSoon(data[0], data[1]);
+  }
+
+  Future<void> _voiceMessagePlaceholder() async {
+    await _comingSoon('Голосовые сообщения', 'Кнопка записи будет находиться здесь. Для полноценной отправки голосовых сообщений нужны запись аудио, разрешение микрофона и серверная доставка собеседнику.');
+  }
+
+  Future<void> _callPlaceholder(bool video) async {
+    await _comingSoon(video ? 'Видеозвонок' : 'Аудиозвонок', 'Интерфейс звонка предусмотрен, но соединение между пользователями требует сигнального сервера и WebRTC. Сейчас звонок не будет инициирован.');
+  }
+
+  Future<void> _attachmentOptions() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context, backgroundColor: surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.all(14), child: Text('Прикрепить', style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700))),
+        _actionTile(sheet, 'file', Icons.insert_drive_file_outlined, 'Документ'),
+        _actionTile(sheet, 'photo', Icons.photo_outlined, 'Фото'),
+        _actionTile(sheet, 'video', Icons.videocam_outlined, 'Видео'),
+        _actionTile(sheet, 'location', Icons.location_on_outlined, 'Геопозиция'),
+        _actionTile(sheet, 'music', Icons.music_note_outlined, 'Музыка'),
+      ])),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'file') { await _attachFile(); return; }
+    final labels = {'photo':'Отправка фото', 'video':'Отправка видео', 'location':'Геопозиция', 'music':'Отправка музыки'};
+    await _comingSoon(labels[choice]!, 'Этот тип вложений появится после подключения загрузки медиа. Пока можно прикрепить документ с устройства.');
+  }
+
+  void _send() {
+    final value = input.text.trim();
+    if (value.isEmpty) return;
+    widget.onSend('Вы: ' + (replyTo == null ? value : '↪ Ответ на: ' + replyTo! + '\n' + value));
+    input.clear();
+    setState(() => replyTo = null);
+    _changed();
+  }
+
+  Future<void> _attachFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(withData: false);
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      final size = file.size > 0 ? ' · ' + (file.size / 1024).toStringAsFixed(0) + ' КБ' : '';
+      final path = file.path == null ? '' : '\n' + file.path!;
+      widget.onSend('Вы: 📎 ' + file.name + size + path);
+      _changed();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Не удалось прикрепить файл.')));
+      debugPrint('Эфир chat attachment: $e');
+    }
+  }
+
+  Widget _actionTile(BuildContext sheet, String value, IconData icon, String title) => ListTile(
+    dense: true, leading: Icon(icon, color: teal, size: 19),
+    title: Text(title, style: TextStyle(color: ink, fontSize: 11)),
+    onTap: () => Navigator.pop(sheet, value),
+  );
+
+  void _toggleMessageSelection(int index){
+    setState(()=>selectedMessages.contains(index)?selectedMessages.remove(index):selectedMessages.add(index));
+  }
+  Future<void> _deleteSelectedMessages() async {
+    if(selectedMessages.isEmpty)return;
+    final count=selectedMessages.length;
+    final ok=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
+      backgroundColor:surface,title:Text('Удалить '+count.toString()+' сообщений?',style:TextStyle(color:ink,fontSize:14)),
+      content:Text('Сообщения будут удалены из этой переписки на этом устройстве.',style:TextStyle(color:muted,fontSize:11)),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))],
+    ));
+    if(ok==true){
+      final indices=selectedMessages.toList()..sort((a,b)=>b.compareTo(a));
+      setState((){
+        for(final i in indices){if(i>=0&&i<widget.messages.length)widget.messages.removeAt(i);}
+        selectedMessages.clear();reactions.clear();pinnedIndex=null;
+      });
+      await _saveSettings();_changed();
+    }
+  }
+
+  Future<void> _messageActions(int index) async {
+    if (index < 0 || index >= widget.messages.length) return;
+    final message = widget.messages[index];
+    final action = await showModalBottomSheet<String>(
+      context: context, backgroundColor: surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.all(14), child: Text(message.split('\n').first, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600))),
+        _actionTile(sheet, 'reply', Icons.reply_rounded, 'Ответить'),
+        _actionTile(sheet, 'copy', Icons.copy_rounded, 'Копировать'),
+        _actionTile(sheet, 'edit', Icons.edit_outlined, 'Изменить'),
+        _actionTile(sheet, 'forward', Icons.forward_rounded, 'Переслать'),
+        _actionTile(sheet, 'react', Icons.add_reaction_outlined, 'Поставить реакцию'),
+        _actionTile(sheet, 'pin', Icons.push_pin_outlined, pinnedIndex == index ? 'Открепить' : 'Закрепить'),
+        _actionTile(sheet, 'delete', Icons.delete_outline, 'Удалить'),
+      ])),
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'reply': setState(() => replyTo = message.split('\n').last); break;
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: message));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
+        break;
+      case 'edit':
+        final controller = TextEditingController(text: message);
+        final edited = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
+          backgroundColor: surface, title: Text('Изменить сообщение', style: TextStyle(color: ink, fontSize: 14)),
+          content: TextField(controller: controller, autofocus: true, maxLines: 4, style: TextStyle(color: ink, fontSize: 12)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog), child: Text('Отмена', style: TextStyle(color: muted))),
+            TextButton(onPressed: () => Navigator.pop(dialog, controller.text.trim()), child: Text('Сохранить', style: TextStyle(color: teal))),
+          ],
+        ));
+        controller.dispose();
+        if (edited != null && edited.isNotEmpty) { setState(() => widget.messages[index] = edited); _changed(); }
+        break;
+      case 'forward': await Share.share(message, subject: 'Сообщение из Эфира'); break;
+      case 'react':
+        final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
+          child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList())),
+        ));
+        if (emoji != null) setState(() => reactions[index] = emoji);
+        break;
+      case 'pin': setState(() => pinnedIndex = pinnedIndex == index ? null : index); await _saveSettings(); break;
+      case 'delete':
+        final ok = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+          backgroundColor: surface, title: Text('Удалить сообщение?', style: TextStyle(color: ink, fontSize: 14)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text('Отмена', style: TextStyle(color: muted))),
+            TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Удалить', style: TextStyle(color: Colors.redAccent))),
+          ],
+        ));
+        if (ok == true) {
+          setState(() {
+            widget.messages.removeAt(index); reactions.remove(index);
+            if (pinnedIndex == index) pinnedIndex = null;
+            else if (pinnedIndex != null && pinnedIndex! > index) pinnedIndex = pinnedIndex! - 1;
+          });
+          await _saveSettings(); _changed();
+        }
+        break;
+    }
+  }
+
+  Future<void> _openChatSettings() async {
+    await showModalBottomSheet<void>(context: context, backgroundColor: surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (sheet) => StatefulBuilder(builder: (sheet, refresh) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Настройки чата', style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w700)),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Без уведомлений', style: TextStyle(color: ink, fontSize: 11)), value: mutedChat, activeColor: teal, onChanged: (v) { setState(() => mutedChat = v); refresh(() {}); _saveSettings(); }),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Компактные сообщения', style: TextStyle(color: ink, fontSize: 11)), value: compactMode, activeColor: teal, onChanged: (v) { setState(() => compactMode = v); refresh(() {}); _saveSettings(); }),
+          ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: const Icon(Icons.cleaning_services_outlined, color: Colors.redAccent, size: 18), title: const Text('Очистить историю', style: TextStyle(color: Colors.redAccent, fontSize: 11)), onTap: () async {
+            final ok = await showDialog<bool>(context: sheet, builder: (d) => AlertDialog(backgroundColor: surface,
+              title: Text('Очистить переписку?', style: TextStyle(color: ink, fontSize: 14)),
+              content: Text('Все сообщения этого чата будут удалены на этом устройстве.', style: TextStyle(color: muted, fontSize: 11)),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Отмена', style: TextStyle(color: muted))),
+                TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Очистить', style: TextStyle(color: Colors.redAccent))),
+              ]));
+            if (ok == true) { setState(() { widget.messages.clear(); pinnedIndex = null; reactions.clear(); }); await _saveSettings(); _changed(); if (mounted) Navigator.pop(sheet); }
+          }),
+          const Divider(height: 18),
+          Text('ДОПОЛНИТЕЛЬНЫЕ НАСТРОЙКИ', style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700)),
+          ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: Icon(Icons.notifications_active_outlined, color: teal, size: 18), title: Text('Звук и вибрация', style: TextStyle(color: ink, fontSize: 11)), onTap: () { Navigator.pop(sheet); _comingSoon('Звук и вибрация', 'Выбор отдельного звука, вибрации и режима уведомлений будет доступен после внедрения системных уведомлений.'); }),
+          ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: Icon(Icons.visibility_outlined, color: teal, size: 18), title: Text('Предпросмотр сообщений', style: TextStyle(color: ink, fontSize: 11)), onTap: () { Navigator.pop(sheet); _comingSoon('Предпросмотр сообщений', 'Здесь появится управление показом текста сообщений в уведомлениях.'); }),
+          ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: Icon(Icons.download_outlined, color: teal, size: 18), title: Text('Автозагрузка медиа', style: TextStyle(color: ink, fontSize: 11)), onTap: () { Navigator.pop(sheet); _comingSoon('Автозагрузка медиа', 'Можно будет выбрать, какие фото, видео и документы загружать автоматически по Wi-Fi или мобильной сети.'); }),
+          ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: Icon(Icons.group_outlined, color: teal, size: 18), title: Text('Права участников', style: TextStyle(color: ink, fontSize: 11)), onTap: () { Navigator.pop(sheet); _comingSoon('Права участников', 'Управление администраторами, приглашениями и разрешениями группы появится для групповых чатов.'); }),
+          Text('Локальные настройки сохраняются на этом устройстве. Серверные функции пока представлены заглушками.', style: TextStyle(color: muted, fontSize: 9)),
+        ]),
+      ))),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pinned = pinnedIndex != null && pinnedIndex! < widget.messages.length ? widget.messages[pinnedIndex!] : null;
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(backgroundColor: bg, elevation: 0,
+        leading: IconButton(onPressed: () => Navigator.pop(context), icon: Glyph('back', size: 18)),
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.name, style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700)),
+          Text(mutedChat ? 'Уведомления отключены' : 'Локальный чат', style: TextStyle(color: muted, fontSize: 9)),
+        ]),
+        actions: selectedMessages.isNotEmpty ? [
+          Center(child:Text(selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),
+          IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages.addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
+          IconButton(tooltip:'Копировать выбранное',onPressed:()async{final ids=selectedMessages.toList()..sort();await Clipboard.setData(ClipboardData(text:ids.map((i)=>widget.messages[i]).join('\\n')));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Выбранные сообщения скопированы')));},icon:Icon(Icons.copy,color:teal)),
+          IconButton(tooltip:'Переслать выбранное',onPressed:(){final ids=selectedMessages.toList()..sort();Share.share(ids.map((i)=>widget.messages[i]).join('\\n'));},icon:Icon(Icons.forward,color:teal)),
+          IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedMessages,icon:Icon(Icons.delete_outline,color:Colors.redAccent)),
+          IconButton(tooltip:'Отменить выделение',onPressed:()=>setState(()=>selectedMessages.clear()),icon:Icon(Icons.close,color:muted)),
+        ] : [
+          IconButton(tooltip: 'Поиск', onPressed: () => _comingSoon('Поиск по переписке', 'Здесь появится поиск сообщений по тексту, датам и вложениям.'), icon: Icon(Icons.search_rounded, color: teal, size: 19)),
+          IconButton(tooltip: 'Аудиозвонок', onPressed: () => _callPlaceholder(false), icon: Icon(Icons.call_outlined, color: teal, size: 18)),
+          IconButton(tooltip: 'Видеозвонок', onPressed: () => _callPlaceholder(true), icon: Icon(Icons.videocam_outlined, color: teal, size: 19)),
+          PopupMenuButton<String>(
+            icon: Icon(Icons.more_vert, color: teal, size: 20),
+            color: surface,
+            onSelected: (v) { if (v == 'settings') _openChatSettings(); else _openChatTools(); },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'tools', child: Text('Дополнительные функции', style: TextStyle(color: ink, fontSize: 11))),
+              PopupMenuItem(value: 'settings', child: Text('Настройки чата', style: TextStyle(color: ink, fontSize: 11))),
+            ],
+          ),
+        ],
+      ),
+      body: Column(children: [
+        if (pinned != null) Material(color: tile, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), child: Row(children: [
+          Icon(Icons.push_pin, color: teal, size: 15), const SizedBox(width: 8),
+          Expanded(child: Text(pinned, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 10))),
+          IconButton(onPressed: () async { setState(() => pinnedIndex = null); await _saveSettings(); }, icon: Icon(Icons.close, color: muted, size: 15)),
+        ]))),
+        Expanded(child: ListView.builder(padding: const EdgeInsets.all(14), itemCount: widget.messages.length, itemBuilder: (context, index) {
+          final message = widget.messages[index];
+          final selected=selectedMessages.contains(index);
+          return Dismissible(
+            key:ValueKey('chat-message-'+index.toString()+'-'+message.hashCode.toString()),
+            direction:DismissDirection.endToStart,
+            background:Container(margin:EdgeInsets.only(bottom:compactMode?4:8),alignment:Alignment.centerRight,padding:const EdgeInsets.only(right:18),decoration:BoxDecoration(color:Colors.redAccent,borderRadius:BorderRadius.circular(13)),child:const Row(mainAxisAlignment:MainAxisAlignment.end,children:[Icon(Icons.delete_outline,color:Colors.white),SizedBox(width:7),Text('Удалить',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700))])),
+            confirmDismiss:(_)=>showDialog<bool>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Удалить сообщение?',style:TextStyle(color:ink,fontSize:14)),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))])),
+            onDismissed:(_){setState((){widget.messages.removeAt(index);selectedMessages.clear();reactions.clear();pinnedIndex=null;});_saveSettings();_changed();},
+            child:GestureDetector(
+              onLongPress:()=>_toggleMessageSelection(index),
+              onDoubleTap:()=>_messageActions(index),
+              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index):null,
+              child:Align(
+                alignment:message.startsWith('Вы: ')?Alignment.centerRight:Alignment.centerLeft,
+                child:Container(
+                  constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.78),
+                  margin:EdgeInsets.only(bottom:compactMode?4:8),padding:EdgeInsets.all(compactMode?8:11),
+                  decoration:BoxDecoration(color:selected?teal.withOpacity(.22):tile,borderRadius:BorderRadius.circular(13),border:selected?Border.all(color:teal,width:1.2):(pinnedIndex==index?Border.all(color:teal,width:1.2):null)),
+                  child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
+                    Align(alignment:Alignment.centerLeft,child:Text(message,style:TextStyle(color:ink,fontSize:compactMode?10:11))),
+                    if(reactions.containsKey(index))Padding(padding:const EdgeInsets.only(top:4),child:Text(reactions[index]!,style:const TextStyle(fontSize:15))),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        })),
+        if (selectedMessages.isNotEmpty) Container(color:tile,padding:const EdgeInsets.symmetric(horizontal:14,vertical:8),child:Row(children:[Icon(Icons.check_circle,color:teal,size:16),const SizedBox(width:8),Expanded(child:Text('Выбрано сообщений: '+selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:10))),TextButton(onPressed:_deleteSelectedMessages,child:const Text('Удалить',style:TextStyle(color:Colors.redAccent,fontSize:10))),TextButton(onPressed:()=>setState(()=>selectedMessages.clear()),child:Text('Отмена',style:TextStyle(color:muted,fontSize:10)))])),
+        if (replyTo != null) Container(color: tile, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child: Row(children: [
+          Icon(Icons.reply, color: teal, size: 16), const SizedBox(width: 8),
+          Expanded(child: Text(replyTo!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 10))),
+          IconButton(onPressed: () => setState(() => replyTo = null), icon: Icon(Icons.close, color: muted, size: 15)),
+        ])),
+        Padding(padding: const EdgeInsets.fromLTRB(8, 6, 12, 12), child: Row(children: [
+          IconButton(onPressed: _attachmentOptions, icon: Icon(Icons.attach_file_rounded, color: teal, size: 19)),
+          Expanded(child: TextField(controller: input, minLines: 1, maxLines: 4, style: TextStyle(color: ink, fontSize: 11),
+            decoration: InputDecoration(hintText: 'Сообщение...', hintStyle: TextStyle(fontSize: 10, color: muted), filled: true, fillColor: surface, isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)),
+            onSubmitted: (_) => _send())),
+          const SizedBox(width: 8),
+          IconButton(tooltip: 'Голосовое сообщение', onPressed: _voiceMessagePlaceholder, icon: Icon(Icons.mic_none_rounded, color: teal, size: 20)),
+          GestureDetector(onTap: _send, child: CircleAvatar(radius: 18, backgroundColor: teal, child: Glyph('send', color: Colors.white, size: 15))),
+        ])),
+      ]),
+    );
+  }
+}
+
+class ProfilePage extends StatelessWidget{
+ final int trackCount,favoriteCount;
+ final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio,onAccountSettings,onAuthors,onCompanies,onFinance;
+ ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio,required this.onAccountSettings,required this.onAuthors,required this.onCompanies,required this.onFinance});
+ @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.fromLTRB(18,12,18,24),children:[
+  Center(child:ClipOval(child:Cover('assets/mountain_cover.jpg',size:76,radius:50))),SizedBox(height:8),
+  Center(child:Text('Eugeni Che',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),Center(child:Text('● В сети',style:TextStyle(color:teal,fontSize:9))),
+  SizedBox(height:20),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[_stat(trackCount.toString(),'Треков'),_stat(favoriteCount.toString(),'Избранное'),_stat('12','Друзей')]),
+  Section('МОЯ БИБЛИОТЕКА'),
+  _menu('list','Мои плейлисты',onPlaylists),
+  _menu('heart','Избранное',onPlaylists),
+  Section('МОЙ КОНТЕНТ'),
+  _menu('shorts','Мои Shorts',onStudio),
+  _menu('music','Моя музыка',onStudio),
+  _menu('mic','Мои подкасты',onStudio),
+  _menu('group','Мои группы и чаты',onStudio),
+  Section('АВТОРЫ'),
+  _menu('mic','Кабинет автора',onAuthors),
+  Section('КОМПАНИИ'),
+  _menu('business','Кабинет компании',onCompanies),
+  Section('ФИНАНСЫ И ЗАРАБОТОК'),
+  _menu('wallet','Доходы и выплаты',onFinance),
+  Section('СТУДИЯ'),
+  _menu('compose','Общие инструменты студии',onStudio),
+  Section('НАСТРОЙКИ'),
+  _menu('settings','Настройки сервисов',onSettings),
+  _menu('lock','Аккаунт и безопасность',onAccountSettings),
+  _menu('shorts','Настройки Shorts',onShortsSettings),
+  Section('О ПРИЛОЖЕНИИ'),
+  _menu('info','О приложении',onSettings),
+ ]);
+ Widget _stat(String n,String t)=>Column(children:[Text(n,style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700)),Text(t,style:TextStyle(color:muted,fontSize:9))]);
+ Widget _menu(String i,String t,VoidCallback f)=>InkWell(onTap:f,child:Padding(padding:EdgeInsets.symmetric(vertical:10,horizontal:3),child:Row(children:[Glyph(i,color:teal,size:16),SizedBox(width:13),Expanded(child:Text(t,style:TextStyle(color:ink,fontSize:10.5))),Glyph('chevron',color:muted,size:13)])));
+}
+
+class EfirStudioPage extends StatefulWidget{
+ const EfirStudioPage({super.key});
+ @override State<EfirStudioPage> createState()=>_EfirStudioPageState();
+}
+class _EfirStudioPageState extends State<EfirStudioPage>{
+ final List<Map<String,dynamic>> drafts=[];
+ @override void initState(){super.initState();_load();}
+ Future<void> _load() async {
+  try{
+   final p=await SharedPreferences.getInstance();
+   final raw=p.getString('efir_studio_drafts_v1');
+   if(raw!=null){final data=jsonDecode(raw) as List;drafts.addAll(data.map((e)=>Map<String,dynamic>.from(e as Map)));}
+  }catch(e){debugPrint('Studio drafts read: $e');}
+  if(mounted)setState((){});
+ }
+ Future<void> _saveDraft(Map<String,dynamic> draft) async {
+  drafts.insert(0,draft);
+  final p=await SharedPreferences.getInstance();
+  await p.setString('efir_studio_drafts_v1',jsonEncode(drafts));
+  if(mounted)setState((){});
+ }
+ Future<void> _createDraft(String category,{bool advertiser=false}) async {
+  final title=TextEditingController();
+  final description=TextEditingController();
+  final budget=TextEditingController();
+  String? mediaPath;
+  final result=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,refresh)=>AlertDialog(
+   backgroundColor:surface,
+   title:Text(advertiser?'Новая рекламная кампания':'Новый материал: '+category,style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:title,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:advertiser?'Название кампании':'Название',labelStyle:TextStyle(color:muted,fontSize:10))),
+    TextField(controller:description,maxLines:3,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'Описание и детали',labelStyle:TextStyle(color:muted,fontSize:10))),
+    if(advertiser)TextField(controller:budget,keyboardType:TextInputType.number,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'Планируемый бюджет (не списывается)',labelStyle:TextStyle(color:muted,fontSize:10))),
+    if(category=='Shorts')Padding(padding:EdgeInsets.only(top:10),child:OutlinedButton.icon(
+     onPressed:()async{final f=await FilePicker.platform.pickFiles(type:FileType.video,allowMultiple:false);if(f!=null){mediaPath=f.files.single.path;refresh((){});}},
+     icon:Glyph('plus',color:teal,size:15),label:Text(mediaPath==null?'Выбрать видео':'Видео выбрано',style:TextStyle(color:teal,fontSize:10)))),
+    if(mediaPath!=null)Text(mediaPath!.split(Platform.pathSeparator).last,style:TextStyle(color:muted,fontSize:9)),
+   ])),
+   actions:[
+    TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:Text('Отмена',style:TextStyle(color:muted))),
+    TextButton(onPressed:()=>Navigator.pop(dialogContext,true),child:Text('Сохранить черновик',style:TextStyle(color:teal))),
+   ],
+  )));
+  if(result==true&&title.text.trim().isNotEmpty){
+   await _saveDraft({'category':category,'title':title.text.trim(),'description':description.text.trim(),'budget':budget.text.trim(),'mediaPath':mediaPath??'','advertiser':advertiser,'createdAt':DateTime.now().toIso8601String(),'status':'Черновик'});
+  }
+  title.dispose();description.dispose();budget.dispose();
+ }
+ Widget _tile(String icon,String title,String subtitle,VoidCallback onTap)=>Padding(padding:EdgeInsets.only(bottom:8),child:CardSurface(child:InkWell(onTap:onTap,child:Row(children:[
+  Container(width:40,height:40,decoration:BoxDecoration(color:teal.withOpacity(.12),borderRadius:BorderRadius.circular(10)),child:Center(child:Glyph(icon,color:teal,size:19))),
+  SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),SizedBox(height:3),Text(subtitle,style:TextStyle(color:muted,fontSize:9))])),Glyph('chevron',color:muted,size:14),
+ ]))));
+ void _showDrafts()=>showModalBottomSheet(context:context,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(_)=>SafeArea(child:ListView(padding:EdgeInsets.all(18),shrinkWrap:true,children:[
+  Text('Мои материалы',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
+  if(drafts.isEmpty)Padding(padding:EdgeInsets.only(top:20),child:Text('Пока нет сохранённых черновиков.',style:TextStyle(color:muted,fontSize:10))),
+  ...drafts.map((d)=>ListTile(dense:true,leading:Glyph(d['advertiser']==true?'compose':'list',color:teal,size:17),title:Text((d['title']??'Без названия').toString(),style:TextStyle(color:ink,fontSize:10)),subtitle:Text(d['category'].toString()+' · Черновик',style:TextStyle(color:muted,fontSize:9))))
+ ])));
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Эфир — Студия',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:EdgeInsets.fromLTRB(18,8,18,24),children:[
+   CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text('Единое пространство для авторов и рекламодателей',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)),
+    SizedBox(height:5),Text('Готовьте публикации и рекламные кампании. Сейчас материалы сохраняются как черновики на этом устройстве.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
+   ])),
+   Section('ИНСТРУМЕНТЫ АВТОРА'),
+   _tile('shorts','Создать Shorts','Выбрать видео и сохранить черновик',()=>_createDraft('Shorts')),
+   _tile('music','Продвижение музыки','Релизы, треки и плейлисты',()=>_createDraft('Музыка')),
+   _tile('mic','Продвижение подкаста','Выпуски и спонсорские интеграции',()=>_createDraft('Подкасты')),
+   _tile('group','Группы и чаты','Сообщества и рекламные размещения',()=>_createDraft('Группы и чаты')),
+   Section('КАБИНЕТ РЕКЛАМОДАТЕЛЯ'),
+   _tile('compose','Создать рекламную кампанию','Подготовить размещение и бюджет',()=>_createDraft('Реклама',advertiser:true)),
+   _tile('list','Мои кампании','Черновики и подготовленные заявки',_showDrafts),
+   Section('ПЛАТЕЖИ И МОНЕТИЗАЦИЯ'),
+   CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[Glyph('info',color:teal,size:17),SizedBox(width:8),Expanded(child:Text('Платные тарифы, рекламный бюджет и выплаты подключим отдельным этапом.',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600)))]),
+    SizedBox(height:5),Text('Сейчас оплата и фактический запуск рекламы не выполняются. Здесь можно подготовить и сохранить черновики.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
+   ])),
+  ]),
+ );
+}
+
+class ShortsSettingsPage extends StatefulWidget{
+ const ShortsSettingsPage({super.key});
+ @override State<ShortsSettingsPage> createState()=>_ShortsSettingsPageState();
+}
+class _ShortsSettingsPageState extends State<ShortsSettingsPage>{
+ final Map<String,bool> values={'shorts_autoplay':true,'shorts_wifi_only':false,'shorts_data_saver':false,'shorts_recommendations':true,'shorts_comments':true,'shorts_notifications':true};
+ @override void initState(){super.initState();_load();}
+ Future<void> _load() async {
+  final p=await SharedPreferences.getInstance();
+  for(final k in values.keys){values[k]=p.getBool('efir_'+k)??values[k]!;}
+  if(mounted)setState((){});
+ }
+ Future<void> _set(String key,bool v) async {
+  setState(()=>values[key]=v);
+  final p=await SharedPreferences.getInstance();
+  await p.setBool('efir_'+key,v);
+ }
+ Widget _toggle(String key,String title,String subtitle)=>SwitchListTile(contentPadding:EdgeInsets.symmetric(horizontal:10),activeColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(title,style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600)),subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:8.5)));
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки Shorts',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:EdgeInsets.fromLTRB(18,8,18,24),children:[
+   Section('ВОСПРОИЗВЕДЕНИЕ'),
+   CardSurface(child:Column(children:[
+    _toggle('shorts_autoplay','Автоматическое воспроизведение','Для будущей видеоленты'),
+    _toggle('shorts_wifi_only','Только по Wi-Fi','Не загружать видео через мобильную сеть'),
+    _toggle('shorts_data_saver','Экономия трафика','Предпочитать уменьшенное качество видео'),
+   ])),
+   Section('ЛЕНТА И РЕКОМЕНДАЦИИ'),
+   CardSurface(child:_toggle('shorts_recommendations','Персональные рекомендации','Учитывать интересы при подборе видео')),
+   Section('ОБЩЕНИЕ И УВЕДОМЛЕНИЯ'),
+   CardSurface(child:Column(children:[
+    _toggle('shorts_comments','Разрешить комментарии','Настройка для будущих публикаций'),
+    _toggle('shorts_notifications','Уведомления Shorts','Новые реакции и комментарии'),
+   ])),
+   Padding(padding:EdgeInsets.only(top:12),child:Text('Настройки сохраняются на устройстве. Часть параметров начнёт влиять на работу Shorts после подключения видеоплатформы.',style:TextStyle(color:muted,fontSize:9,height:1.4))),
+  ]),
+ );
+}
+
+class SettingsPage extends StatefulWidget{
+ final ValueChanged<int> onTabChanged;
+ final AudioPlayer audio;
+ SettingsPage({super.key,required this.audio,required this.onTabChanged});
+ @override State<SettingsPage> createState()=>_SettingsPageState();
+}
+class _SettingsPageState extends State<SettingsPage>{
+  bool _checkingUpdates=false;
+  Future<void> _checkUpdates() async {
+    if(_checkingUpdates)return;
+    setState(()=>_checkingUpdates=true);
+    try {
+      await ShorebirdUpdater.checkForUpdates();
+    } catch(e) {
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('Не удалось проверить обновления. Проверьте интернет и попробуйте ещё раз.')),
+      );
+      debugPrint('Эфир update check: $e');
+    } finally {
+      if(mounted)setState(()=>_checkingUpdates=false);
+    }
+  }
+  Future<void> _chooseStartTab() async {
+    const labels=['Музыка','Подкасты','Shorts','Чаты','Профиль'];
+    final choice=await showDialog<int>(context:context,builder:(d)=>SimpleDialog(backgroundColor:surface,title:Text('Главный экран при запуске',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),children:List.generate(labels.length,(i)=>SimpleDialogOption(onPressed:()=>Navigator.pop(d,i),child:Row(children:[Icon(efirStartTab==i?Icons.radio_button_checked:Icons.radio_button_off,color:efirStartTab==i?teal:muted,size:18),SizedBox(width:10),Text(labels[i],style:TextStyle(color:ink,fontSize:11))])))));
+    if(choice==null)return;
+    final p=await SharedPreferences.getInstance();await p.setInt('efir_start_tab',choice);efirStartTab=choice;
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('При следующем запуске откроется раздел «${labels[choice]}»')));
+  }
+  Future<void> chooseTheme(int i) async {applyPalette(i,selectedAccent);await savePalette();if(mounted)setState((){});}
+  Future<void> chooseAccent(int i) async {applyPalette(selectedTheme,i);await savePalette();if(mounted)setState((){});}
+  Future<void> chooseWallpaper() async {
+    final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false);
+    if(result==null||result.files.single.path==null)return;
+    final source=File(result.files.single.path!);
+    final directory=await getApplicationDocumentsDirectory();
+    final folder=Directory('${directory.path}/wallpapers');
+    await folder.create(recursive:true);
+    final ext=source.path.contains('.')?source.path.substring(source.path.lastIndexOf('.')):'.jpg';
+    final saved=await source.copy('${folder.path}/efir_wallpaper$ext');
+    setState(()=>wallpaperPath=saved.path);
+    await saveAppearance();
+  }
+  Future<void> setSleepTimer(Duration? duration) async {
+    efirSleepTimer?.cancel();efirSleepTimer=null;
+    if(duration==null){efirSleepLabel='Выключен';}else{
+      efirSleepLabel='Через ${duration.inMinutes} мин.';
+      efirSleepTimer=Timer(duration,()async{await widget.audio.pause();efirSleepTimer=null;efirSleepLabel='Выключен';if(mounted)setState((){});});
+    }
+    if(mounted)setState((){});
+  }
+  Future<void> resetAppearance() async {
+    applyPalette(0,0);wallpaperPath=null;wallpaperDim=.28;interfaceTextScale=1.0;cardCornerRadius=12;
+    await savePalette();await saveAppearance();if(mounted)setState((){});
+  }
+  Widget _slider(String title,String value,double v,double min,double max,ValueChanged<double> onChanged){
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Expanded(child:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600))),Text(value,style:TextStyle(color:muted,fontSize:9))]),
+      Slider(value:v.clamp(min,max).toDouble(),min:min,max:max,onChanged:onChanged,activeColor:teal,inactiveColor:line),
+    ]);
+  }
+  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки и оформление',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:EdgeInsets.fromLTRB(18,8,18,24),children:[
+   CardSurface(child:Row(children:[CircleAvatar(radius:22,backgroundColor:tile,child:Glyph('user',color:teal,size:19)),SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Эфир',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),Text('Настрой приложение под себя',style:TextStyle(color:muted,fontSize:9))])),Glyph('settings',color:teal,size:18)])),
+
+   Section('НАСТРОЙКА ЗАПУСКА'),
+   CardSurface(child:ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('music',color:teal,size:18),title:Text('Главный экран при входе',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text('Сейчас: '+['Музыка','Подкасты','Shorts','Чаты','Профиль'][efirStartTab],style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:_chooseStartTab)),
+   Section('СЕРВИСЫ ЭФИРА'),
+   _settingsLink(c,'music','Музыка и подкасты','Настройки музыкального сервиса',EfirPlaybackSettingsPage(audio:widget.audio)),
+   _settingsLink(c,'shorts','Shorts','Просмотр, лента и комментарии',const ShortsSettingsPage()),
+   _settingsLink(c,'chat','Чаты','Настройки общения и сообщений',const EfirChatServiceSettingsPage()),
+   _settingsLink(c,'bell','Уведомления','События всех сервисов',const EfirNotificationSettingsPage()),
+   _settingsLink(c,'download','Данные и память','Хранилище, кэш и загрузки',const EfirStorageSettingsPage()),
+   Section('ОБНОВЛЕНИЕ ПРИЛОЖЕНИЯ'),
+   CardSurface(child:ListTile(
+    contentPadding:EdgeInsets.zero,
+    leading:Glyph('download',color:teal,size:19),
+    title:Text('Проверить обновления',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
+    subtitle:Text('Загрузка без прерывания музыки',style:TextStyle(color:muted,fontSize:9)),
+    trailing:_checkingUpdates?SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2,color:teal)):Icon(Icons.system_update_alt_rounded,color:teal,size:19),
+    onTap:_checkingUpdates?null:_checkUpdates,
+   )),
+   Section('ТЕМА ПРИЛОЖЕНИЯ'),
+   ...List.generate(themeNames.length,(i)=>GestureDetector(onTap:()=>chooseTheme(i),child:Container(margin:EdgeInsets.only(bottom:8),padding:EdgeInsets.all(11),decoration:BoxDecoration(color:themePalettes[i][1],borderRadius:BorderRadius.circular(12),border:Border.all(color:selectedTheme==i?teal:themePalettes[i][5],width:selectedTheme==i?2:1)),child:Row(children:[
+    Container(width:48,height:34,decoration:BoxDecoration(color:themePalettes[i][0],borderRadius:BorderRadius.circular(7)),child:Center(child:Container(width:29,height:5,decoration:BoxDecoration(color:accentColors[selectedAccent],borderRadius:BorderRadius.circular(4))))),
+    SizedBox(width:11),Expanded(child:Text(themeNames[i],style:TextStyle(color:themePalettes[i][3],fontSize:12,fontWeight:FontWeight.w700))),
+    if(selectedTheme==i)Glyph('check',color:teal,size:18) else Glyph('chevron',color:themePalettes[i][4],size:15)
+   ])))),
+   Section('ЦВЕТ АКЦЕНТА'),
+   Wrap(spacing:13,runSpacing:12,children:List.generate(accentColors.length,(i)=>GestureDetector(onTap:()=>chooseAccent(i),child:Container(width:38,height:38,decoration:BoxDecoration(color:accentColors[i],shape:BoxShape.circle,border:Border.all(color:selectedAccent==i?ink:surface,width:selectedAccent==i?3:1)),child:selectedAccent==i?Glyph('check',color:Colors.white,size:17):null)))),
+   Section('ОБОИ И ФОН'),
+   CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())ClipRRect(borderRadius:BorderRadius.circular(9),child:Image.file(File(wallpaperPath!),height:112,width:double.infinity,fit:BoxFit.cover)) else Container(height:82,width:double.infinity,decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(9)),child:Center(child:Glyph('music',color:teal,size:27))),
+    SizedBox(height:8),Row(children:[Expanded(child:Text(wallpaperPath==null?'Используется фон выбранной темы':'Собственные обои',style:TextStyle(color:ink,fontSize:10))),TextButton(onPressed:chooseWallpaper,child:Text('Выбрать',style:TextStyle(color:teal,fontSize:10)))]),
+    if(wallpaperPath!=null)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()async{setState(()=>wallpaperPath=null);await saveAppearance();},child:Text('Убрать обои',style:TextStyle(color:muted,fontSize:9)))),
+    _slider('Затемнение обоев','${(wallpaperDim*100).round()}%',wallpaperDim,0,.8,(v)async{setState(()=>wallpaperDim=v);await saveAppearance();}),
+   ])),
+   Section('НАСТРОЙКА ИНТЕРФЕЙСА'),
+   CardSurface(child:Column(children:[
+    _slider('Размер текста','${(interfaceTextScale*100).round()}%',interfaceTextScale,.85,1.3,(v)async{setState(()=>interfaceTextScale=v);await saveAppearance();}),
+    _slider('Скругление карточек','${cardCornerRadius.round()} px',cardCornerRadius,4,24,(v)async{setState(()=>cardCornerRadius=v);await saveAppearance();}),
+   ])),
+   Section('РЕДАКТОР ПРИЛОЖЕНИЯ'),
+   CardSurface(child:ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('settings',color:teal,size:18),title:Text('Открыть редактор',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Каталог, блоки и названия',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const EfirEditorPage())))),
+   Section('ВОСПРОИЗВЕДЕНИЕ'),
+   CardSurface(child:Column(children:[
+    ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('eq',color:teal,size:17),title:Text('Громкость плеера',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Отдельная настройка громкости музыки',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13),onTap:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Громкость',style:TextStyle(color:ink,fontSize:14)),content:StreamBuilder<double>(stream:widget.audio.volumeStream,builder:(context,snapshot)=>Slider(value:(snapshot.data??1).clamp(0,1).toDouble(),onChanged:(v)=>widget.audio.setVolume(v),activeColor:teal,inactiveColor:line)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Готово',style:TextStyle(color:teal)))]))),
+    Divider(color:line,height:1),
+    ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('clock',color:teal,size:17),title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Остановка: '+efirSleepLabel,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13),onTap:()=>showModalBottomSheet(context:c,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(d)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[Padding(padding:EdgeInsets.all(16),child:Text('Остановить музыку через',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),...([15,30,45,60,90].map((m)=>ListTile(title:Text('$m минут',style:TextStyle(color:ink,fontSize:11)),onTap:(){setSleepTimer(Duration(minutes:m));Navigator.pop(d);}))),ListTile(title:Text('Отключить таймер',style:TextStyle(color:teal,fontSize:11)),onTap:(){setSleepTimer(null);Navigator.pop(d);})])))),
+   ])),
+   SizedBox(height:12),OutlinedButton.icon(onPressed:resetAppearance,icon:Glyph('check',color:teal,size:15),label:Text('Сбросить оформление',style:TextStyle(color:teal,fontSize:10))),
+   SizedBox(height:8),Text('Тема, обои, размер текста и скругления сохраняются на устройстве и применяются ко всем экранам.',style:TextStyle(color:muted,fontSize:10,height:1.45))
+  ]),bottomNavigationBar:BottomBar(index:4,onChange:widget.onTabChanged));
+}
+
+Widget _settingsLink(BuildContext context,String icon,String title,String subtitle,Widget page)=>Padding(
+ padding:const EdgeInsets.only(bottom:7),
+ child:CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:2),
+  leading:Glyph(icon,color:teal,size:19),title:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
+  subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),
+  onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page)))),
+);
+
+enum EfirBusinessKind { author, company }
+
+class EfirAccountSecurityHubPage extends StatelessWidget {
+ const EfirAccountSecurityHubPage({super.key});
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Аккаунт и безопасность',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  Section('ЛИЧНЫЙ АККАУНТ'),_settingsLink(c,'user','Данные аккаунта','Имя и информация о профиле',const EfirAccountSettingsPage()),
+  Section('ЗАЩИТА И КОНФИДЕНЦИАЛЬНОСТЬ'),_settingsLink(c,'lock','Безопасность и приватность','Видимость профиля и разрешения',const EfirSecuritySettingsPage()),
+  CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Вход, синхронизация и серверное управление доступом потребуют подключения серверной части.',style:TextStyle(color:muted,fontSize:9,height:1.5)))),
+ ]));
+}
+
+class EfirPlaybackSettingsPage extends StatefulWidget {
+ final AudioPlayer audio;
+ const EfirPlaybackSettingsPage({super.key,required this.audio});
+ @override State<EfirPlaybackSettingsPage> createState()=>_EfirPlaybackSettingsPageState();
+}
+class _EfirPlaybackSettingsPageState extends State<EfirPlaybackSettingsPage>{
+ double speed=1.0;
+ @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>speed=p.getDouble('efir_playback_speed')??1.0);});}
+ Future<void> _setSpeed(double value)async{await widget.audio.setSpeed(value);final p=await SharedPreferences.getInstance();await p.setDouble('efir_playback_speed',value);if(mounted)setState(()=>speed=value);}
+ Future<void> _sleep()async{
+  final minutes=await showModalBottomSheet<int>(context:context,backgroundColor:surface,builder:(c)=>SafeArea(child:Wrap(children:[Padding(padding:EdgeInsets.all(16),child:Text('Таймер остановки',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),...([15,30,45,60,90].map((m)=>ListTile(title:Text('Через $m минут',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(c,m))),ListTile(title:Text('Выключить таймер',style:TextStyle(color:teal,fontSize:11)),onTap:()=>Navigator.pop(c,0))])));
+  if(minutes==null)return;
+  efirSleepTimer?.cancel();
+  if(minutes==0){efirSleepLabel='Выключен';}
+  else{efirSleepLabel='Через $minutes мин.';efirSleepTimer=Timer(Duration(minutes:minutes),()async{await widget.audio.pause();efirSleepTimer=null;efirSleepLabel='Выключен';});}
+  if(mounted)setState((){});
+ }
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Музыка и подкасты',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:EdgeInsets.all(18),children:[
+   Section('ГРОМКОСТЬ'),
+   CardSurface(child:Padding(padding:EdgeInsets.fromLTRB(12,10,12,8),child:StreamBuilder<double>(stream:widget.audio.volumeStream,builder:(context,snapshot){final v=(snapshot.data??1.0).clamp(0.0,1.0).toDouble();return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text('Уровень громкости',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),Text('${(v*100).round()}%',style:TextStyle(color:teal,fontSize:10,fontWeight:FontWeight.w700))]),Slider(value:v,min:0,max:1,activeColor:teal,inactiveColor:line,onChanged:(value)=>widget.audio.setVolume(value))]);}))),
+   Section('СКОРОСТЬ ВОСПРОИЗВЕДЕНИЯ'),
+   CardSurface(child:Padding(padding:EdgeInsets.all(12),child:Wrap(spacing:7,runSpacing:7,children:[0.75,1.0,1.25,1.5,1.75,2.0].map((v)=>ChoiceChip(label:Text('${v}x',style:TextStyle(color:speed==v?Colors.white:ink,fontSize:10)),selected:speed==v,selectedColor:teal,backgroundColor:tile,side:BorderSide.none,onSelected:(_)=>_setSpeed(v))).toList()))),
+   Section('ТАЙМЕР СНА'),
+   CardSurface(child:ListTile(leading:Glyph('clock',color:teal,size:18),title:Text('Остановить воспроизведение',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text(efirSleepLabel,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:_sleep)),
+   Section('ПОВЕДЕНИЕ ПЛЕЕРА'),
+   CardSurface(child:Column(children:[
+    StreamBuilder<LoopMode>(stream:widget.audio.loopModeStream,builder:(context,snapshot){final mode=snapshot.data??LoopMode.off;return ListTile(dense:true,leading:Glyph('repeat',color:teal,size:17),title:Text('Повтор воспроизведения',style:TextStyle(color:ink,fontSize:11)),subtitle:Text(mode==LoopMode.off?'Выключен':mode==LoopMode.one?'Повтор одного трека':'Повтор очереди',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()async{final next=mode==LoopMode.off?LoopMode.all:mode==LoopMode.all?LoopMode.one:LoopMode.off;await widget.audio.setLoopMode(next);if(mounted)setState((){});});}),
+    Divider(color:line,height:1),
+    ListTile(dense:true,leading:Glyph('eq',color:teal,size:17),title:Text('Эквалайзер',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Открой управление звуковыми эффектами в плеере',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:(){Navigator.pop(c);ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Эквалайзер доступен на экране плеера')));}),
+   ])),
+   Padding(padding:EdgeInsets.only(top:12),child:Text('Громкость, скорость, повтор и таймер управляют текущим аудиоплеером. Параметры скорости сохраняются на устройстве.',style:TextStyle(color:muted,fontSize:9,height:1.45)))
+  ]));
+}
+class EfirChatServiceSettingsPage extends StatefulWidget {
+ const EfirChatServiceSettingsPage({super.key});
+ @override State<EfirChatServiceSettingsPage> createState()=>_EfirChatServiceSettingsPageState();
+}
+class _EfirChatServiceSettingsPageState extends State<EfirChatServiceSettingsPage> {
+ bool compact=false,mutedChats=false,receipts=true;
+ @override void initState(){super.initState();_load();}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();compact=p.getBool('efir_service_chat_compact')??false;mutedChats=p.getBool('efir_service_chat_muted')??false;receipts=p.getBool('efir_service_chat_receipts')??true;if(mounted)setState((){});}
+ Future<void> _set(String k,bool v)async{final p=await SharedPreferences.getInstance();await p.setBool(k,v);if(mounted)setState((){if(k.endsWith('compact'))compact=v;if(k.endsWith('muted'))mutedChats=v;if(k.endsWith('receipts'))receipts=v;});}
+ Widget _toggle(String k,String title,bool value)=>SwitchListTile(dense:true,activeThumbColor:teal,value:value,onChanged:(v)=>_set(k,v),title:Text(title,style:TextStyle(color:ink,fontSize:10)));
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки чатов',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[Section('ОБЩЕНИЕ'),CardSurface(child:Column(children:[_toggle('efir_service_chat_compact','Компактный вид сообщений',compact),_toggle('efir_service_chat_muted','Без звука',mutedChats),_toggle('efir_service_chat_receipts','Подтверждения прочтения',receipts)])),Padding(padding:const EdgeInsets.only(top:10),child:Text('Параметры сохраняются на устройстве. Серверные статусы и синхронизация появятся после подключения чатов к серверу.',style:TextStyle(color:muted,fontSize:9,height:1.45)))]));
+}
+
+class EfirBusinessCenterPage extends StatefulWidget {
+ final EfirBusinessKind kind; const EfirBusinessCenterPage({super.key,required this.kind});
+ @override State<EfirBusinessCenterPage> createState()=>_EfirBusinessCenterPageState();
+}
+class _EfirBusinessCenterPageState extends State<EfirBusinessCenterPage> {
+ final name=TextEditingController(),about=TextEditingController(); List<String> items=[]; bool loading=true;
+ bool get author=>widget.kind==EfirBusinessKind.author; String get prefix=>author?'efir_author_':'efir_company_';
+ @override void initState(){super.initState();_load();}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();name.text=p.getString(prefix+'name')??'';about.text=p.getString(prefix+'about')??'';items=p.getStringList(prefix+'items')??[];if(mounted)setState(()=>loading=false);}
+ Future<void> _save()async{final p=await SharedPreferences.getInstance();await p.setString(prefix+'name',name.text.trim());await p.setString(prefix+'about',about.text.trim());if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Профиль ${author?'автора':'компании'} сохранён на устройстве')));}
+ Future<void> _add()async{final t=TextEditingController(),d=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(x)=>AlertDialog(backgroundColor:surface,title:Text(author?'Новая публикация':'Новая рекламная кампания',style:TextStyle(color:ink,fontSize:13)),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:t,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'Название')),TextField(controller:d,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'Описание'))]),actions:[TextButton(onPressed:()=>Navigator.pop(x,false),child:Text('Отмена')),TextButton(onPressed:()=>Navigator.pop(x,true),child:Text('Сохранить'))]));if(ok==true&&t.text.trim().isNotEmpty){items.insert(0,t.text.trim()+(d.text.trim().isEmpty?'':' — '+d.text.trim()));final p=await SharedPreferences.getInstance();await p.setStringList(prefix+'items',items);if(mounted)setState((){});}t.dispose();d.dispose();}
+ @override void dispose(){name.dispose();about.dispose();super.dispose();}
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text(author?'Кабинет автора':'Кабинет компании',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(author?'ПРОФИЛЬ АВТОРА':'ПРОФИЛЬ КОМПАНИИ',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),TextField(controller:name,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:author?'Имя автора или проекта':'Название компании')),TextField(controller:about,maxLines:2,style:TextStyle(color:ink,fontSize:10),decoration:InputDecoration(labelText:'Описание')),Align(alignment:Alignment.centerRight,child:TextButton(onPressed:loading?null:_save,child:Text('Сохранить профиль',style:TextStyle(color:teal,fontSize:10))))])),
+  Section(author?'АВТОРСКИЕ ПУБЛИКАЦИИ':'КОМПАНИЯ И РЕКЛАМА'),CardSurface(child:Column(children:[ListTile(dense:true,leading:Glyph(author?'mic':'business',color:teal,size:18),title:Text(author?'Мои публикации':'Мои рекламные кампании',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text('Сохранено: ${items.length}',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('plus',color:teal,size:16),onTap:_add),...items.take(8).map((v)=>ListTile(dense:true,title:Text(v,style:TextStyle(color:ink,fontSize:9)),leading:Glyph('document',color:muted,size:14)))])),
+  Section(author?'МОНЕТИЗАЦИЯ АВТОРА':'МОНЕТИЗАЦИЯ КОМПАНИИ'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text(author?'Отдельное направление: доход от авторских публикаций, контента и размещений.':'Отдельное направление: доход от рекламы, коммерческих размещений и услуг компании.',style:TextStyle(color:muted,fontSize:9,height:1.5)))),
+  CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Профиль и черновики сохраняются локально. Начисления и реальные выплаты пока не выполняются — для них потребуется серверная и платёжная инфраструктура.',style:TextStyle(color:muted,fontSize:9,height:1.5)))),
+ ]));
+}
+
+class EfirFinanceCenterPage extends StatelessWidget {
+ const EfirFinanceCenterPage({super.key});
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Финансы и заработок',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  Section('РАЗДЕЛЬНЫЙ УЧЁТ ДОХОДОВ'),CardSurface(child:Column(children:[ListTile(dense:true,leading:Glyph('mic',color:teal,size:18),title:Text('Доход автора',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text('Публикации и авторские размещения',style:TextStyle(color:muted,fontSize:8.5)),trailing:Text('0,00',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),Divider(color:line,height:1),ListTile(dense:true,leading:Glyph('business',color:teal,size:18),title:Text('Доход компании',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text('Реклама и коммерческие инструменты',style:TextStyle(color:muted,fontSize:8.5)),trailing:Text('0,00',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)))])),
+  Section('ВЫПЛАТЫ И ОТЧЁТЫ'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Баланс, история начислений, реквизиты и вывод средств появятся после подключения платёжной и серверной инфраструктуры. Сейчас это отдельный финансовый раздел без реальных денежных операций.',style:TextStyle(color:muted,fontSize:9,height:1.5)))),
+ ]));
+}
+
+class EfirAccountSettingsPage extends StatefulWidget{const EfirAccountSettingsPage({super.key});@override State<EfirAccountSettingsPage> createState()=>_EfirAccountSettingsPageState();}
+class _EfirAccountSettingsPageState extends State<EfirAccountSettingsPage>{
+ final name=TextEditingController();final about=TextEditingController();
+ @override void initState(){super.initState();_load();}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();name.text=p.getString('efir_account_name')??'Пользователь Эфира';about.text=p.getString('efir_account_about')??'';if(mounted)setState((){});}
+ Future<void> _save()async{final p=await SharedPreferences.getInstance();await p.setString('efir_account_name',name.text.trim());await p.setString('efir_account_about',about.text.trim());if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Данные профиля сохранены на устройстве')));}
+ @override void dispose(){name.dispose();about.dispose();super.dispose();}
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Аккаунт',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  CardSurface(child:Column(children:[TextField(controller:name,style:TextStyle(color:ink,fontSize:12),decoration:InputDecoration(labelText:'Имя в Эфире',labelStyle:TextStyle(color:muted,fontSize:10))),TextField(controller:about,maxLines:3,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'О себе',labelStyle:TextStyle(color:muted,fontSize:10))),const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(style:FilledButton.styleFrom(backgroundColor:teal),onPressed:_save,child:const Text('Сохранить профиль')))])),
+  Section('СОСТОЯНИЕ АККАУНТА'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Профиль пока хранится только на этом устройстве. Вход по номеру телефона, восстановление аккаунта и синхронизация между устройствами будут доступны после подключения серверной части.',style:TextStyle(color:muted,fontSize:10,height:1.5))))
+ ]));}
+
+class EfirSecuritySettingsPage extends StatefulWidget{const EfirSecuritySettingsPage({super.key});@override State<EfirSecuritySettingsPage> createState()=>_EfirSecuritySettingsPageState();}
+class _EfirSecuritySettingsPageState extends State<EfirSecuritySettingsPage>{
+ final Map<String,bool> values={'profile_private':false,'show_activity':true,'allow_messages':true,'personalized_ads':false};
+ @override void initState(){super.initState();_load();}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();for(final k in values.keys){values[k]=p.getBool('efir_sec_'+k)??values[k]!;}if(mounted)setState((){});}
+ Future<void> _set(String k,bool v)async{setState(()=>values[k]=v);final p=await SharedPreferences.getInstance();await p.setBool('efir_sec_'+k,v);}
+ Widget _toggle(String k,String title,String sub)=>SwitchListTile(contentPadding:const EdgeInsets.symmetric(horizontal:8),activeColor:teal,value:values[k]!,onChanged:(v)=>_set(k,v),title:Text(title,style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600)),subtitle:Text(sub,style:TextStyle(color:muted,fontSize:8.5)));
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Безопасность',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  Section('КОНФИДЕНЦИАЛЬНОСТЬ'),CardSurface(child:Column(children:[_toggle('profile_private','Закрытый профиль','Ограничение видимости профиля в будущих социальных функциях'),_toggle('show_activity','Показывать статус активности','Настройка отображения статуса онлайн'),_toggle('allow_messages','Разрешить сообщения','Настройка для будущих чатов'),_toggle('personalized_ads','Персонализированные предложения','Использовать интересы для подбора предложений') ])),
+  Section('ЗАЩИТА ПРИЛОЖЕНИЯ'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Блокировка приложения',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),const SizedBox(height:5),Text('PIN-код и биометрическую блокировку добавим отдельным этапом с защищённым системным хранилищем. Сейчас эти способы защиты не активны.',style:TextStyle(color:muted,fontSize:9,height:1.45))]))),
+  Section('ВАЖНО'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Эти переключатели сохраняются локально. Они не заменяют серверные правила доступа, шифрование переписки или защиту входа — такие функции заработают после подключения аккаунтов и сервера.',style:TextStyle(color:muted,fontSize:9,height:1.5))))
+ ]));}
+
+class EfirNotificationSettingsPage extends StatefulWidget {
+ const EfirNotificationSettingsPage({super.key});
+ @override State<EfirNotificationSettingsPage> createState()=>_EfirNotificationSettingsPageState();
+}
+class _EfirNotificationSettingsPageState extends State<EfirNotificationSettingsPage> {
+ final Map<String,bool> values={'music_controls':true,'new_releases':true,'shorts_activity':true,'chat_messages':true,'group_activity':true,'podcast_updates':true,'sound':true,'vibration':true};
+ final Map<String,String> labels={'music_controls':'Управление воспроизведением','new_releases':'Новые релизы и подкасты','shorts_activity':'Реакции и комментарии Shorts','chat_messages':'Личные сообщения','group_activity':'Группы и сообщества','podcast_updates':'Новые выпуски подкастов','sound':'Звук уведомлений','vibration':'Вибрация'};
+ @override void initState(){super.initState();_load();}
+ Future<void> _load() async {final p=await SharedPreferences.getInstance();for(final k in values.keys){values[k]=p.getBool('efir_notif_'+k)??values[k]!;}if(mounted)setState((){});}
+ Future<void> _set(String k,bool v) async {setState(()=>values[k]=v);final p=await SharedPreferences.getInstance();await p.setBool('efir_notif_'+k,v);}
+ Widget _tile(String k)=>SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:8),activeThumbColor:teal,value:values[k]!,onChanged:(v)=>_set(k,v),title:Text(labels[k]!,style:TextStyle(color:ink,fontSize:10)));
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Уведомления',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:const EdgeInsets.all(18),children:[
+   Section('СОБЫТИЯ'),
+   CardSurface(child:Column(children:values.keys.where((k)=>k!='sound'&&k!='vibration').map(_tile).toList())),
+   Section('ЗВУК И ВИБРАЦИЯ'),
+   CardSurface(child:Column(children:['sound','vibration'].map(_tile).toList())),
+   Padding(padding:const EdgeInsets.only(top:12),child:Text('Параметры сохраняются на устройстве. Для системных уведомлений также проверь разрешения приложения в настройках Android.',style:TextStyle(color:muted,fontSize:9,height:1.45))),
+  ]),
+ );
+
+}
+class EfirStorageSettingsPage extends StatefulWidget{const EfirStorageSettingsPage({super.key});@override State<EfirStorageSettingsPage> createState()=>_EfirStorageSettingsPageState();}
+class _EfirStorageSettingsPageState extends State<EfirStorageSettingsPage>{int docsBytes=0,cacheBytes=0;bool loading=true;@override void initState(){super.initState();_refresh();}
+ Future<int> _size(Directory d)async{if(!await d.exists())return 0;int total=0;try{await for(final e in d.list(recursive:true,followLinks:false)){if(e is File){try{total+=await e.length();}catch(_){}}}}catch(_){}return total;}
+ String _fmt(int b){if(b<1024)return '$b Б';if(b<1024*1024)return '${(b/1024).toStringAsFixed(1)} КБ';if(b<1024*1024*1024)return '${(b/1024/1024).toStringAsFixed(1)} МБ';return '${(b/1024/1024/1024).toStringAsFixed(2)} ГБ';}
+ Future<void> _refresh()async{setState(()=>loading=true);final d=await getApplicationDocumentsDirectory();final t=await getTemporaryDirectory();final a=await _size(d),b=await _size(t);if(mounted)setState((){docsBytes=a;cacheBytes=b;loading=false;});}
+ Future<void> _clearCache()async{final t=await getTemporaryDirectory();if(await t.exists()){await for(final e in t.list(followLinks:false)){try{await e.delete(recursive:true);}catch(_){}}}await _refresh();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Временный кэш очищен. Личные файлы не затронуты.')));}
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Данные и память',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  Section('ИСПОЛЬЗОВАНИЕ ПАМЯТИ'),CardSurface(child:Column(children:[ListTile(dense:true,title:Text('Файлы приложения',style:TextStyle(color:ink,fontSize:10)),trailing:Text(loading?'…':_fmt(docsBytes),style:TextStyle(color:teal,fontSize:10,fontWeight:FontWeight.w700))),Divider(color:line,height:1),ListTile(dense:true,title:Text('Временный кэш',style:TextStyle(color:ink,fontSize:10)),trailing:Text(loading?'…':_fmt(cacheBytes),style:TextStyle(color:teal,fontSize:10,fontWeight:FontWeight.w700))),TextButton.icon(onPressed:loading?null:_refresh,icon:Glyph('refresh',color:teal,size:14),label:Text('Обновить данные',style:TextStyle(color:teal,fontSize:10)))])),
+  Section('ОЧИСТКА'),CardSurface(child:ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:10),leading:Glyph('delete',color:teal,size:18),title:Text('Очистить временный кэш',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text('Загруженные материалы и настройки не удаляются',style:TextStyle(color:muted,fontSize:8.5)),trailing:Glyph('chevron',color:muted,size:14),onTap:loading?null:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Очистить кэш?',style:TextStyle(color:ink,fontSize:13)),content:Text('Будут удалены только временные файлы. Музыка, обои и настройки останутся.',style:TextStyle(color:muted,fontSize:10)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()async{Navigator.pop(d);await _clearCache();},child:Text('Очистить',style:TextStyle(color:teal)))])))),
+  Section('ЗАГРУЗКИ И ТРАФИК'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Автоматическая загрузка музыки и видео, лимиты мобильного трафика и управление офлайн-файлами подключим вместе с полноценным каталогом и серверной библиотекой.',style:TextStyle(color:muted,fontSize:9,height:1.5))))
+ ]));}
+
+class EfirEditorPage extends StatefulWidget {
+ const EfirEditorPage({super.key});
+ @override State<EfirEditorPage> createState()=>_EfirEditorPageState();
+}
+class _EfirEditorPageState extends State<EfirEditorPage>{
+ final titleController=TextEditingController();
+ @override void initState(){super.initState();titleController.text=catalogHeroTitle.replaceAll('\\n',' ');}
+ @override void dispose(){titleController.dispose();super.dispose();}
+ Future<void> save() async {
+  catalogHeroTitle=titleController.text.trim().isEmpty?'Лучшая музыка\\nдля тебя':titleController.text.trim();
+  await saveEditorConfig();
+  themeRevision.value++;
+  if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Изменения сохранены на устройстве')));
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(context),icon:Glyph('back',size:18)),title:Text('Редактор приложения',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:const EdgeInsets.fromLTRB(18,8,18,24),children:[
+   CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text('Главная карточка каталога',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)),
+    const SizedBox(height:9),
+    TextField(controller:titleController,maxLines:2,decoration:InputDecoration(labelText:'Текст на обложке',labelStyle:TextStyle(color:muted,fontSize:10)),style:TextStyle(color:ink,fontSize:12)),
+   ])),
+   Section('ВИДИМОСТЬ БЛОКОВ КАТАЛОГА'),
+   CardSurface(child:Column(children:[
+    SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text('Жанры',style:TextStyle(color:ink,fontSize:11)),value:showCatalogGenres,activeColor:teal,onChanged:(v)=>setState(()=>showCatalogGenres=v)),
+    Divider(color:line,height:1),
+    SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text('Плейлисты',style:TextStyle(color:ink,fontSize:11)),value:showCatalogPlaylists,activeColor:teal,onChanged:(v)=>setState(()=>showCatalogPlaylists=v)),
+    Divider(color:line,height:1),
+    SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text('Моя музыка',style:TextStyle(color:ink,fontSize:11)),value:showCatalogLocalMusic,activeColor:teal,onChanged:(v)=>setState(()=>showCatalogLocalMusic=v)),
+   ])),
+   const SizedBox(height:12),
+   FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:teal),onPressed:save,icon:const Icon(Icons.save_outlined,size:16),label:const Text('Сохранить изменения')),
+  ]));
+}
+class PlaylistsPage extends StatefulWidget{
+ final List<Track> tracks;final Map<String,List<String>> playlists;final ValueChanged<int> onPlay;final ValueChanged<String> onCreate;final void Function(String,int) onAddTrack;final ValueChanged<int> onTabChanged;
+ PlaylistsPage({super.key,required this.tracks,required this.playlists,required this.onPlay,required this.onCreate,required this.onAddTrack,required this.onTabChanged});
+ @override State<PlaylistsPage> createState()=>_PlaylistsPageState();
+}
+class _PlaylistsPageState extends State<PlaylistsPage>{
+ String? selected;
+ Future<void> _newPlaylist() async {final input=TextEditingController();final name=await showDialog<String>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Новый плейлист',style:TextStyle(color:ink,fontSize:14)),content:TextField(controller:input,autofocus:true,style:TextStyle(color:ink,fontSize:12),decoration:InputDecoration(hintText:'Название плейлиста',hintStyle:TextStyle(color:muted,fontSize:10))),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,input.text.trim()),child:Text('Создать',style:TextStyle(color:teal)))]));input.dispose();if(name!=null&&name.trim().isNotEmpty){widget.onCreate(name);setState(()=>selected=name.trim());}}
+ Future<void> _addTrack() async {final name=selected;if(name==null)return;await showModalBottomSheet<void>(context:context,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(d)=>SafeArea(child:SizedBox(height:MediaQuery.of(context).size.height*.65,child:Column(children:[Padding(padding:EdgeInsets.all(16),child:Text('Добавить трек',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),Expanded(child:ListView.builder(itemCount:widget.tracks.length,itemBuilder:(c,i){final t=widget.tracks[i];final exists=(widget.playlists[name]??[]).contains(t.path);return ListTile(dense:true,title:Text(t.title,style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Локальная музыка',style:TextStyle(color:muted,fontSize:9)),trailing:Icon(exists?Icons.check_circle:Icons.add_circle_outline,color:exists?teal:muted,size:19),onTap:exists?null:(){widget.onAddTrack(name,i);Navigator.pop(d);});}))]))));}
+ @override Widget build(BuildContext c){final name=selected;final paths=name==null?const <String>[]:(widget.playlists[name]??const <String>[]);final items=paths.map((p)=>widget.tracks.indexWhere((t)=>t.path==p)).where((i)=>i>=0).toList();
+ return Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>name==null?Navigator.pop(c):setState(()=>selected=null),icon:Glyph('back',size:18)),title:Text(name??'Мои плейлисты',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),actions:[if(name!=null)IconButton(onPressed:_addTrack,icon:Glyph('plus',color:teal,size:18)) else IconButton(onPressed:_newPlaylist,icon:Glyph('plus',color:teal,size:18))]),
+ body:name==null?ListView(padding:EdgeInsets.all(16),children:[
+ if(widget.playlists.isEmpty)CardSurface(child:Padding(padding:EdgeInsets.all(18),child:Column(children:[Glyph('list',color:teal,size:28),SizedBox(height:8),Text('Создай первый плейлист',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)),SizedBox(height:4),Text('Собирай музыку под настроение, поездку или тренировку.',textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:10)),TextButton(onPressed:_newPlaylist,child:Text('Создать плейлист',style:TextStyle(color:teal,fontSize:10)))]))),
+ ...widget.playlists.entries.map((e)=>ListTile(contentPadding:EdgeInsets.symmetric(horizontal:4,vertical:4),leading:Cover('assets/chill_morning.jpg',size:48,radius:8),title:Text(e.key,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text('${e.value.length} треков',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>setState(()=>selected=e.key))),
+ Section('Музыка с телефона'),if(widget.tracks.isEmpty)Padding(padding:EdgeInsets.all(18),child:Text('Добавьте аудиофайлы через раздел «Музыка».',style:TextStyle(color:muted,fontSize:10))) else ...widget.tracks.asMap().entries.map((e)=>ListTile(dense:true,title:Text(e.value.title,style:TextStyle(color:ink,fontSize:10)),trailing:GestureDetector(onTap:()=>widget.onPlay(e.key),child:Glyph('play',color:teal,size:15)))),
+ ]):ListView(padding:EdgeInsets.all(16),children:[Row(children:[Expanded(child:Text('${items.length} треков',style:TextStyle(color:muted,fontSize:10))),TextButton(onPressed:_addTrack,child:Text('Добавить музыку',style:TextStyle(color:teal,fontSize:10)))]),if(items.isEmpty)Padding(padding:EdgeInsets.all(20),child:Text('Плейлист пока пуст. Добавь в него свои треки.',style:TextStyle(color:muted,fontSize:10))) else ...items.map((i)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Cover('assets/mountain_cover.jpg',size:38),title:Text(widget.tracks[i].title,style:TextStyle(color:ink,fontSize:10)),trailing:GestureDetector(onTap:()=>widget.onPlay(i),child:Glyph('play',color:teal,size:15))))]),
+ bottomNavigationBar:BottomBar(index:4,onChange:widget.onTabChanged));}
+}
+class SearchPage extends StatefulWidget{final List<Track> tracks;final Set<String> favorites;final List<String> recentHistory;final ValueChanged<int> onPlay;final ValueChanged<int> onTabChanged;SearchPage({super.key,required this.tracks,required this.favorites,required this.recentHistory,required this.onPlay,required this.onTabChanged});@override State<SearchPage> createState()=>_SearchPageState();}
+class _SearchPageState extends State<SearchPage>{
+ final input=TextEditingController();static const tags=['Поп','Рок','Электроника','Хип-хоп','Джаз','Relax'];
+ @override void dispose(){input.dispose();super.dispose();}
+ @override Widget build(BuildContext c){final q=input.text.trim().toLowerCase();final found=widget.tracks.asMap().entries.where((e)=>e.value.title.toLowerCase().contains(q)).toList();final recent=widget.recentHistory.map((p)=>widget.tracks.indexWhere((t)=>t.path==p)).where((i)=>i>=0).toList();
+ return Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Поиск музыки',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+ body:ListView(padding:EdgeInsets.all(18),children:[
+ TextField(controller:input,onChanged:(_)=>setState((){}),style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(prefixIcon:Padding(padding:EdgeInsets.all(12),child:Glyph('search',color:muted,size:15)),suffixIcon:input.text.isEmpty?null:IconButton(onPressed:(){input.clear();setState((){});},icon:Icon(Icons.close,color:muted,size:16)),hintText:'Трек или исполнитель...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,contentPadding:EdgeInsets.zero,border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide.none))),
+ if(q.isEmpty)...[
+ Section('Жанры'),Wrap(spacing:7,runSpacing:7,children:tags.map((s)=>ActionChip(label:Text(s,style:TextStyle(color:ink,fontSize:9)),backgroundColor:tile,side:BorderSide.none,onPressed:(){input.text=s;setState((){});})).toList()),
+ Section('Недавно слушали'),if(recent.isEmpty)Padding(padding:EdgeInsets.all(12),child:Text('История появится после первых прослушиваний.',style:TextStyle(color:muted,fontSize:10))) else ...recent.take(12).map((i)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Cover('assets/chill_morning.jpg',size:38),title:Text(widget.tracks[i].title,style:TextStyle(color:ink,fontSize:10)),subtitle:Text('Недавно прослушано',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('play',color:teal,size:15),onTap:()=>widget.onPlay(i))),
+ Section('Избранное'),if(widget.favorites.isEmpty)Text('Добавляй любимые треки сердечком в плеере.',style:TextStyle(color:muted,fontSize:10)) else ...widget.tracks.asMap().entries.where((e)=>widget.favorites.contains(e.value.path)).take(8).map((e)=>ListTile(dense:true,title:Text(e.value.title,style:TextStyle(color:ink,fontSize:10)),trailing:Glyph('heart',color:teal,size:14),onTap:()=>widget.onPlay(e.key))),
+ ] else ...[
+ Section('Результаты поиска'),if(found.isEmpty)Padding(padding:EdgeInsets.all(12),child:Text('Ничего не найдено в локальной библиотеке.',style:TextStyle(color:muted,fontSize:10))) else ...found.map((e)=>ListTile(dense:true,leading:Cover('assets/mountain_cover.jpg',size:38),title:Text(e.value.title,style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Локальный файл',style:TextStyle(color:muted,fontSize:9)),trailing:GestureDetector(onTap:()=>widget.onPlay(e.key),child:Glyph('play',color:teal,size:15)),onTap:()=>widget.onPlay(e.key))),
+ ]
+ ]),bottomNavigationBar:BottomBar(index:0,onChange:widget.onTabChanged));}
+}
+class EpisodePage extends StatelessWidget{
+ final ValueChanged<int> onTabChanged;
+ EpisodePage({super.key,required this.onTabChanged});
+ @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Выпуск',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+ body:ListView(padding:EdgeInsets.fromLTRB(20,6,20,20),children:[
+  Center(child:Cover('assets/electronic.jpg',size:205,radius:12)),SizedBox(height:13),
+  Center(child:Text('Технологии будущего',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),Center(child:Text('Выпуск 15',style:TextStyle(color:muted,fontSize:10))),SizedBox(height:15),
+  Row(children:[Text('12:34',style:TextStyle(color:ink,fontSize:9)),Expanded(child:Padding(padding:EdgeInsets.symmetric(horizontal:9),child:LinearProgressIndicator(value:.36,minHeight:2,backgroundColor:line,color:teal))),Text('34:21',style:TextStyle(color:ink,fontSize:9))]),
+  SizedBox(height:15),Center(child:Glyph('pause',color:teal,size:34)),SizedBox(height:16),
+  Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Glyph('heart',color:muted,size:17),Glyph('download',color:muted,size:17),Glyph('settings',color:muted,size:17),Glyph('share',color:muted,size:17),Glyph('list',color:muted,size:17)]),
+  Section('Описание'),Text('Как технологии меняют нашу жизнь? Разбираемся в главных трендах будущего вместе с экспертами.',style:TextStyle(color:muted,fontSize:10,height:1.55)),
+ ]),bottomNavigationBar:BottomBar(index:1,onChange:onTabChanged));
+}
+,caseSensitive:false).hasMatch(myStoryPath!)?ClipOval(child:Image.file(File(myStoryPath!),fit:BoxFit.cover,width:42,height:42)):Icon(myStoryPath!=null?Icons.play_arrow_rounded:Icons.add_a_photo_outlined,color:teal,size:20)),SizedBox(height:3),Text('История',style:TextStyle(color:teal,fontSize:8,fontWeight:FontWeight.w700))]))))
               else IconButton(tooltip:'Снять выделение',onPressed:()=>setState(()=>selectedChats.clear()),icon:Icon(Icons.close,color:muted,size:21)),
               Expanded(child:Text(selectedChats.isEmpty?'Чаты':'Выбрано: ${selectedChats.length}',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
               if(selectedChats.isNotEmpty)...[
