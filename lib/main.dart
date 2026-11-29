@@ -567,7 +567,17 @@ class _ShortsPageState extends State<ShortsPage>{
  }
  void _voteComment(Map<String,dynamic> item,String vote){
   final currentVote=(item['vote']??'').toString();
-  item['vote']=currentVote==vote?'':vote;
+  if(currentVote==vote){
+   final key=vote=='like'?'likes':'dislikes';
+   item[key]=((item[key] as num?)?.toInt()??0)-1;
+   item['vote']='';
+  }else{
+   if(currentVote=='like')item['likes']=((item['likes'] as num?)?.toInt()??0)-1;
+   if(currentVote=='dislike')item['dislikes']=((item['dislikes'] as num?)?.toInt()??0)-1;
+   final key=vote=='like'?'likes':'dislikes';
+   item[key]=((item[key] as num?)?.toInt()??0)+1;
+   item['vote']=vote;
+  }
   _saveComments();
  }
  void _addComment(TextEditingController input,{Map<String,dynamic>? parent,required StateSetter refresh}){
