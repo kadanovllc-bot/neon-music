@@ -408,7 +408,7 @@ class Header extends StatelessWidget{
  final String title;final VoidCallback? search,back;final Widget? action;
  Header(this.title,{super.key,this.search,this.back,this.action});
  @override Widget build(BuildContext c)=>Padding(padding:EdgeInsets.fromLTRB(19,12,17,11),child:Row(children:[
-  if(back!=null)...[GestureDetector(onTap:back,child:Glyph('back',size:18)),SizedBox(width:13)],
+  if(back!=null)...[IconButton(tooltip:'Назад',onPressed:back,padding:EdgeInsets.zero,constraints:BoxConstraints.tightFor(width:44,height:44),visualDensity:VisualDensity.compact,icon:Glyph('back',size:18)),SizedBox(width:4)],
   Expanded(child:Text(title,style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
   if(search!=null)GestureDetector(onTap:search,child:Glyph('search',size:18)),if(action!=null)action!,
  ]));
@@ -489,12 +489,21 @@ class PlayerPage extends StatelessWidget{
  String _time(Duration d)=>d.inMinutes.toString()+':'+(d.inSeconds%60).toString().padLeft(2,'0');
  @override Widget build(BuildContext c){
   final fav=track!=null&&favorites.contains(track!.path);
+  // A downward gesture from the player header or artwork closes the full player.
+  double dismissDistance=0;
+  Widget dismissable(Widget child)=>GestureDetector(
+   behavior:HitTestBehavior.translucent,
+   onVerticalDragStart:(_)=>dismissDistance=0,
+   onVerticalDragUpdate:(d)=>dismissDistance+=d.primaryDelta??0,
+   onVerticalDragEnd:(d){if(dismissDistance>65||(d.primaryVelocity??0)>450)Navigator.of(c).maybePop();},
+   child:child,
+  );
   return Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
-   Header('',back:()=>Navigator.pop(c),action:Row(mainAxisSize:MainAxisSize.min,children:[GestureDetector(onTap:onQueue,child:Padding(padding:EdgeInsets.symmetric(horizontal:10,vertical:6),child:Glyph('list',color:teal,size:18))),GestureDetector(onTap:onAdd,child:Glyph('compose',size:17))])),
+   dismissable(Header('',back:()=>Navigator.of(c).maybePop(),action:Row(mainAxisSize:MainAxisSize.min,children:[GestureDetector(onTap:onQueue,child:Padding(padding:EdgeInsets.symmetric(horizontal:10,vertical:6),child:Glyph('list',color:teal,size:18))),GestureDetector(onTap:onAdd,child:Glyph('compose',size:17))]))),
    Expanded(child:LayoutBuilder(builder:(c,b){
     final art=(b.maxWidth-38).clamp(210.0,340.0).toDouble();
     return ListView(padding:EdgeInsets.fromLTRB(19,0,19,8),children:[
-     Center(child:Cover('assets/mountain_cover.jpg',size:art,radius:14)),SizedBox(height:14),
+     Center(child:dismissable(Cover('assets/mountain_cover.jpg',size:art,radius:14))),SizedBox(height:14),
      Center(child:Text(track?.title??'Bequem_-_Sit_Back...',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700))),
      SizedBox(height:3),Center(child:Text('Локальный файл',style:TextStyle(color:muted,fontSize:10))),SizedBox(height:12),
      StreamBuilder<Duration>(stream:audio.positionStream,builder:(c,s){
