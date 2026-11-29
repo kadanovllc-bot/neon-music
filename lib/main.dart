@@ -443,7 +443,7 @@ class PlayerPage extends StatelessWidget{
      ])),
      SizedBox(height:12),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[
       GestureDetector(onTap:onFavorite,child:Glyph('heart',color:fav?teal:muted,size:17)),
-      GestureDetector(onTap:()=>Share.shareXFiles([XFile(track!.path)],text:'Слушай музыку вместе с Эфиром'),child:Glyph('share',color:muted,size:17)),
+      if(track!=null)GestureDetector(onTap:()=>Share.shareXFiles([XFile(track!.path)],text:'Слушай музыку вместе с Эфиром'),child:Glyph('share',color:muted,size:17)),
       GestureDetector(onTap:()=>ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Этот трек уже сохранён на устройстве'),duration:Duration(seconds:2))),child:Glyph('download',color:muted,size:17)),
       Glyph('list',color:muted,size:17),
      ]),
