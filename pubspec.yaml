@@ -1,7 +1,7 @@
 name: neon_music
 description: Efir music application
 publish_to: 'none'
-version: 1.2.0+3
+version: 1.2.1+4
 environment:
   sdk: '>=3.3.0 <4.0.0'
 dependencies:
@@ -12,6 +12,7 @@ dependencies:
   file_picker: ^8.1.4
   shared_preferences: ^2.5.3
   path_provider: ^2.1.5
+  shorebird_updater: ^1.1.5
 dev_dependencies:
   flutter_test:
     sdk: flutter
