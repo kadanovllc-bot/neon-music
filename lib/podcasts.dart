@@ -1,0 +1,185 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:xml/xml.dart';
+
+const _bg=Color(0xFFD8DADB),_surface=Color(0xFFF0F2F3),_tile=Color(0xFFE8ECEE),_ink=Color(0xFF203643),_muted=Color(0xFF788991),_teal=Color(0xFF5B858B);
+
+class PodcastShow {
+ final String title,author,feedUrl,artwork,genre;
+ PodcastShow({required this.title,required this.author,required this.feedUrl,required this.artwork,required this.genre});
+ Map<String,dynamic> toJson()=>{'title':title,'author':author,'feedUrl':feedUrl,'artwork':artwork,'genre':genre};
+ factory PodcastShow.fromJson(Map<String,dynamic> j)=>PodcastShow(title:j['title']??'',author:j['author']??'',feedUrl:j['feedUrl']??'',artwork:j['artwork']??'',genre:j['genre']??'Подкасты');
+}
+class PodcastEpisode {
+ final String title,audioUrl,date,description,guid,showTitle,artwork;
+ PodcastEpisode({required this.title,required this.audioUrl,required this.date,required this.description,required this.guid,required this.showTitle,required this.artwork});
+ Map<String,dynamic> toJson()=>{'title':title,'audioUrl':audioUrl,'date':date,'description':description,'guid':guid,'showTitle':showTitle,'artwork':artwork};
+ factory PodcastEpisode.fromJson(Map<String,dynamic> j)=>PodcastEpisode(title:j['title']??'Эпизод',audioUrl:j['audioUrl']??'',date:j['date']??'',description:j['description']??'',guid:j['guid']??'',showTitle:j['showTitle']??'',artwork:j['artwork']??'');
+}
+
+class PodcastsPage extends StatefulWidget {
+ final VoidCallback onEpisode; final ValueChanged<int> onTabChanged;
+ const PodcastsPage({super.key,required this.onEpisode,required this.onTabChanged});
+ @override State<PodcastsPage> createState()=>_PodcastsPageState();
+}
+class _PodcastsPageState extends State<PodcastsPage> {
+ final _search=TextEditingController(); final _player=AudioPlayer();
+ final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
+ final Set<String> _subscribed={}; final List<PodcastShow> _shows=[];
+ final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
+ List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
+ bool _loading=false,_auto=false,_wifi=true,_skipSilence=false; int _tab=0; double _speed=1;
+ Timer? _sleepTimer; String _sleepLabel='Выкл.';
+ @override void initState(){super.initState();_restore();}
+ @override void dispose(){_search.dispose();_sleepTimer?.cancel();_player.dispose();super.dispose();}
+
+ Future<void> _restore() async {
+  final p=await SharedPreferences.getInstance();
+  try {
+   _shows.addAll((p.getStringList('efir_podcast_subscriptions_v1')??[]).map((s)=>PodcastShow.fromJson(jsonDecode(s))));
+   _subscribed.addAll(_shows.map((s)=>s.feedUrl));
+   final raw=p.getString('efir_podcast_downloads_v1');if(raw!=null)_downloads.addAll(Map<String,dynamic>.from(jsonDecode(raw)).map((k,v)=>MapEntry(k,v.toString())));
+   _playlist.addAll((p.getStringList('efir_podcast_playlist_v1')??[]).map((s)=>PodcastEpisode.fromJson(jsonDecode(s))));
+   _bookmarks.addAll((p.getStringList('efir_podcast_bookmarks_v1')??[]).map((s)=>Map<String,dynamic>.from(jsonDecode(s))));
+   _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
+  }catch(e){debugPrint('Podcast restore: $e');}
+  if(mounted)setState((){});
+  if(_shows.isNotEmpty)unawaited(_refresh());
+ }
+ Future<void> _save() async {
+  final p=await SharedPreferences.getInstance();
+  await p.setStringList('efir_podcast_subscriptions_v1',_shows.map((s)=>jsonEncode(s.toJson())).toList());
+  await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
+  await p.setStringList('efir_podcast_playlist_v1',_playlist.map((e)=>jsonEncode(e.toJson())).toList());
+  await p.setStringList('efir_podcast_bookmarks_v1',_bookmarks.map((e)=>jsonEncode(e)).toList());
+  await p.setBool('efir_podcast_auto_v1',_auto);await p.setBool('efir_podcast_wifi_v1',_wifi);await p.setBool('efir_podcast_skip_v1',_skipSilence);
+ }
+ void _msg(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),behavior:SnackBarBehavior.floating));}
+ Future<void> _searchShows([String? query]) async {
+  final q=(query??_search.text).trim();if(q.isEmpty)return;FocusScope.of(context).unfocus();setState(()=>_loading=true);
+  try{
+   final uri=Uri.https('itunes.apple.com','/search',{'term':q,'entity':'podcast','limit':'35','country':'US'});
+   final client=HttpClient()..connectionTimeout=const Duration(seconds:10);final req=await client.getUrl(uri);final res=await req.close().timeout(const Duration(seconds:15));final body=await res.transform(utf8.decoder).join();client.close(force:true);
+   if(res.statusCode!=200)throw Exception('Каталог недоступен');
+   final data=jsonDecode(body) as Map<String,dynamic>;final list=data['results'] as List? ?? [];
+   _results=list.whereType<Map>().map((raw){final j=Map<String,dynamic>.from(raw);return PodcastShow(title:j['collectionName']?.toString()??'Без названия',author:j['artistName']?.toString()??'Автор неизвестен',feedUrl:j['feedUrl']?.toString()??'',artwork:j['artworkUrl600']?.toString()??j['artworkUrl100']?.toString()??'',genre:j['primaryGenreName']?.toString()??'Подкасты');}).where((s)=>s.feedUrl.isNotEmpty).toList();
+   _tab=0;
+  }catch(e){_msg('Ошибка поиска: '+e.toString());}
+  if(mounted)setState(()=>_loading=false);
+ }
+ Future<List<PodcastEpisode>> _readFeed(PodcastShow show) async {
+  final client=HttpClient()..connectionTimeout=const Duration(seconds:10);final req=await client.getUrl(Uri.parse(show.feedUrl));final res=await req.close().timeout(const Duration(seconds:15));
+  if(res.statusCode<200||res.statusCode>299){client.close(force:true);throw Exception('RSS недоступен');}
+  final body=await res.transform(utf8.decoder).join();client.close(force:true);final doc=XmlDocument.parse(body);
+  final channel=doc.findAllElements('channel').firstOrNull;final items=channel?.findElements('item').toList()??doc.findAllElements('item').toList();final out=<PodcastEpisode>[];
+  for(final item in items){
+   final enc=item.findElements('enclosure').firstOrNull;final url=enc?.getAttribute('url')??'';if(url.isEmpty)continue;
+   final title=item.getElement('title')?.innerText.trim()??'Новый выпуск';
+   out.add(PodcastEpisode(title:title,audioUrl:url,date:item.getElement('pubDate')?.innerText??'',description:item.getElement('description')?.innerText??'',guid:item.getElement('guid')?.innerText??url,showTitle:show.title,artwork:show.artwork));
+  }
+  return out;
+ }
+ Future<void> _openShow(PodcastShow s) async {
+  setState(()=>_selected=s);if(_feeds.containsKey(s.feedUrl))return;
+  try{_feeds[s.feedUrl]=await _readFeed(s);}catch(e){_msg('Не удалось загрузить RSS: '+e.toString());}
+  if(mounted)setState((){});
+ }
+ Future<void> _subscribe(PodcastShow s) async {
+  if(_subscribed.contains(s.feedUrl)){_shows.removeWhere((x)=>x.feedUrl==s.feedUrl);_subscribed.remove(s.feedUrl);_msg('Подписка отменена');}
+  else{_shows.insert(0,s);_subscribed.add(s.feedUrl);_msg('Подписка оформлена');}
+  await _save();if(mounted)setState((){});if(_auto)unawaited(_refresh());
+ }
+ Future<void> _refresh() async {
+  for(final s in List<PodcastShow>.from(_shows)){
+   try{_feeds[s.feedUrl]=await _readFeed(s);if(_auto)await _autoDownload(s);}catch(e){debugPrint('RSS refresh: $e');}
+  }
+  if(mounted)setState((){});
+ }
+ Future<void> _autoDownload(PodcastShow s) async {
+  if(!_auto)return;
+  if(_wifi){try{if(!(await Connectivity().checkConnectivity()).contains(ConnectivityResult.wifi))return;}catch(_){return;}}
+  for(final e in (_feeds[s.feedUrl]??[]).take(3)){if(!_downloads.containsKey(e.audioUrl))await _download(e,silent:true);}
+ }
+ Future<void> _download(PodcastEpisode e,{bool silent=false}) async {
+  final old=_downloads[e.audioUrl];if(old!=null&&File(old).existsSync()){if(!silent)_msg('Уже скачано');return;}
+  try{
+   final dir=await getApplicationDocumentsDirectory();final folder=Directory(dir.path+Platform.pathSeparator+'efir_podcasts');await folder.create(recursive:true);
+   final ext=Uri.parse(e.audioUrl).path.toLowerCase().endsWith('.mp3')?'.mp3':'.audio';final file=File(folder.path+Platform.pathSeparator+DateTime.now().microsecondsSinceEpoch.toString()+ext);
+   final client=HttpClient()..connectionTimeout=const Duration(seconds:15);final req=await client.getUrl(Uri.parse(e.audioUrl));final res=await req.close().timeout(const Duration(seconds:30));
+   if(res.statusCode<200||res.statusCode>299)throw Exception('Ошибка загрузки');await res.pipe(file.openWrite());client.close(force:true);
+   _downloads[e.audioUrl]=file.path;await _save();if(!silent)_msg('Эпизод скачан для офлайн-прослушивания');if(mounted)setState((){});
+  }catch(err){if(!silent)_msg('Не удалось скачать: '+err.toString());}
+ }
+ Future<void> _play(PodcastEpisode e) async {
+  try{final path=_downloads[e.audioUrl];if(path!=null&&File(path).existsSync())await _player.setFilePath(path);else await _player.setUrl(e.audioUrl);_playing=e;await _player.setSpeed(_speed);await _player.play();if(mounted)setState((){});}
+  catch(err){_msg('Не удалось воспроизвести: '+err.toString());}
+ }
+ Future<void> _bookmark() async {
+  if(_playing==null)return;final ms=_player.position.inMilliseconds;_bookmarks.add({'episode':_playing!.toJson(),'position':ms});await _save();_msg('Закладка сохранена');
+ }
+ Future<void> _speedDialog() async {
+  final v=await showModalBottomSheet<double>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Скорость воспроизведения')),for(final n in [0.5,0.75,1.0,1.25,1.5,1.75,2.0,2.5,3.0])ListTile(title:Text(n.toString()+'x'),onTap:()=>Navigator.pop(c,n))])));
+  if(v!=null){_speed=v;await _player.setSpeed(v);if(mounted)setState((){});}
+ }
+ Future<void> _sleepDialog() async {
+  final n=await showModalBottomSheet<int>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Таймер сна')),for(final m in [15,30,45,60,90])ListTile(title:Text('$m минут'),onTap:()=>Navigator.pop(c,m)),ListTile(title:const Text('Отключить'),onTap:()=>Navigator.pop(c,0))])));
+  if(n==null)return;_sleepTimer?.cancel();if(n==0){_sleepLabel='Выкл.';}else{_sleepLabel='$n мин';_sleepTimer=Timer(Duration(minutes:n),()=>_player.pause());}if(mounted)setState((){});
+ }
+ Future<void> _addPlaylist(PodcastEpisode e) async {if(!_playlist.any((x)=>x.guid==e.guid)){_playlist.add(e);await _save();_msg('Добавлено в плейлист');}if(mounted)setState((){});}
+ String _time(Duration d)=>d.inMinutes.toString().padLeft(2,'0')+':'+d.inSeconds.remainder(60).toString().padLeft(2,'0');
+ Widget _cover(String url,{double size=54})=>ClipRRect(borderRadius:BorderRadius.circular(9),child:url.isEmpty?Container(width:size,height:size,color:_tile,child:Icon(Icons.podcasts,color:_teal,size:24)):Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:size,height:size,color:_tile,child:Icon(Icons.podcasts,color:_teal))));
+ Widget _head(String t)=>Padding(padding:const EdgeInsets.fromLTRB(17,17,17,7),child:Text(t,style:const TextStyle(color:_ink,fontSize:14,fontWeight:FontWeight.w700)));
+ Widget _showTile(PodcastShow s)=>ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:2),leading:_cover(s.artwork),title:Text(s.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_ink,fontSize:12,fontWeight:FontWeight.w700)),subtitle:Text(s.author+' · '+s.genre,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:10)),trailing:Icon(_subscribed.contains(s.feedUrl)?Icons.check_circle:Icons.chevron_right,color:_teal),onTap:()=>_openShow(s));
+ Widget _episodeTile(PodcastEpisode e){
+  final local=_downloads[e.audioUrl];final done=local!=null&&File(local).existsSync();
+  return Container(margin:const EdgeInsets.symmetric(horizontal:14,vertical:4),decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(12)),child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:9,vertical:2),leading:_cover(e.artwork,size:43),title:Text(e.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text(e.showTitle+(done?' · Офлайн':'') ,maxLines:1,style:const TextStyle(color:_muted,fontSize:9)),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='play')_play(e);if(v=='download')_download(e);if(v=='queue')_addPlaylist(e);if(v=='bookmark'){_play(e).then((_)=>_bookmark());}},itemBuilder:(_)=>[const PopupMenuItem(value:'play',child:Text('Воспроизвести')),PopupMenuItem(value:'download',child:Text(done?'Скачать заново':'Скачать')),const PopupMenuItem(value:'queue',child:Text('В плейлист')),const PopupMenuItem(value:'bookmark',child:Text('Закладка'))],child:IconButton(onPressed:()=>_play(e),icon:const Icon(Icons.play_circle_fill,color:_teal,size:25)))));
+ }
+ Widget _playerBar(){
+  if(_playing==null)return const SizedBox.shrink();
+  return Container(margin:const EdgeInsets.fromLTRB(10,4,10,7),padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(12)),child:Column(children:[
+   Row(children:[_cover(_playing!.artwork,size:35),const SizedBox(width:8),Expanded(child:Text(_playing!.title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_ink,fontSize:10,fontWeight:FontWeight.w700))),IconButton(onPressed:()=>_player.seek(_player.position-Duration(seconds:15)),icon:const Icon(Icons.replay_10,color:_muted,size:18)),IconButton(onPressed:()=>_player.playing?_player.pause():_player.play(),icon:Icon(_player.playing?Icons.pause:Icons.play_arrow,color:_teal)),IconButton(onPressed:()=>_player.seek(_player.position+Duration(seconds:30)),icon:const Icon(Icons.forward_30,color:_muted,size:18))]),
+   StreamBuilder<Duration>(stream:_player.positionStream,builder:(c,s){final pos=s.data??Duration.zero;final dur=_player.duration??Duration.zero;final max=dur.inMilliseconds.toDouble().clamp(1,double.infinity);return Row(children:[Text(_time(pos),style:const TextStyle(color:_muted,fontSize:8)),Expanded(child:Slider(value:pos.inMilliseconds.toDouble().clamp(0,max),max:max,onChanged:(v)=>_player.seek(Duration(milliseconds:v.round())),activeColor:_teal,inactiveColor:_tile)),Text(_time(dur),style:const TextStyle(color:_muted,fontSize:8))]);}),
+   Row(mainAxisAlignment:MainAxisAlignment.end,children:[TextButton(onPressed:_speedDialog,child:Text(_speed.toString()+'x')),TextButton(onPressed:_bookmark,child:const Text('Закладка')),TextButton(onPressed:_sleepDialog,child:Text('Сон: '+_sleepLabel))])
+  ]));
+ }
+ Widget _searchPage()=>Column(children:[
+  Padding(padding:const EdgeInsets.fromLTRB(15,8,15,7),child:TextField(controller:_search,onSubmitted:_searchShows,style:const TextStyle(color:_ink,fontSize:12),decoration:InputDecoration(hintText:'Название, тема или жанр',hintStyle:const TextStyle(color:_muted,fontSize:11),prefixIcon:const Icon(Icons.search,color:_muted),suffixIcon:IconButton(onPressed:()=>_searchShows(),icon:const Icon(Icons.arrow_forward,color:_teal)),filled:true,fillColor:_tile,border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide.none)))),
+  SingleChildScrollView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:['Бизнес','Наука','Технологии','История','Психология','Здоровье','Комедия','Новости','Образование'].map((g)=>Padding(padding:const EdgeInsets.only(right:5),child:ActionChip(label:Text(g,style:const TextStyle(fontSize:10)),backgroundColor:_surface,side:BorderSide.none,onPressed:()=>_searchShows(g)))).toList())),
+  Expanded(child:_loading?const Center(child:CircularProgressIndicator(color:_teal)):ListView(children:[if(_results.isNotEmpty)_head('Результаты поиска'),..._results.map(_showTile),if(_results.isEmpty)...[_head('Ваши подписки'),..._shows.map(_showTile),const Padding(padding:EdgeInsets.all(18),child:Text('Ищите подкасты по названию, автору или теме. Каталог подключён к Apple Podcasts Search.',style:TextStyle(color:_muted,fontSize:10)))]]))
+ ]);
+ Widget _subsPage()=>RefreshIndicator(color:_teal,onRefresh:_refresh,child:ListView(children:[Padding(padding:const EdgeInsets.fromLTRB(16,8,10,4),child:Row(children:[const Expanded(child:Text('Мои подписки',style:TextStyle(color:_ink,fontSize:15,fontWeight:FontWeight.w700))),IconButton(onPressed:_refresh,icon:const Icon(Icons.refresh,color:_teal))])),if(_shows.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('Найдите шоу в поиске и подпишитесь — новые выпуски появятся здесь.',style:TextStyle(color:_muted,fontSize:11))),..._shows.map(_showTile),_head('Последние выпуски'),..._shows.expand((s)=>(_feeds[s.feedUrl]??[]).take(4)).map(_episodeTile)]));
+ Widget _downloadsPage()=>ListView(children:[_head('Скачанные выпуски'),..._downloads.entries.where((e)=>File(e.value).existsSync()).map((entry){PodcastEpisode? ep;for(final list in _feeds.values){for(final e in list){if(e.audioUrl==entry.key)ep=e;}}ep??=PodcastEpisode(title:Uri.parse(entry.key).pathSegments.last,audioUrl:entry.key,date:'',description:'',guid:entry.key,showTitle:'Подкаст',artwork:'');return _episodeTile(ep!);}),if(_downloads.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Text('Скачанных эпизодов пока нет.',style:TextStyle(color:_muted,fontSize:11)))]);
+ Widget _savedPage()=>ListView(children:[_head('Плейлист'),..._playlist.map(_episodeTile),if(_playlist.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('Добавляйте выпуски в плейлист через меню эпизода.',style:TextStyle(color:_muted,fontSize:10))),_head('Закладки'),..._bookmarks.map((b){final ep=PodcastEpisode.fromJson(Map<String,dynamic>.from(b['episode']));return ListTile(leading:_cover(ep.artwork,size:40),title:Text(ep.title,style:const TextStyle(color:_ink,fontSize:10)),subtitle:Text('Момент '+_time(Duration(milliseconds:b['position']??0)),style:const TextStyle(color:_muted,fontSize:9)),onTap:()=>_play(ep));})]);
+ Widget _settingsPage()=>ListView(padding:const EdgeInsets.all(15),children:[
+  const Text('Автозагрузка',style:TextStyle(color:_ink,fontWeight:FontWeight.w700,fontSize:14)),
+  SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Скачивать новые выпуски автоматически',style:TextStyle(color:_ink,fontSize:11)),subtitle:const Text('Проверка при открытии раздела и обновлении подписок',style:TextStyle(color:_muted,fontSize:9)),value:_auto,activeColor:_teal,onChanged:(v)async{setState(()=>_auto=v);await _save();if(v)unawaited(_refresh());}),
+  SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Только по Wi-Fi',style:TextStyle(color:_ink,fontSize:11)),value:_wifi,activeColor:_teal,onChanged:(v)async{setState(()=>_wifi=v);await _save();}),
+  const Divider(),const Text('Воспроизведение',style:TextStyle(color:_ink,fontWeight:FontWeight.w700,fontSize:14)),
+  ListTile(contentPadding:EdgeInsets.zero,title:const Text('Скорость воспроизведения',style:TextStyle(color:_ink,fontSize:11)),subtitle:Text(_speed.toString()+'x',style:const TextStyle(color:_muted,fontSize:9)),onTap:_speedDialog),
+  ListTile(contentPadding:EdgeInsets.zero,title:const Text('Таймер сна',style:TextStyle(color:_ink,fontSize:11)),subtitle:Text(_sleepLabel,style:const TextStyle(color:_muted,fontSize:9)),onTap:_sleepDialog),
+  SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Пропуск тишины',style:TextStyle(color:_ink,fontSize:11)),subtitle:const Text('Для автоматического удаления пауз нужен отдельный DSP-аудиомодуль; настройка пока сохраняется.',style:TextStyle(color:_muted,fontSize:9)),value:_skipSilence,activeColor:_teal,onChanged:(v)async{setState(()=>_skipSilence=v);await _save();_msg('Предпочтение сохранено; DSP-модуль ещё не подключён.');}),
+  const Divider(),const Text('Синхронизация, транскрипции и трансляция',style:TextStyle(color:_ink,fontWeight:FontWeight.w700,fontSize:13)),
+  const Text('Для синхронизации нужен аккаунт и сервер. Поиск по расшифровкам требует сервиса транскрипции, а Chromecast, AirPlay и Sonos — отдельных интеграций. Эти функции пока не заявлены как работающие.',style:TextStyle(color:_muted,fontSize:10,height:1.45))
+ ]);
+ Widget _showDetail(){
+  final s=_selected!;final eps=_feeds[s.feedUrl]??[];
+  return Column(children:[Padding(padding:const EdgeInsets.fromLTRB(8,4,12,4),child:Row(children:[IconButton(onPressed:()=>setState(()=>_selected=null),icon:const Icon(Icons.arrow_back,color:_ink)),Expanded(child:Text(s.title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_ink,fontSize:14,fontWeight:FontWeight.w700))),TextButton(onPressed:()=>_subscribe(s),child:Text(_subscribed.contains(s.feedUrl)?'Отписаться':'Подписаться',style:const TextStyle(color:_teal,fontSize:10)))])),Padding(padding:const EdgeInsets.all(12),child:Row(children:[_cover(s.artwork,size:82),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.author,style:const TextStyle(color:_muted,fontSize:10)),Text(s.genre,style:const TextStyle(color:_muted,fontSize:10)),Text(eps.length.toString()+' выпусков',style:const TextStyle(color:_ink,fontSize:10))]))])),Expanded(child:ListView(children:eps.map(_episodeTile).toList()))]);
+ }
+ @override Widget build(BuildContext context){
+  final labels=['Поиск','Подписки','Загрузки','Моё','Настройки'];
+  return Scaffold(backgroundColor:_bg,body:SafeArea(child:Column(children:[
+   if(_selected!=null)Expanded(child:_showDetail()) else ...[
+    Padding(padding:const EdgeInsets.fromLTRB(16,12,16,7),child:Row(children:[const Expanded(child:Text('Подкасты',style:TextStyle(color:_ink,fontSize:20,fontWeight:FontWeight.w700))),IconButton(onPressed:()=>setState(()=>_tab=4),icon:const Icon(Icons.tune,color:_muted))])),
+    SizedBox(height:35,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:10),children:List.generate(labels.length,(i)=>Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:ChoiceChip(label:Text(labels[i],style:const TextStyle(fontSize:10)),selected:_tab==i,onSelected:(_)=>setState(()=>_tab=i),selectedColor:const Color(0xFFC9D8DA),backgroundColor:_surface,side:BorderSide.none))))),
+    Expanded(child:IndexedStack(index:_tab,children:[_searchPage(),_subsPage(),_downloadsPage(),_savedPage(),_settingsPage()]))
+   ],
+   _playerBar()
+  ])));
+ }
+}
