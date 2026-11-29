@@ -287,6 +287,7 @@ class _EfirHomeState extends State<EfirHome>{
  Future<void> addToPlaylist(String name,int index) async {if(index<0||index>=tracks.length)return;final path=tracks[index].path;final list=playlists.putIfAbsent(name,()=>[]);if(!list.contains(path))list.add(path);await _persistLibrary();if(mounted){setState((){});ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Добавлено в «$name»')));}}
  void player()=>open(PlayerPage(audio:audio,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
   onShuffle:()async{shuffle=!shuffle;await audio.setShuffleModeEnabled(shuffle);await _persistLibrary();setState((){});},
+  onQueue:()=>open(QueuePage(tracks:tracks,currentIndex:current,onPlay:play,onAdd:add)),
   onLoop:()async{loop=loop==LoopMode.one?LoopMode.off:LoopMode.one;await audio.setLoopMode(loop);await _persistLibrary();setState((){});}));
  @override Widget build(BuildContext c){
   final pages=<Widget>[
@@ -413,8 +414,8 @@ class MiniPlayer extends StatelessWidget{
  ])));
 }
 class PlayerPage extends StatelessWidget{
- final AudioPlayer audio;final Track? track;final Set<String> favorites;final VoidCallback onToggle,onFavorite,onAdd,onShuffle,onLoop;final ValueChanged<int> onSkip;final bool shuffle;final LoopMode loop;
- PlayerPage({super.key,required this.audio,required this.track,required this.favorites,required this.onToggle,required this.onFavorite,required this.onAdd,required this.onShuffle,required this.onLoop,required this.onSkip,required this.shuffle,required this.loop});
+ final AudioPlayer audio;final Track? track;final Set<String> favorites;final VoidCallback onToggle,onFavorite,onAdd,onShuffle,onLoop,onQueue;final ValueChanged<int> onSkip;final bool shuffle;final LoopMode loop;
+ PlayerPage({super.key,required this.audio,required this.track,required this.favorites,required this.onToggle,required this.onFavorite,required this.onAdd,required this.onShuffle,required this.onLoop,required this.onQueue,required this.onSkip,required this.shuffle,required this.loop});
  String _time(Duration d)=>d.inMinutes.toString()+':'+(d.inSeconds%60).toString().padLeft(2,'0');
  @override Widget build(BuildContext c){
   final fav=track!=null&&favorites.contains(track!.path);
@@ -451,7 +452,7 @@ class PlayerPage extends StatelessWidget{
       GestureDetector(onTap:onFavorite,child:Glyph('heart',color:fav?teal:muted,size:17)),
       if(track!=null)GestureDetector(onTap:()=>Share.shareXFiles([XFile(track!.path)],text:'Слушай музыку вместе с Эфиром'),child:Glyph('share',color:muted,size:17)),
       GestureDetector(onTap:()=>ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Этот трек уже сохранён на устройстве'),duration:Duration(seconds:2))),child:Glyph('download',color:muted,size:17)),
-      Glyph('list',color:muted,size:17),
+      GestureDetector(onTap:onQueue,child:Glyph('list',color:muted,size:17)),
      ]),
      SizedBox(height:12),Row(children:[Glyph('music',color:muted,size:14),Expanded(child:StreamBuilder<double>(stream:audio.volumeStream,builder:(c,s)=>Slider(value:(s.data??.7).clamp(0,1).toDouble(),onChanged:(v)=>audio.setVolume(v),activeColor:teal,inactiveColor:line))),Glyph('eq',color:muted,size:14)]),
     ]);
@@ -460,6 +461,13 @@ class PlayerPage extends StatelessWidget{
  }
 }
 
+class QueuePage extends StatelessWidget{
+ final List<Track> tracks;final int currentIndex;final ValueChanged<int> onPlay;final VoidCallback onAdd;
+ QueuePage({super.key,required this.tracks,required this.currentIndex,required this.onPlay,required this.onAdd});
+ @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Очередь воспроизведения',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),actions:[IconButton(onPressed:onAdd,icon:Glyph('plus',color:teal,size:18))]),body:ListView(padding:EdgeInsets.fromLTRB(14,8,14,20),children:[
+ Section('СЕЙЧАС ИГРАЕТ'),if(tracks.isEmpty)Padding(padding:EdgeInsets.all(18),child:Text('Добавь музыку, чтобы наполнить очередь.',style:TextStyle(color:muted,fontSize:10))) else ...tracks.asMap().entries.map((e)=>ListTile(dense:true,contentPadding:EdgeInsets.symmetric(horizontal:5),leading:Text('${e.key+1}'.padLeft(2,'0'),style:TextStyle(color:e.key==currentIndex?teal:muted,fontSize:10,fontWeight:FontWeight.w700)),title:Text(e.value.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:e.key==currentIndex?FontWeight.w700:FontWeight.w400)),subtitle:Text(e.key==currentIndex?'Воспроизводится сейчас':'Локальная библиотека',style:TextStyle(color:muted,fontSize:8)),trailing:Glyph(e.key==currentIndex?'eq':'play',color:e.key==currentIndex?teal:muted,size:15),onTap:()=>onPlay(e.key))),
+ ]));
+}
 class ShortsPage extends StatefulWidget{ShortsPage({super.key});@override State<ShortsPage> createState()=>_ShortsPageState();}
 class _ShortsPageState extends State<ShortsPage>{
  int index=0;
