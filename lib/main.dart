@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -12,6 +13,8 @@ String? wallpaperPath;
 double wallpaperDim=0.28;
 double interfaceTextScale=1.0;
 double cardCornerRadius=12.0;
+Timer? efirSleepTimer;
+String efirSleepLabel='Выключен';
 int selectedTheme=0, selectedAccent=0;
 const themeNames=['Soft Graphite','Midnight','Warm Sand','Forest'];
 const themePalettes=[
@@ -144,7 +147,7 @@ class _EfirHomeState extends State<EfirHome>{
   final pages=<Widget>[
    CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,onSearch:()=>open(SearchPage(tracks:tracks,onPlay:play,onTabChanged:switchTab))),
    PodcastsPage(onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),ShortsPage(),ChatsPage(),
-   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(onTabChanged:switchTab)),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,onPlay:play,onTabChanged:switchTab))),
+   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,onPlay:play,onTabChanged:switchTab))),
   ];
   return Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
@@ -568,7 +571,8 @@ class ProfilePage extends StatelessWidget{
 }
 class SettingsPage extends StatefulWidget{
  final ValueChanged<int> onTabChanged;
- SettingsPage({super.key,required this.onTabChanged});
+ final AudioPlayer audio;
+ SettingsPage({super.key,required this.audio,required this.onTabChanged});
  @override State<SettingsPage> createState()=>_SettingsPageState();
 }
 class _SettingsPageState extends State<SettingsPage>{
@@ -579,6 +583,14 @@ class _SettingsPageState extends State<SettingsPage>{
     if(result==null||result.files.single.path==null)return;
     setState(()=>wallpaperPath=result.files.single.path);
     await saveAppearance();
+  }
+  Future<void> setSleepTimer(Duration? duration) async {
+    efirSleepTimer?.cancel();efirSleepTimer=null;
+    if(duration==null){efirSleepLabel='Выключен';}else{
+      efirSleepLabel='Через ${duration.inMinutes} мин.';
+      efirSleepTimer=Timer(duration,()async{await widget.audio.pause();efirSleepTimer=null;efirSleepLabel='Выключен';});
+    }
+    if(mounted)setState((){});
   }
   Future<void> resetAppearance() async {
     applyPalette(0,0);wallpaperPath=null;wallpaperDim=.28;interfaceTextScale=1.0;cardCornerRadius=12;
@@ -617,7 +629,7 @@ class _SettingsPageState extends State<SettingsPage>{
    CardSurface(child:Column(children:[
     ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('eq',color:teal,size:17),title:Text('Эквалайзер',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Настройка звучания появится в аудиоплеере',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13)),
     Divider(color:line,height:1),
-    ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('clock',color:teal,size:17),title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Остановить воспроизведение через заданное время',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13),onTap:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:14)),content:Text('Таймер будет добавлен в следующем обновлении аудиодвижка.',style:TextStyle(color:muted,fontSize:11)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Понятно',style:TextStyle(color:teal)))]))),
+    ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('clock',color:teal,size:17),title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Остановка: '+efirSleepLabel,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13),onTap:()=>showModalBottomSheet(context:c,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(d)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[Padding(padding:EdgeInsets.all(16),child:Text('Остановить музыку через',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),...([15,30,45,60,90].map((m)=>ListTile(title:Text('$m минут',style:TextStyle(color:ink,fontSize:11)),onTap:(){setSleepTimer(Duration(minutes:m));Navigator.pop(d);}))),ListTile(title:Text('Отключить таймер',style:TextStyle(color:teal,fontSize:11)),onTap:(){setSleepTimer(null);Navigator.pop(d);})])))),
    ])),
    SizedBox(height:12),OutlinedButton.icon(onPressed:resetAppearance,icon:Glyph('check',color:teal,size:15),label:Text('Сбросить оформление',style:TextStyle(color:teal,fontSize:10))),
    SizedBox(height:8),Text('Тема, обои, размер текста и скругления сохраняются на устройстве и применяются ко всем экранам.',style:TextStyle(color:muted,fontSize:10,height:1.45))
