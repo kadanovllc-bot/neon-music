@@ -847,7 +847,7 @@ class _ShortsPageState extends State<ShortsPage>{
   controller.dispose();
  }
  Future<void> _share() async {
-  try{if(_isVideo){await Share.shareXFiles([XFile(videoPaths[index-images.length])],text:'Эфир — Shorts: ${_caption.replaceAll('\\n',' ')}');}else{await Share.share('Эфир — Shorts: ${_caption.replaceAll('\\n',' ')}');}}
+  try{if(_isVideo){await Share.shareXFiles([XFile(videoPaths[index-images.length])],text:'Эфир — Shorts: ${_caption.replaceAll('\n',' ')}');}else{await Share.share('Эфир — Shorts: ${_caption.replaceAll('\n',' ')}');}}
   catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть меню отправки.')));}
  }
  Future<void> _saveShortsState()async{final p=await SharedPreferences.getInstance();await p.setStringList('efir_shorts_liked_v1',liked.map((v)=>v.toString()).toList());await p.setStringList('efir_shorts_saved_v1',saved.map((v)=>v.toString()).toList());await p.setStringList('efir_shorts_viewed_v1',viewed.map((v)=>v.toString()).toList());}
