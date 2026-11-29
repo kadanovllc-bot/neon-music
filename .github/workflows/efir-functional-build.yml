@@ -29,7 +29,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
           text = text.replace('android:name=".MainActivity"', 'android:name="com.ryanheise.audioservice.AudioServiceActivity"')
@@ -42,9 +41,9 @@ jobs:
               '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>',
           ]
           for permission in permissions:
-              name = re.search(r'android:name="([^"]+)"', permission).group(1)
+              name = permission.split('android:name="', 1)[1].split('"', 1)[0]
               if name not in text:
-                  text = text.replace('<application', permission + '\\n    <application', 1)
+                  text = text.replace('<application', permission + chr(10) + '    <application', 1)
           components = '''
               <service android:name="com.ryanheise.audioservice.AudioService"
                   android:foregroundServiceType="mediaPlayback"
@@ -61,13 +60,11 @@ jobs:
               </receiver>
           '''
           if 'com.ryanheise.audioservice.AudioService"' not in text:
-              text = text.replace('</application>', components + '\\n    </application>', 1)
+              text = text.replace('</application>', components + chr(10) + '    </application>', 1)
           manifest.write_text(text)
           gradle = Path("android/app/build.gradle.kts")
           if gradle.exists():
-              g = gradle.read_text()
-              g = re.sub(r'compileSdk\\s*=\\s*flutter\\.compileSdkVersion', 'compileSdk = 36', g)
-              g = re.sub(r'compileSdk\\s*=\\s*\\d+', 'compileSdk = 36', g)
+              g = gradle.read_text().replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
               gradle.write_text(g)
           PY
       - name: Resolve dependencies
