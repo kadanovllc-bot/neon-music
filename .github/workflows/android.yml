@@ -3,6 +3,8 @@ name: Build Эфир APK
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -72,6 +74,62 @@ jobs:
           manifest.write_text(m)
           PY
 
+      - name: Configure background audio and Android back handling
+        run: |
+          cd "$PROJECT_DIR"
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          if 'xmlns:tools=' not in m:
+              m = m.replace('xmlns:android="http://schemas.android.com/apk/res/android"', 'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"', 1)
+          permissions = [
+              'android.permission.WAKE_LOCK',
+              'android.permission.FOREGROUND_SERVICE',
+              'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+              'android.permission.POST_NOTIFICATIONS',
+          ]
+          for name in permissions:
+              if name not in m:
+                  m = m.replace('<application', f'<uses-permission android:name="{name}"/>\n    <application', 1)
+          components = '''
+              <service android:name="com.ryanheise.audioservice.AudioService"
+                  android:foregroundServiceType="mediaPlayback"
+                  android:exported="true" tools:ignore="Instantiatable">
+                  <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
+              </service>
+              <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+                  android:exported="true" tools:ignore="Instantiatable">
+                  <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter>
+              </receiver>
+          '''
+          if 'com.ryanheise.audioservice.AudioService"' not in m:
+              m = m.replace('</application>', components + '\n    </application>', 1)
+          manifest.write_text(m)
+          activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
+          activity.parent.mkdir(parents=True, exist_ok=True)
+          activity.write_text("""package com.example.neon_music
+
+          import com.ryanheise.audioservice.AudioServiceActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+
+          class MainActivity : AudioServiceActivity() {
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ru.efir/app")
+                      .setMethodCallHandler { call, result ->
+                          if (call.method == "moveTaskToBack") {
+                              result.success(moveTaskToBack(true))
+                          } else {
+                              result.notImplemented()
+                          }
+                      }
+              }
+          }
+          """)
+          PY
+
       - name: Resolve dependencies and normalize plugin SDK
         run: |
           cd "$PROJECT_DIR"
@@ -94,13 +152,18 @@ jobs:
         run: |
           cd "$PROJECT_DIR"
           set +e
-          flutter analyze lib/main.dart --no-pub 2>&1 | tee "$RUNNER_TEMP/efir-analysis.log"
+          flutter analyze --no-pub 2>&1 | tee "$RUNNER_TEMP/efir-analysis.log"
           set -e
           if grep -Eq ' error • | warning • ' "$RUNNER_TEMP/efir-analysis.log"; then
             echo "Dart analyzer found errors or warnings."
             exit 1
           fi
           echo "No Dart errors or warnings. Informational lints do not block the build."
+
+      - name: Run Flutter tests
+        run: |
+          cd "$PROJECT_DIR"
+          flutter test --no-pub
 
       - name: Build release APK
         run: |
