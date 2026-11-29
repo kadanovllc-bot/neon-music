@@ -203,10 +203,14 @@ class _EfirHomeState extends State<EfirHome>{
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<Duration>? _positionSubscription;
  Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
+ bool get _isPodcastActive {
+  final tag=audio.sequenceState?.currentSource?.tag;
+  return tag is MediaItem && tag.album=='Подкасты';
+ }
  @override void initState(){
   super.initState();
-  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null){current=i;_schedulePlaybackSave();if(mounted)setState((){});}});
-  _positionSubscription=audio.positionStream.listen((_)=>_schedulePlaybackSave());
+  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&!_isPodcastActive){current=i;_schedulePlaybackSave();if(mounted)setState((){});}});
+  _positionSubscription=audio.positionStream.listen((_) {if(!_isPodcastActive)_schedulePlaybackSave();});
   unawaited(_restoreLibrary());
  }
  @override void dispose(){
@@ -246,6 +250,7 @@ class _EfirHomeState extends State<EfirHome>{
   _persistTimer=Timer(const Duration(seconds:2),()=>unawaited(_persistPlaybackState()));
  }
  Future<void> _persistPlaybackState() async {
+  if(_isPodcastActive)return;
   final index=current;final position=audio.position.inMilliseconds;
   try {final p=await SharedPreferences.getInstance();await p.setInt('efir_current_index',index);await p.setInt('efir_position_ms',position);await p.setBool('efir_was_playing',audio.playing);await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());} catch(e){debugPrint('Playback state save: $e');}
  }
@@ -343,7 +348,7 @@ class _EfirHomeState extends State<EfirHome>{
   ];
   return WillPopScope(onWillPop:() async { try { await efirPlatformChannel.invokeMethod<bool>('moveTaskToBack'); } catch(e) { debugPrint('Move app to background failed; keeping the app open: $e'); } return false; },child:Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
-   if(active!=null&&miniPlayerVisible)MiniPlayer(track:active!,audio:audio,onTap:player,onToggle:toggle,onPrevious:()=>skip(-1),onNext:()=>skip(1),onDismiss:()=>setState(()=>miniPlayerVisible=false)),
+   if(active!=null&&miniPlayerVisible&&!_isPodcastActive)MiniPlayer(track:active!,audio:audio,onTap:player,onToggle:toggle,onPrevious:()=>skip(-1),onNext:()=>skip(1),onDismiss:()=>setState(()=>miniPlayerVisible=false)),
    BottomBar(index:tab,onChange:(v)=>setState(()=>tab=v)),
   ]))));
  }
