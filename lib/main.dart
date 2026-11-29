@@ -273,7 +273,7 @@ class _EfirHomeState extends State<EfirHome>{
   }
  }
  Future<void> play(int i) async {
-  if(tracks.isEmpty)return; miniPlayerVisible=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
+  if(tracks.isEmpty)return; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
   try {
    final source=ConcatenatingAudioSource(children:tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList());
    await audio.setAudioSource(source,initialIndex:current); await audio.setShuffleModeEnabled(shuffle); await audio.setLoopMode(loop); await audio.play(); _schedulePlaybackSave();
@@ -298,6 +298,7 @@ class _EfirHomeState extends State<EfirHome>{
   return Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
    if(active!=null&&miniPlayerVisible)MiniPlayer(track:active!,audio:audio,onTap:player,onToggle:toggle,onPrevious:()=>skip(-1),onNext:()=>skip(1),onDismiss:()=>setState(()=>miniPlayerVisible=false)),
+   if(active!=null&&!miniPlayerVisible)Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>setState(()=>miniPlayerVisible=true),icon:Glyph('music',color:teal,size:13),label:Text('Показать мини-плеер',style:TextStyle(color:teal,fontSize:10)))),
    BottomBar(index:tab,onChange:(v)=>setState(()=>tab=v)),
   ])));
  }
@@ -410,10 +411,11 @@ class MiniPlayer extends StatelessWidget{
  final Track track;final AudioPlayer audio;final VoidCallback onTap,onToggle,onPrevious,onNext,onDismiss;
  MiniPlayer({super.key,required this.track,required this.audio,required this.onTap,required this.onToggle,required this.onPrevious,required this.onNext,required this.onDismiss});
  @override Widget build(BuildContext c)=>GestureDetector(
-  onVerticalDragEnd:(details){if((details.primaryVelocity??0)>250)onDismiss();},
+  onTap:onTap,
+  onHorizontalDragEnd:(details){if((details.primaryVelocity??0)<-250)onDismiss();},
   child:Container(height:58,color:surface,padding:EdgeInsets.symmetric(horizontal:9),child:Row(children:[
-   GestureDetector(onTap:onTap,child:Cover('assets/chill_morning.jpg',size:36,radius:6)),SizedBox(width:8),
-   Expanded(child:GestureDetector(onTap:onTap,child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(track.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),Text('Локальный файл',style:TextStyle(color:muted,fontSize:8))]))),
+   Cover('assets/chill_morning.jpg',size:36,radius:6),SizedBox(width:8),
+   Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(track.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),Text('Локальный файл',style:TextStyle(color:muted,fontSize:8))])),
    IconButton(tooltip:'Предыдущий трек',visualDensity:VisualDensity.compact,constraints:BoxConstraints.tightFor(width:34,height:42),padding:EdgeInsets.zero,onPressed:onPrevious,icon:Glyph('previous',color:ink,size:15)),
    StreamBuilder<PlayerState>(stream:audio.playerStateStream,builder:(c,s)=>IconButton(tooltip:s.data?.playing==true?'Пауза':'Воспроизвести',visualDensity:VisualDensity.compact,constraints:BoxConstraints.tightFor(width:38,height:42),padding:EdgeInsets.zero,onPressed:onToggle,icon:Glyph(s.data?.playing==true?'pause':'play',color:teal,size:18))),
    IconButton(tooltip:'Следующий трек',visualDensity:VisualDensity.compact,constraints:BoxConstraints.tightFor(width:34,height:42),padding:EdgeInsets.zero,onPressed:onNext,icon:Glyph('next',color:ink,size:15)),
