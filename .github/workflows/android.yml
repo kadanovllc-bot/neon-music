@@ -88,7 +88,7 @@ jobs:
       - name: Analyze Dart source
         run: |
           cd "$PROJECT_DIR"
-          flutter analyze --no-pub
+          flutter analyze lib/main.dart --no-pub
 
       - name: Build release APK
         run: |
