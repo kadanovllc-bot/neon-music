@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shorebird_updater/shorebird_updater.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:video_player/video_player.dart';
 import 'podcasts.dart';
 
 final GlobalKey<NavigatorState> efirNavigatorKey = GlobalKey<NavigatorState>();
@@ -480,10 +481,96 @@ class QueuePage extends StatelessWidget{
 class ShortsPage extends StatefulWidget{ShortsPage({super.key});@override State<ShortsPage> createState()=>_ShortsPageState();}
 class _ShortsPageState extends State<ShortsPage>{
  int index=0;
+ bool muted=true, seekingForward=false, seekingBackward=false;
  final liked=<int>{},saved=<int>{};
  final comments=<int,List<String>>{};
+ final List<String> videoPaths=[];
+ VideoPlayerController? _video;
+ Timer? _seekTimer;
  static const images=['assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/chill_morning.jpg'];
  static const captions=['В каждом мгновении\nсвоя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
+ int get _count=>images.length+videoPaths.length;
+ bool get _isVideo=>index>=images.length;
+ String get _caption=>_isVideo?'Моё видео':captions[index];
+ @override void initState(){super.initState();_restoreVideos();}
+ Future<void> _restoreVideos() async{
+  final prefs=await SharedPreferences.getInstance();
+  final paths=prefs.getStringList('efir_shorts_local_videos_v1')??[];
+  if(!mounted)return;
+  setState(()=>videoPaths.addAll(paths.where((p)=>File(p).existsSync())));
+ }
+ Future<void> _pickVideo() async{
+  try{
+   final result=await FilePicker.platform.pickFiles(type:FileType.video,allowMultiple:false);
+   if(result==null||result.files.single.path==null)return;
+   final source=File(result.files.single.path!);
+   final dir=await getApplicationDocumentsDirectory();
+   final targetDir=Directory('\${dir.path}/efir_shorts');
+   if(!await targetDir.exists())await targetDir.create(recursive:true);
+   final safeName='short_\${DateTime.now().millisecondsSinceEpoch}_\${result.files.single.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_')}';
+   final copied=await source.copy('\${targetDir.path}/$safeName');
+   final prefs=await SharedPreferences.getInstance();
+   setState(()=>videoPaths.add(copied.path));
+   await prefs.setStringList('efir_shorts_local_videos_v1',videoPaths);
+   await _changeIndex(_count-1);
+  }catch(e){
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось добавить видео: $e')));
+  }
+ }
+ Future<void> _changeIndex(int next) async{
+  if(_count==0)return;
+  _stopSeeking();
+  final normalized=(next%_count+_count)%_count;
+  final old=_video;
+  _video=null;
+  if(old!=null){await old.pause();await old.dispose();}
+  if(!mounted)return;
+  setState(()=>index=normalized);
+  if(index>=images.length){
+   final path=videoPaths[index-images.length];
+   final controller=VideoPlayerController.file(File(path));
+   _video=controller;
+   try{
+    await controller.initialize();
+    await controller.setLooping(true);
+    await controller.setVolume(muted?0:1);
+    if(mounted&&identical(_video,controller)){await controller.play();setState((){});}
+   }catch(e){
+    if(identical(_video,controller)){_video=null;await controller.dispose();}
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось воспроизвести видео: $e')));
+   }
+  }
+ }
+ Future<void> _toggleSound() async{
+  setState(()=>muted=!muted);
+  final controller=_video;
+  if(controller!=null&&controller.value.isInitialized)await controller.setVolume(muted?0:1);
+ }
+ void _startSeeking(LongPressStartDetails details,BuildContext area){
+  final controller=_video;
+  if(controller==null||!controller.value.isInitialized)return;
+  final width=area.size.width;
+  final x=details.localPosition.dx;
+  final forward=x>=width/2;
+  setState(()=>{seekingForward=forward,seekingBackward=!forward});
+  _seekTimer?.cancel();
+  _seekTimer=Timer.periodic(const Duration(milliseconds:250),(_){
+   final c=_video;
+   if(c==null||!c.value.isInitialized)return;
+   final current=c.value.position;
+   final duration=c.value.duration;
+   final delta=Duration(milliseconds:forward?1500:-1500);
+   final target=current+delta;
+   final bounded=target<Duration.zero?Duration.zero:(target>duration?duration:target);
+   c.seekTo(bounded);
+  });
+ }
+ void _stopSeeking(){
+  _seekTimer?.cancel();_seekTimer=null;
+  if(seekingForward||seekingBackward){
+   if(mounted)setState(()=>{seekingForward=false,seekingBackward=false});
+  }
+ }
  Future<void> _showComments() async {
   final input=TextEditingController();
   await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>StatefulBuilder(builder:(context,refresh)=>Padding(padding:EdgeInsets.fromLTRB(16,14,16,MediaQuery.of(context).viewInsets.bottom+14),child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -495,16 +582,28 @@ class _ShortsPageState extends State<ShortsPage>{
   input.dispose();
  }
  Future<void> _share() async {
-  await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: ${captions[index].replaceAll('\n',' ')}'));
+  await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: \${_caption.replaceAll('\n',' ')}'));
   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Текст публикации скопирован')));
  }
  void _save(){
   setState(()=>saved.contains(index)?saved.remove(index):saved.add(index));
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(saved.contains(index)?'Добавлено в сохранённое':'Удалено из сохранённого')));
  }
- @override Widget build(BuildContext c)=>GestureDetector(onVerticalDragEnd:(d)=>setState(()=>index=(index+((d.primaryVelocity??0)<0?1:2))%3),child:Stack(fit:StackFit.expand,children:[
-  Image.asset(images[index],fit:BoxFit.cover),DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x330D2833),Colors.transparent,Color(0xCC0D2833)]))),
+ @override void dispose(){_stopSeeking();_video?.dispose();super.dispose();}
+ @override Widget build(BuildContext c)=>GestureDetector(onVerticalDragEnd:(d)=>_changeIndex(index+((d.primaryVelocity??0)<0?1:-1)),child:Stack(fit:StackFit.expand,children:[
+  if(_isVideo&&_video!=null&&_video!.value.isInitialized)FittedBox(fit:BoxFit.cover,child:SizedBox(width:_video!.value.size.width,height:_video!.value.size.height,child:VideoPlayer(_video!)))
+  else if(_isVideo)Container(color:Color(0xFF18252B),child:Center(child:CircularProgressIndicator(color:teal)))
+  else Image.asset(images[index],fit:BoxFit.cover),
+  DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x660D2833),Colors.transparent,Color(0xCC0D2833)]))),
+  Positioned.fill(child:LayoutBuilder(builder:(context,box)=>GestureDetector(behavior:HitTestBehavior.translucent,onLongPressStart:(d)=>_startSeeking(d,context),onLongPressEnd:(_)=>_stopSeeking(),child:const SizedBox.expand()))),
+  if(_video!=null&&_video!.value.isInitialized)Center(child:GestureDetector(onTap:(){final v=_video!;setState(()=>v.value.isPlaying?v.pause():v.play());},child:Container(width:54,height:54,decoration:BoxDecoration(color:Color(0x55000000),shape:BoxShape.circle),child:Icon(_video!.value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:Colors.white,size:34)))),
+  if(seekingForward||seekingBackward)Center(child:Container(padding:EdgeInsets.symmetric(horizontal:18,vertical:12),decoration:BoxDecoration(color:Color(0xAA000000),borderRadius:BorderRadius.circular(24)),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(seekingForward?Icons.fast_forward:Icons.fast_rewind,color:Colors.white),SizedBox(width:8),Text(seekingForward?'Перемотка вперёд':'Перемотка назад',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))]))),
   Positioned(left:18,top:16,child:Text('Shorts',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700))),
+  Positioned(right:10,top:7,child:Row(children:[
+   _topButton(muted?Icons.volume_off_rounded:Icons.volume_up_rounded,muted?'Включить звук':'Выключить звук',_toggleSound),
+   SizedBox(width:7),
+   _topButton(Icons.add_rounded,'Добавить видео',_pickVideo),
+  ])),
   Positioned(right:12,bottom:105,child:Column(children:[
    _social('heart',liked.contains(index)?'Нравится':'Лайк',()=>setState(()=>liked.contains(index)?liked.remove(index):liked.add(index)),liked.contains(index)),
    _social('chat',(comments[index]?.length??0).toString()+' комм.',_showComments,false),
@@ -513,10 +612,11 @@ class _ShortsPageState extends State<ShortsPage>{
   ])),
   Positioned(left:18,bottom:23,right:68,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    Text('@efir_music  ✓',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),SizedBox(height:6),
-   Text(captions[index],style:TextStyle(color:Colors.white,fontSize:12,height:1.3)),SizedBox(height:7),
-   Text('♫  Подборка Эфир',style:TextStyle(color:Colors.white,fontSize:9)),
+   Text(_caption,style:TextStyle(color:Colors.white,fontSize:12,height:1.3)),SizedBox(height:7),
+   Text(_isVideo?'♫  Локальное видео':'♫  Подборка Эфир',style:TextStyle(color:Colors.white,fontSize:9)),
   ])),
  ]));
+ Widget _topButton(IconData icon,String label,VoidCallback tap)=>Material(color:Color(0xCCFFFFFF),shape:CircleBorder(),child:Tooltip(message:label,child:InkWell(customBorder:CircleBorder(),onTap:tap,child:Padding(padding:EdgeInsets.all(10),child:Icon(icon,color:Color(0xFF203643),size:21)))));
  Widget _social(String icon,String label,VoidCallback tap,bool on)=>Padding(padding:EdgeInsets.only(bottom:15),child:GestureDetector(onTap:tap,child:Column(children:[Glyph(icon,color:on?Color(0xFFFFE3E3):Colors.white,size:20),SizedBox(height:3),Text(label,style:TextStyle(color:Colors.white,fontSize:8,fontWeight:FontWeight.w600))])));
 }
 class ChatsPage extends StatefulWidget {
