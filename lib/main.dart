@@ -520,7 +520,34 @@ class EqualizerPage extends StatefulWidget {
 }
 class _EqualizerPageState extends State<EqualizerPage> {
  late final Future<AndroidEqualizerParameters> _parameters;
- @override void initState(){super.initState();_parameters=widget.equalizer.parameters.timeout(const Duration(seconds:6));}
+ @override void initState(){super.initState();_parameters=widget.equalizer.parameters.timeout(const Duration(seconds:6));unawaited(_restoreEqualizer());}
+ Future<void> _restoreEqualizer() async {
+  try {
+   final params=await _parameters;
+   final prefs=await SharedPreferences.getInstance();
+   final gains=prefs.getStringList('efir_equalizer_gains_v1')??<String>[];
+   for(var i=0;i<params.bands.length&&i<gains.length;i++){
+    final value=double.tryParse(gains[i]);
+    if(value!=null)await params.bands[i].setGain(value.clamp(params.minDecibels,params.maxDecibels).toDouble());
+   }
+   await widget.equalizer.setEnabled(prefs.getBool('efir_equalizer_enabled')??false);
+  }catch(e){debugPrint('Equalizer restore: $e');}
+ }
+ Future<void> _saveEnabled(bool value) async {
+  await widget.equalizer.setEnabled(value);
+  final prefs=await SharedPreferences.getInstance();
+  await prefs.setBool('efir_equalizer_enabled',value);
+ }
+ Future<void> _saveGain(int index,AndroidEqualizerBand band,AndroidEqualizerParameters params,double value) async {
+  await widget.equalizer.setEnabled(true);
+  await band.setGain(value);
+  final prefs=await SharedPreferences.getInstance();
+  final gains=List<String>.from(prefs.getStringList('efir_equalizer_gains_v1')??<String>[]);
+  while(gains.length<params.bands.length){gains.add('0');}
+  gains[index]=value.toString();
+  await prefs.setStringList('efir_equalizer_gains_v1',gains);
+  await prefs.setBool('efir_equalizer_enabled',true);
+ }
  @override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
   Header('Эквалайзер',back:()=>Navigator.pop(context)),
   Expanded(child:FutureBuilder<AndroidEqualizerParameters>(future:_parameters,builder:(context,snapshot){
@@ -528,12 +555,12 @@ class _EqualizerPageState extends State<EqualizerPage> {
    if(!snapshot.hasData)return Center(child:CircularProgressIndicator(color:teal));
    final params=snapshot.data!;
    return ListView(padding:const EdgeInsets.fromLTRB(18,8,18,24),children:[
-    CardSurface(child:Row(children:[Expanded(child:Text('Влияние на звук',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),StreamBuilder<bool>(stream:widget.equalizer.enabledStream,initialData:widget.equalizer.enabled,builder:(c,s)=>Switch(value:s.data??false,activeColor:teal,onChanged:(v)=>widget.equalizer.setEnabled(v))) ])),
+    CardSurface(child:Row(children:[Expanded(child:Text('Влияние на звук',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),StreamBuilder<bool>(stream:widget.equalizer.enabledStream,initialData:widget.equalizer.enabled,builder:(c,s)=>Switch(value:s.data??false,activeColor:teal,onChanged:_saveEnabled)) ])),
     SizedBox(height:12),
-    ...params.bands.map((band)=>CardSurface(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),child:Column(children:[
+    ...params.bands.asMap().entries.map((entry){final index=entry.key;final band=entry.value;return CardSurface(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),child:Column(children:[
      Row(children:[Expanded(child:Text(band.centerFrequency>=1000?'${(band.centerFrequency/1000).toStringAsFixed(1)} kHz':'${band.centerFrequency.round()} Hz',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600))),StreamBuilder<double>(stream:band.gainStream,initialData:band.gain,builder:(c,s)=>Text('${(s.data??band.gain).toStringAsFixed(1)} dB',style:TextStyle(color:teal,fontSize:9,fontWeight:FontWeight.w700)))]),
-     StreamBuilder<double>(stream:band.gainStream,initialData:band.gain,builder:(c,s)=>Slider(value:(s.data??band.gain).clamp(params.minDecibels,params.maxDecibels).toDouble(),min:params.minDecibels,max:params.maxDecibels,activeColor:teal,inactiveColor:line,onChanged:(v)=>widget.equalizer.setEnabled(true).then((_)=>band.setGain(v))))
-    ]))),
+     StreamBuilder<double>(stream:band.gainStream,initialData:band.gain,builder:(c,s)=>Slider(value:(s.data??band.gain).clamp(params.minDecibels,params.maxDecibels).toDouble(),min:params.minDecibels,max:params.maxDecibels,activeColor:teal,inactiveColor:line,onChanged:(v)=>_saveGain(index,band,params,v)))
+    ]));}),
     Text('Ползунки изменяют частотные полосы аудиосигнала плеера на Android.',style:TextStyle(color:muted,fontSize:9)),
    ]);
   }))
@@ -876,7 +903,7 @@ class _ChatsPageState extends State<ChatsPage> {
   }
 
   Future<void> _setSelectedRead(bool read) async {
-    for(final name in selectedChats){unreadCounts[name]=read?0:((chats[name]??<String>[]).where((m)=>!m.startsWith('Вы: ')).length.clamp(1,9999));}
+    for(final name in selectedChats){unreadCounts[name]=read?0:((chats[name]??<String>[]).where((m)=>!m.startsWith('Вы: ')).length.clamp(1,9999).toInt());}
     await _saveChats();if(mounted)setState((){});
   }
 
