@@ -814,7 +814,7 @@ class _ChatsPageState extends State<ChatsPage> {
         ListView(
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 84),
           children: [
-            Header('Чаты', search: () => FocusScope.of(context).requestFocus(FocusNode())),
+            Header('Чаты'),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
               child: TextField(
