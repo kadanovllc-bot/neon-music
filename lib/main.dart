@@ -1057,7 +1057,7 @@ class _ChatPageState2 extends State<ChatPage> {
       case 'forward': await Share.share(message, subject: 'Сообщение из Эфира'); break;
       case 'react':
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
-          child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25))).toList())),
+          child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList()),
         ));
         if (emoji != null) setState(() => reactions[index] = emoji);
         break;
