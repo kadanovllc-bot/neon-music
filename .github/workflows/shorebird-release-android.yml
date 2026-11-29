@@ -2,6 +2,11 @@ name: Shorebird first Android release — Эфир
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "pubspec.yaml"
+      - "shorebird.yaml"
 
 permissions:
   contents: read
