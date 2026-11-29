@@ -64,6 +64,8 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           if manifest.exists():
               m = manifest.read_text()
+          if 'android.permission.INTERNET' not in m:
+              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>', m, count=1)
               m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
               manifest.write_text(m)
           PY
