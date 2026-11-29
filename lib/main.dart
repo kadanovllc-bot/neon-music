@@ -1048,8 +1048,9 @@ class _ChatsPageState extends State<ChatsPage> {
   Widget build(BuildContext context) {
     final q = query.trim().toLowerCase();
     final visibleChats = chats.keys.where((name) {
-      if (filter == 1 && (name == 'Музыкальный чат' || name == 'Relax Music')) return false;
-      if (filter == 2 && name != 'Музыкальный чат' && name != 'Relax Music') return false;
+      final isGroup=groupMembers.containsKey(name)||name=='Музыкальный чат'||name=='Relax Music';
+      if (filter == 1 && isGroup) return false;
+      if (filter == 2 && !isGroup) return false;
       final last = chats[name]!.isEmpty ? '' : chats[name]!.last;
       return q.isEmpty || name.toLowerCase().contains(q) || last.toLowerCase().contains(q);
     }).toList();
@@ -1104,7 +1105,7 @@ class _ChatsPageState extends State<ChatsPage> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
                     child: Row(children: [
-                      CircleAvatar(radius: 21, backgroundColor: tile, child: Glyph(name == 'Музыкальный чат' ? 'group' : 'user', color: teal, size: 19)),
+                      CircleAvatar(radius: 21, backgroundColor: tile, child: Glyph((groupMembers.containsKey(name)||name == 'Музыкальный чат'||name == 'Relax Music') ? 'group' : 'user', color: teal, size: 19)),
                       const SizedBox(width: 11),
                       Expanded(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1435,6 +1436,7 @@ class _ChatPageState2 extends State<ChatPage> {
         actions: selectedMessages.isNotEmpty ? [
           Center(child:Text(selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),
           IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages.addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
+          IconButton(tooltip:'Копировать выбранное',onPressed:()async{final ids=selectedMessages.toList()..sort();await Clipboard.setData(ClipboardData(text:ids.map((i)=>widget.messages[i]).join('\\n')));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Выбранные сообщения скопированы')));},icon:Icon(Icons.copy,color:teal)),
           IconButton(tooltip:'Переслать выбранное',onPressed:(){final ids=selectedMessages.toList()..sort();Share.share(ids.map((i)=>widget.messages[i]).join('\\n'));},icon:Icon(Icons.forward,color:teal)),
           IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedMessages,icon:Icon(Icons.delete_outline,color:Colors.redAccent)),
           IconButton(tooltip:'Отменить выделение',onPressed:()=>setState(()=>selectedMessages.clear()),icon:Icon(Icons.close,color:muted)),
