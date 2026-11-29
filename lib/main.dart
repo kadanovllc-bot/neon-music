@@ -1977,12 +1977,12 @@ class EfirChatServiceSettingsPage extends StatefulWidget {
  @override State<EfirChatServiceSettingsPage> createState()=>_EfirChatServiceSettingsPageState();
 }
 class _EfirChatServiceSettingsPageState extends State<EfirChatServiceSettingsPage> {
- bool compact=false,muted=false,receipts=true;
+ bool compact=false,mutedChats=false,receipts=true;
  @override void initState(){super.initState();_load();}
- Future<void> _load()async{final p=await SharedPreferences.getInstance();compact=p.getBool('efir_service_chat_compact')??false;muted=p.getBool('efir_service_chat_muted')??false;receipts=p.getBool('efir_service_chat_receipts')??true;if(mounted)setState((){});}
- Future<void> _set(String k,bool v)async{final p=await SharedPreferences.getInstance();await p.setBool(k,v);if(mounted)setState((){if(k.endsWith('compact'))compact=v;if(k.endsWith('muted'))muted=v;if(k.endsWith('receipts'))receipts=v;});}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();compact=p.getBool('efir_service_chat_compact')??false;mutedChats=p.getBool('efir_service_chat_muted')??false;receipts=p.getBool('efir_service_chat_receipts')??true;if(mounted)setState((){});}
+ Future<void> _set(String k,bool v)async{final p=await SharedPreferences.getInstance();await p.setBool(k,v);if(mounted)setState((){if(k.endsWith('compact'))compact=v;if(k.endsWith('mutedChats'))mutedChats=v;if(k.endsWith('receipts'))receipts=v;});}
  Widget _toggle(String k,String title,bool value)=>SwitchListTile(dense:true,activeColor:teal,value:value,onChanged:(v)=>_set(k,v),title:Text(title,style:TextStyle(color:ink,fontSize:10)));
- @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки чатов',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[Section('ОБЩЕНИЕ'),CardSurface(child:Column(children:[_toggle('efir_service_chat_compact','Компактный вид сообщений',compact),_toggle('efir_service_chat_muted','Без звука',muted),_toggle('efir_service_chat_receipts','Подтверждения прочтения',receipts)])),Padding(padding:const EdgeInsets.only(top:10),child:Text('Параметры сохраняются на устройстве. Серверные статусы и синхронизация появятся после подключения чатов к серверу.',style:TextStyle(color:muted,fontSize:9,height:1.45)))]));
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки чатов',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[Section('ОБЩЕНИЕ'),CardSurface(child:Column(children:[_toggle('efir_service_chat_compact','Компактный вид сообщений',compact),_toggle('efir_service_chat_muted','Без звука',mutedChats),_toggle('efir_service_chat_receipts','Подтверждения прочтения',receipts)])),Padding(padding:const EdgeInsets.only(top:10),child:Text('Параметры сохраняются на устройстве. Серверные статусы и синхронизация появятся после подключения чатов к серверу.',style:TextStyle(color:mutedChats,fontSize:9,height:1.45)))]));
 }
 
 class EfirBusinessCenterPage extends StatefulWidget {
