@@ -596,7 +596,7 @@ class ShortsPage extends StatefulWidget{ShortsPage({super.key});@override State<
 class _ShortsPageState extends State<ShortsPage>{
  int index=0;
  bool shortsMuted=true, seekingForward=false, seekingBackward=false;
- final liked=<int>{},saved=<int>{};
+ final liked=<int>{},saved=<int>{},viewed=<int>{};
  final comments=<int,List<Map<String,dynamic>>>{};
  final List<String> videoPaths=[];
  VideoPlayerController? _video;
@@ -701,7 +701,7 @@ class _ShortsPageState extends State<ShortsPage>{
   _video=null;
   if(old!=null){await old.pause();await old.dispose();}
   if(!mounted)return;
-  setState(()=>index=normalized);
+  setState(()=>{index=normalized;viewed.add(normalized);});
   if(index>=images.length){
    final path=videoPaths[index-images.length];
    final controller=VideoPlayerController.file(File(path));
@@ -807,6 +807,32 @@ class _ShortsPageState extends State<ShortsPage>{
   }));
   input.dispose();
  }
+ Future<void> _openCreator() async {
+  await Navigator.push(context,MaterialPageRoute(builder:(_)=>EfirShortsCreatorPage(name:_isVideo?'Автор видео':'Эфир',description:_isVideo?'Автор локальной публикации':'Официальный канал Эфира')));
+ }
+ Future<void> _showAudioInfo() async {
+  await showModalBottomSheet<void>(context:context,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(c)=>SafeArea(child:Padding(padding:EdgeInsets.all(18),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Text('Аудиодорожка',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
+   SizedBox(height:8),Text(_isVideo?'Используется звук исходного локального видео.':'Аудио подборки Эфира.',style:TextStyle(color:muted,fontSize:11)),
+   SizedBox(height:12),Text('Публикация аудио в общую музыкальную библиотеку станет доступна после подключения серверного каталога.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
+  ]))));
+ }
+ Future<void> _showCollection(String title,Set<int> values) async {
+  final items=values.toList()..sort((a,b)=>b.compareTo(a));
+  await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>SafeArea(child:SizedBox(height:MediaQuery.of(sheet).size.height*.62,child:Column(children:[
+   Padding(padding:EdgeInsets.all(16),child:Row(children:[Expanded(child:Text(title,style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),IconButton(onPressed:()=>Navigator.pop(sheet),icon:Icon(Icons.close,color:muted))])),
+   Expanded(child:items.isEmpty?Center(child:Text('Здесь пока пусто',style:TextStyle(color:muted,fontSize:11))):ListView(children:items.map((i)=>ListTile(leading:ClipRRect(borderRadius:BorderRadius.circular(7),child:SizedBox(width:48,height:48,child:_shortThumb(i))),title:Text(i>=images.length?'Моё видео':captions[i],maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:11)),trailing:Icon(Icons.play_circle_outline,color:teal),onTap:(){Navigator.pop(sheet);_changeIndex(i);})).toList()))
+  ]))));
+ }
+ Widget _shortThumb(int i)=>i>=images.length?Image.file(File(videoPaths[i-images.length]),fit:BoxFit.cover):Image.asset(images[i],fit:BoxFit.cover);
+ Future<void> _searchShorts() async {
+  final controller=TextEditingController();
+  await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(16,16,16,MediaQuery.of(sheet).viewInsets.bottom+16),child:Column(mainAxisSize:MainAxisSize.min,children:[
+   TextField(controller:controller,autofocus:true,style:TextStyle(color:ink,fontSize:12),decoration:InputDecoration(hintText:'Поиск по описанию Shorts',hintStyle:TextStyle(color:muted,fontSize:10),prefixIcon:Icon(Icons.search,color:teal))),
+   SizedBox(height:10),FilledButton(onPressed:(){final q=controller.text.trim().toLowerCase();Navigator.pop(sheet);if(q.isNotEmpty){final found=List.generate(_count,(i)=>i).where((i)=>(i>=images.length?'моё видео':captions[i]).toLowerCase().contains(q)).firstOrNull;if(found!=null)_changeIndex(found);else ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ничего не найдено')));}},child:Text('Найти')),
+  ]))));
+  controller.dispose();
+ }
  Future<void> _share() async {
   await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: ${_caption.replaceAll('\n',' ')}'));
   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Текст публикации скопирован')));
@@ -824,10 +850,18 @@ class _ShortsPageState extends State<ShortsPage>{
   Positioned.fill(child:LayoutBuilder(builder:(context,box)=>GestureDetector(behavior:HitTestBehavior.translucent,onLongPressStart:(d)=>_startSeeking(d,box.biggest),onLongPressEnd:(_)=>_stopSeeking(),child:const SizedBox.expand()))),
   if(_video!=null&&_video!.value.isInitialized)Center(child:GestureDetector(onTap:(){final v=_video!;setState(()=>v.value.isPlaying?v.pause():v.play());},child:Container(width:54,height:54,decoration:BoxDecoration(color:Color(0x55000000),shape:BoxShape.circle),child:Icon(_video!.value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:Colors.white,size:34)))),
   if(seekingForward||seekingBackward)Center(child:Container(padding:EdgeInsets.symmetric(horizontal:18,vertical:12),decoration:BoxDecoration(color:Color(0xAA000000),borderRadius:BorderRadius.circular(24)),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(seekingForward?Icons.fast_forward:Icons.fast_rewind,color:Colors.white),SizedBox(width:8),Text(seekingForward?'Перемотка вперёд':'Перемотка назад',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))]))),
-  Positioned(left:18,top:16,child:Text('Shorts',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700))),
+  Positioned(left:14,top:7,child:Row(children:[
+   Text('Shorts',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700)),
+   SizedBox(width:8),
+   _topButton(Icons.history_rounded,'История',()=>_showCollection('История',viewed)),
+   SizedBox(width:4),
+   _topButton(Icons.bookmark_border_rounded,'Сохранённое',()=>_showCollection('Сохранённое',saved)),
+  ])),
   Positioned(right:10,top:7,child:Row(children:[
+   _topButton(Icons.search_rounded,'Поиск Shorts',_searchShorts),
+   SizedBox(width:5),
    _topButton(shortsMuted?Icons.volume_off_rounded:Icons.volume_up_rounded,shortsMuted?'Включить звук':'Выключить звук',_toggleSound),
-   SizedBox(width:7),
+   SizedBox(width:5),
    _topButton(Icons.add_rounded,'Добавить видео',_pickVideo),
   ])),
   Positioned(right:12,bottom:105,child:Column(children:[
@@ -837,15 +871,15 @@ class _ShortsPageState extends State<ShortsPage>{
    _social('download',saved.contains(index)?'Сохранено':'Сохранить',_save,saved.contains(index)),
   ])),
   Positioned(left:18,bottom:23,right:68,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   Text('@efir_music  ✓',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),SizedBox(height:6),
+   InkWell(onTap:_openCreator,borderRadius:BorderRadius.circular(20),child:Padding(padding:EdgeInsets.symmetric(vertical:5,horizontal:2),child:Row(mainAxisSize:MainAxisSize.min,children:[CircleAvatar(radius:13,backgroundColor:Colors.white,child:Icon(Icons.person,color:teal,size:16)),SizedBox(width:7),Text(_isVideo?'Автор видео  ·  Открыть канал':'Эфир  ·  Открыть канал',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),Icon(Icons.chevron_right,color:Colors.white,size:15)]))),SizedBox(height:5),
    Text(_caption,style:TextStyle(color:Colors.white,fontSize:12,height:1.3)),SizedBox(height:7),
-   Text(_isVideo?'♫  Локальное видео':'♫  Подборка Эфир',style:TextStyle(color:Colors.white,fontSize:9)),
+   InkWell(onTap:()=>_showAudioInfo(),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.music_note,color:Colors.white,size:13),SizedBox(width:4),Text(_isVideo?'Оригинальный звук · Локальное видео':'Подборка Эфир · Открыть аудио',style:TextStyle(color:Colors.white,fontSize:9))])),
   ])),
  ]));
  Widget _topButton(IconData icon,String label,VoidCallback tap)=>Material(color:Color(0xCCFFFFFF),shape:CircleBorder(),child:Tooltip(message:label,child:InkWell(customBorder:CircleBorder(),onTap:tap,child:Padding(padding:EdgeInsets.all(10),child:Icon(icon,color:Color(0xFF203643),size:21)))));
  Widget _social(String icon,String label,VoidCallback tap,bool on)=>Padding(padding:EdgeInsets.only(bottom:15),child:GestureDetector(onTap:tap,child:Column(children:[Glyph(icon,color:on?Color(0xFFFFE3E3):Colors.white,size:20),SizedBox(height:3),Text(label,style:TextStyle(color:Colors.white,fontSize:8,fontWeight:FontWeight.w600))])));
 }
-class ChatsPage extends StatefulWidget {
+class EfirShortsCreatorPage extends StatefulWidget {\n final String name,description; const EfirShortsCreatorPage({super.key,required this.name,required this.description});\n @override State<EfirShortsCreatorPage> createState()=>_EfirShortsCreatorPageState();\n}\nclass _EfirShortsCreatorPageState extends State<EfirShortsCreatorPage>{bool subscribed=false;@override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>subscribed=p.getBool('efir_shorts_creator_subscribed_v1')??false);});}\n @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Канал автора',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:EdgeInsets.all(20),children:[Center(child:CircleAvatar(radius:42,backgroundColor:tile,child:Glyph('user',color:teal,size:38))),SizedBox(height:12),Center(child:Text(widget.name,style:TextStyle(color:ink,fontSize:17,fontWeight:FontWeight.w700))),Center(child:Text(widget.description,style:TextStyle(color:muted,fontSize:10))),SizedBox(height:15),FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:teal),onPressed:()async{final p=await SharedPreferences.getInstance();setState(()=>subscribed=!subscribed);await p.setBool('efir_shorts_creator_subscribed_v1',subscribed);},icon:Icon(subscribed?Icons.check:Icons.person_add_alt_1),label:Text(subscribed?'Вы подписаны':'Подписаться')),SizedBox(height:18),Section('ПУБЛИКАЦИИ'),CardSurface(child:Padding(padding:EdgeInsets.all(14),child:Text('Видео автора будут отображаться здесь после подключения профилей и серверной ленты Shorts.',style:TextStyle(color:muted,fontSize:10,height:1.4))))]));}\n\nclass ChatsPage extends StatefulWidget {
   const ChatsPage({super.key});
   @override
   State<ChatsPage> createState() => _ChatsPageState();
@@ -1216,7 +1250,8 @@ class _ChatsPageState extends State<ChatsPage> {
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 84),
           children: [
             Padding(padding:const EdgeInsets.fromLTRB(18,10,14,12),child:Row(children:[
-              if(selectedChats.isNotEmpty)IconButton(tooltip:'Снять выделение',onPressed:()=>setState(()=>selectedChats.clear()),icon:Icon(Icons.close,color:muted,size:21)),
+              if(selectedChats.isEmpty)Padding(padding:EdgeInsets.only(right:10),child(InkWell(onTap:_shareStory,borderRadius:BorderRadius.circular(28),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:teal,width:2),color:tile),child:Icon(Icons.add_a_photo_outlined,color:teal,size:20)),SizedBox(height:3),Text('История',style:TextStyle(color:teal,fontSize:8,fontWeight:FontWeight.w700))]))))
+              else IconButton(tooltip:'Снять выделение',onPressed:()=>setState(()=>selectedChats.clear()),icon:Icon(Icons.close,color:muted,size:21)),
               Expanded(child:Text(selectedChats.isEmpty?'Чаты':'Выбрано: ${selectedChats.length}',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
               if(selectedChats.isNotEmpty)...[
                 IconButton(tooltip:'Прочитано',onPressed:()=>_setSelectedRead(true),icon:Icon(Icons.mark_email_read_outlined,color:teal,size:21)),
@@ -1271,7 +1306,7 @@ class _ChatsPageState extends State<ChatsPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
                     child: Row(children: [
                       if(selectedChats.isNotEmpty)Padding(padding:const EdgeInsets.only(right:8),child:Icon(isSelected?Icons.check_circle:Icons.radio_button_unchecked,color:isSelected?teal:muted,size:20)),
-                      CircleAvatar(radius: 21, backgroundColor: tile, child: Glyph((groupMembers.containsKey(name)||name == 'Музыкальный чат'||name == 'Relax Music') ? 'group' : 'user', color: teal, size: 19)),
+                      ClipOval(child:SizedBox(width:42,height:42,child:Stack(fit:StackFit.expand,children:[Image.asset(['assets/mountain_cover.jpg','assets/chill_morning.jpg','assets/deep_vibes.jpg'][name.hashCode.abs()%3],fit:BoxFit.cover,errorBuilder:(_,__,___)=>ColoredBox(color:tile,child:Icon((groupMembers.containsKey(name)||name=='Музыкальный чат'||name=='Relax Music')?Icons.groups_rounded:Icons.person,color:teal))),if(groupMembers.containsKey(name)||name=='Музыкальный чат'||name=='Relax Music')Align(alignment:Alignment.bottomRight,child:Container(padding:EdgeInsets.all(2),decoration:BoxDecoration(color:teal,shape:BoxShape.circle),child:Icon(Icons.groups_rounded,color:Colors.white,size:10)))]))),
                       const SizedBox(width: 11),
                       Expanded(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
