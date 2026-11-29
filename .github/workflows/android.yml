@@ -2,7 +2,7 @@ name: Build Эфир APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/efir-functional-fixes]
   pull_request:
     branches: [main]
   workflow_dispatch:
