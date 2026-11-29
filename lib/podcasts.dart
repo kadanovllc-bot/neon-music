@@ -124,7 +124,7 @@ class _PodcastsPageState extends State<PodcastsPage> {
    final path=_downloads[e.audioUrl];
    final uri=path!=null&&File(path).existsSync()?Uri.file(path):Uri.parse(e.audioUrl);
    final mediaId=e.guid.isNotEmpty?e.guid:e.audioUrl;
-   await _player.setAudioSource(AudioSource.uri(uri,tag:MediaItem(id:mediaId,title:e.title,artist:e.showTitle,album:'Подкасты',artUri:Uri.tryParse(e.artwork))));
+   await _player.setAudioSource(AudioSource.uri(uri,tag:MediaItem(id:mediaId,title:e.title,artist:e.showTitle,album:'Подкасты',artUri:e.artwork.isEmpty?null:Uri.tryParse(e.artwork))));
    _playing=e;
    await _player.setSpeed(_speed);
    await _player.play();
