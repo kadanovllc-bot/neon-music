@@ -68,6 +68,26 @@ jobs:
           cd "$PROJECT_DIR"
           flutter pub get
 
+      - name: Align Android plugin compile SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path.home() / ".pub-cache" / "hosted"
+          changed = []
+          for p in root.glob("**/android/build.gradle*"):
+              if p.suffix not in (".gradle", ".kts"):
+                  continue
+              s = p.read_text(errors="ignore")
+              ns = re.sub(r'(compileSdk\\s*=\\s*)34\\b', r'\\g<1>36', s)
+              ns = re.sub(r'(compileSdkVersion\\s+)34\\b', r'\\g<1>36', ns)
+              if ns != s:
+                  p.write_text(ns)
+                  changed.append(str(p))
+          print("Updated Android plugin compile SDK files:")
+          print("\\n".join(changed) if changed else "No SDK 34 declarations found")
+          PY
+
       - name: Verify frontend source is untouched
         run: |
           cd "$PROJECT_DIR"
