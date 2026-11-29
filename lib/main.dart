@@ -9,6 +9,8 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shorebird_updater/shorebird_updater.dart';
+import 'package:flutter_contacts/flutter_contacts.dart';
+import 'package:share_plus/share_plus.dart';
 
 final GlobalKey<NavigatorState> efirNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -601,19 +603,114 @@ class _ShortsPageState extends State<ShortsPage>{
 }
 class ChatsPage extends StatefulWidget{ChatsPage({super.key});@override State<ChatsPage> createState()=>_ChatsPageState();}
 class _ChatsPageState extends State<ChatsPage>{
- int filter=0;final chats=<String,List<String>>{'Анна Смирнова':['Отличная песня! ♫'],'Музыкальный чат':['Давайте обсудим новинки! 🔊'],'Друзья':['Фото'],'Иван Петров':['Хорошо, увидимся!'],'Relax Music':['Отправил трек ♫']};
+ int filter=0;
+ final chats=<String,List<String>>{'Анна Смирнова':['Отличная песня! ♫'],'Музыкальный чат':['Давайте обсудим новинки! 🔊'],'Друзья':['Фото'],'Иван Петров':['Хорошо, увидимся!'],'Relax Music':['Отправил трек ♫']};
  final times=['19:32','18:46','17:20','16:50','15:23'];
  void openChat(String n)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatPage(name:n,messages:chats[n]!,onSend:(v)=>setState(()=>chats[n]!.add(v)))));
-  Future<void> _newChat() async {final input=TextEditingController();final name=await showDialog<String>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Новый чат',style:TextStyle(color:ink,fontSize:14)),content:TextField(controller:input,autofocus:true,style:TextStyle(color:ink,fontSize:12),decoration:InputDecoration(hintText:'Имя собеседника или группы',hintStyle:TextStyle(color:muted,fontSize:10))),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,input.text.trim()),child:Text('Создать',style:TextStyle(color:teal)))]));input.dispose();if(name!=null&&name.isNotEmpty&&!chats.containsKey(name)){setState(()=>chats[name]=['Чат создан. Отправьте первое сообщение.']);openChat(name);}}
+ Future<void> _newChat() async {
+  final input=TextEditingController();
+  final name=await showDialog<String>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Новый чат',style:TextStyle(color:ink,fontSize:14)),content:TextField(controller:input,autofocus:true,style:TextStyle(color:ink,fontSize:12),decoration:InputDecoration(hintText:'Имя собеседника или группы',hintStyle:TextStyle(color:muted,fontSize:10))),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,input.text.trim()),child:Text('Создать',style:TextStyle(color:teal)))]));
+  input.dispose();
+  if(name!=null&&name.isNotEmpty&&!chats.containsKey(name)){setState(()=>chats[name]=['Чат создан.']);openChat(name);}
+ }
+ Future<void> _inviteFriend() async {
+  try {
+   await Share.share('Привет! Приглашаю тебя в «Эфир» — приложение для музыки, подкастов и общения. Будем на связи! 🎵',subject:'Приглашение в Эфир');
+  } catch(e) {
+   if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть меню отправки приглашения.')));
+  }
+ }
+ Future<void> _openPhoneContacts() async {
+  try {
+   final granted=await FlutterContacts.requestPermission(readonly:true);
+   if(!granted){
+    if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Разрешите доступ к контактам, чтобы выбрать знакомых.')));
+    return;
+   }
+   final phoneContacts=await FlutterContacts.getContacts(withProperties:true);
+   if(!mounted)return;
+   String query='';
+   await showModalBottomSheet<void>(
+    context:context,
+    isScrollControlled:true,
+    backgroundColor:surface,
+    shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
+    builder:(sheetContext)=>StatefulBuilder(builder:(sheetContext,refresh){
+     final q=query.trim().toLowerCase();
+     final visible=phoneContacts.where((contact){
+      final name=contact.displayName.toLowerCase();
+      final phone=contact.phones.map((p)=>p.number).join(' ').toLowerCase();
+      return q.isEmpty||name.contains(q)||phone.contains(q);
+     }).toList();
+     return SafeArea(child:SizedBox(
+      height:MediaQuery.of(sheetContext).size.height*.78,
+      child:Column(children:[
+       Padding(padding:const EdgeInsets.fromLTRB(18,16,18,8),child:Row(children:[
+        Expanded(child:Text('Контакты телефона',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+        IconButton(onPressed:()=>Navigator.pop(sheetContext),icon:Icon(Icons.close,color:muted,size:19)),
+       ])),
+       Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:6),child:TextField(
+        onChanged:(v)=>refresh(()=>query=v),
+        style:TextStyle(color:ink,fontSize:11),
+        decoration:InputDecoration(
+         prefixIcon:Icon(Icons.search,color:muted,size:17),
+         hintText:'Поиск по имени или номеру',
+         hintStyle:TextStyle(color:muted,fontSize:10),
+         filled:true,fillColor:tile,isDense:true,
+         border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide.none),
+        ),
+       )),
+       Padding(padding:const EdgeInsets.fromLTRB(18,4,18,8),child:Text('Выберите контакт, чтобы добавить его в список чатов.',style:TextStyle(color:muted,fontSize:9))),
+       Expanded(child:visible.isEmpty
+        ?Center(child:Text(phoneContacts.isEmpty?'В телефонной книге нет контактов.':'Ничего не найдено.',style:TextStyle(color:muted,fontSize:11)))
+        :ListView.builder(itemCount:visible.length,itemBuilder:(context,index){
+         final contact=visible[index];
+         final name=contact.displayName.trim().isEmpty?'Контакт':contact.displayName.trim();
+         final phone=contact.phones.isNotEmpty?contact.phones.first.number:'';
+         return ListTile(
+          dense:true,
+          leading:CircleAvatar(radius:19,backgroundColor:tile,child:Glyph('user',color:teal,size:17)),
+          title:Text(name,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),
+          subtitle:Text(phone.isEmpty?'Номер не указан':phone,style:TextStyle(color:muted,fontSize:9)),
+          trailing:TextButton(
+           onPressed:(){
+            final chatName=chats.containsKey(name)&&phone.isNotEmpty?'$name · $phone':name;
+            setState(()=>chats.putIfAbsent(chatName,()=>['Контакт добавлен из телефонной книги. Переписка пока доступна только на этом устройстве.']));
+            Navigator.pop(sheetContext);
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Контакт добавлен. Для переписки с другом понадобится подключить сервер.')));
+           },
+           child:Text('Добавить',style:TextStyle(color:teal,fontSize:10,fontWeight:FontWeight.w700)),
+          ),
+         );
+        })),
+      ]),
+     ));
+    }),
+   );
+  } catch(e) {
+   debugPrint('Эфир contacts: $e');
+   if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть контакты телефона.')));
+  }
+ }
+ Widget _quickAction(IconData icon,String label,VoidCallback onTap)=>Expanded(child:CardSurface(padding:const EdgeInsets.symmetric(horizontal:9,vertical:11),child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(cardCornerRadius),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+  Icon(icon,color:teal,size:16),const SizedBox(width:7),Flexible(child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:9,fontWeight:FontWeight.w600))),
+ ]))));
  @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.zero,children:[
   Header('Чаты',search:()=>{},action:GestureDetector(onTap:_newChat,child:Glyph('compose',color:teal,size:18))),
+  Padding(padding:const EdgeInsets.fromLTRB(17,0,17,10),child:Row(children:[
+   _quickAction(Icons.contacts_outlined,'Контакты телефона',_openPhoneContacts),
+   const SizedBox(width:8),
+   _quickAction(Icons.person_add_alt_1_outlined,'Пригласить друга',_inviteFriend),
+  ])),
   Padding(padding:EdgeInsets.fromLTRB(18,0,18,8),child:Row(children:[_filter('Все',0),_filter('Личные',1),_filter('Группы',2),Spacer(),GestureDetector(onTap:_newChat,child:Glyph('compose',color:teal,size:18))])),
   ...chats.keys.toList().asMap().entries.map((e){
-   final i=e.key,n=e.value;if(filter==1&&n=='Музыкальный чат')return SizedBox.shrink();if(filter==2&&n!='Музыкальный чат'&&n!='Relax Music')return SizedBox.shrink();
+   final i=e.key,n=e.value;
+   if(filter==1&&n=='Музыкальный чат')return SizedBox.shrink();
+   if(filter==2&&n!='Музыкальный чат'&&n!='Relax Music')return SizedBox.shrink();
    return InkWell(onTap:()=>openChat(n),child:Padding(padding:EdgeInsets.symmetric(horizontal:17,vertical:8),child:Row(children:[
     CircleAvatar(radius:21,backgroundColor:tile,child:Glyph(n=='Музыкальный чат'?'group':'user',color:teal,size:19)),SizedBox(width:11),
     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(n,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),SizedBox(height:4),Text(chats[n]!.last,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:muted,fontSize:9))])),
-    Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(times[i],style:TextStyle(color:muted,fontSize:8)),if(i<2)Container(margin:EdgeInsets.only(top:5),width:15,height:15,decoration:BoxDecoration(color:teal,shape:BoxShape.circle),child:Center(child:Text(i==0?'3':'12',style:TextStyle(color:Colors.white,fontSize:8))))]),
+    Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(i<times.length?times[i]:'Сейчас',style:TextStyle(color:muted,fontSize:8)),if(i<2)Container(margin:EdgeInsets.only(top:5),width:15,height:15,decoration:BoxDecoration(color:teal,shape:BoxShape.circle),child:Center(child:Text(i==0?'3':'12',style:TextStyle(color:Colors.white,fontSize:8))))]),
    ])));
   }),
  ]);
