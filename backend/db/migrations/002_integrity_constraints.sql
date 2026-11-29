@@ -27,12 +27,15 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1
-    FROM conversation_members cm
-    WHERE cm.conversation_id = NEW.conversation_id
-      AND cm.user_id = NEW.sender_id
-  ) THEN
+  -- Lock the membership row so a concurrent member removal cannot race
+  -- between the membership check and message insertion.
+  PERFORM 1
+  FROM conversation_members cm
+  WHERE cm.conversation_id = NEW.conversation_id
+    AND cm.user_id = NEW.sender_id
+  FOR KEY SHARE;
+
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'message sender must be a member of the conversation'
       USING ERRCODE = '23514';
   END IF;
