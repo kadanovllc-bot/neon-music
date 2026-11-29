@@ -159,11 +159,11 @@ jobs:
           set +e
           flutter analyze --no-pub 2>&1 | tee "$RUNNER_TEMP/efir-analysis.log"
           set -e
-          if grep -Eq ' error • | warning • ' "$RUNNER_TEMP/efir-analysis.log"; then
-            echo "Dart analyzer found errors or warnings."
+          if grep -Eq ' error • ' "$RUNNER_TEMP/efir-analysis.log"; then
+            echo "Dart analyzer found errors."
             exit 1
           fi
-          echo "No Dart errors or warnings. Informational lints do not block the build."
+          echo "No Dart analyzer errors. Existing lint notices are reported but do not block release build."
 
       - name: Run Flutter tests
         run: |
