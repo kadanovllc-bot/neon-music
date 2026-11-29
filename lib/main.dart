@@ -431,7 +431,7 @@ class _ShortsPageState extends State<ShortsPage>{
  final liked=<int>{},saved=<int>{};
  final comments=<int,List<String>>{};
  static const images=['assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/chill_morning.jpg'];
- static const captions=['В каждом мгновении\\nсвоя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
+ static const captions=['В каждом мгновении\nсвоя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
  Future<void> _showComments() async {
   final input=TextEditingController();
   await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>StatefulBuilder(builder:(context,refresh)=>Padding(padding:EdgeInsets.fromLTRB(16,14,16,MediaQuery.of(context).viewInsets.bottom+14),child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -443,7 +443,7 @@ class _ShortsPageState extends State<ShortsPage>{
   input.dispose();
  }
  Future<void> _share() async {
-  await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: ${captions[index].replaceAll('\\n',' ')}'));
+  await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: ${captions[index].replaceAll('\n',' ')}'));
   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Текст публикации скопирован')));
  }
  void _save(){
