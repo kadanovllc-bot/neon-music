@@ -109,6 +109,9 @@ Future<void> saveEditorConfig() async {
  await p.setBool('editor_local_music',showCatalogLocalMusic);
 }
 class Track { final String title,path; Track(this.title,this.path); }
+
+final AndroidEqualizer efirEqualizer = AndroidEqualizer();
+final AudioPlayer efirAudioPlayer = AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
 class EfirApp extends StatelessWidget {
  EfirApp({super.key});
  @override Widget build(BuildContext c)=>AnimatedBuilder(animation:themeRevision,builder:(context,_)=>
@@ -175,7 +178,7 @@ class _SplashGateState extends State<SplashGate> {
 
 class EfirHome extends StatefulWidget { EfirHome({super.key}); @override State<EfirHome> createState()=>_EfirHomeState(); }
 class _EfirHomeState extends State<EfirHome>{
- final audio=AudioPlayer(handleInterruptions:true); final tracks=<Track>[]; final favorites=<String>{};
+ final audio=efirAudioPlayer; final tracks=<Track>[]; final favorites=<String>{};
  final playlists=<String,List<String>>{}; final recentHistory=<String>[];
  int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
  Timer? _persistTimer;
@@ -192,7 +195,8 @@ class _EfirHomeState extends State<EfirHome>{
   _persistTimer?.cancel();
   unawaited(_persistPlaybackState());
   _indexSubscription?.cancel();_positionSubscription?.cancel();
-  audio.dispose();super.dispose();
+  // Keep the process-wide player alive for background playback.
+  super.dispose();
  }
  Future<void> _restoreLibrary() async {
   try {
@@ -204,7 +208,8 @@ class _EfirHomeState extends State<EfirHome>{
    if(savedPlaylists!=null){final decoded=jsonDecode(savedPlaylists) as Map<String,dynamic>;playlists.addAll(decoded.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
    recentHistory.addAll(p.getStringList('efir_recent_history')??[]);
    shuffle=p.getBool('efir_shuffle')??false;
-   loop=(p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off;
+   final savedLoop=p.getInt('efir_loop_mode');
+   loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
    if(tracks.isNotEmpty){
     current=(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
     final source=ConcatenatingAudioSource(children:tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList());
@@ -215,7 +220,7 @@ class _EfirHomeState extends State<EfirHome>{
   if(mounted)setState((){});
  }
  Future<void> _persistLibrary() async {
-  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setBool('efir_shuffle',shuffle);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
+  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
  }
  void _schedulePlaybackSave(){
   _persistTimer?.cancel();
@@ -223,7 +228,7 @@ class _EfirHomeState extends State<EfirHome>{
  }
  Future<void> _persistPlaybackState() async {
   final index=current;final position=audio.position.inMilliseconds;
-  try {final p=await SharedPreferences.getInstance();await p.setInt('efir_current_index',index);await p.setInt('efir_position_ms',position);await p.setBool('efir_shuffle',shuffle);await p.setBool('efir_loop_one',loop==LoopMode.one);await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());} catch(e){debugPrint('Playback state save: $e');}
+  try {final p=await SharedPreferences.getInstance();await p.setInt('efir_current_index',index);await p.setInt('efir_position_ms',position);await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());} catch(e){debugPrint('Playback state save: $e');}
  }
  void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
  void switchTab(int value){Navigator.of(context).pop();setState(()=>tab=value);}
@@ -289,7 +294,8 @@ class _EfirHomeState extends State<EfirHome>{
  void player()=>open(PlayerPage(audio:audio,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
   onShuffle:()async{shuffle=!shuffle;await audio.setShuffleModeEnabled(shuffle);await _persistLibrary();setState((){});},
   onQueue:()=>open(QueuePage(tracks:tracks,currentIndex:current,onPlay:play,onAdd:add)),
-  onLoop:()async{loop=loop==LoopMode.one?LoopMode.off:LoopMode.one;await audio.setLoopMode(loop);await _persistLibrary();setState((){});}));
+  onLoop:()async{loop=loop==LoopMode.off?LoopMode.all:(loop==LoopMode.all?LoopMode.one:LoopMode.off);await audio.setLoopMode(loop);await _persistLibrary();setState((){});},
+  onEqualizer:()=>open(EqualizerPage(equalizer:efirEqualizer))));
  @override Widget build(BuildContext c){
   final pages=<Widget>[
    CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
@@ -337,6 +343,9 @@ class _GlyphPainter extends CustomPainter {
    case 'previous':a.moveTo(w*.72,h*.18);a.lineTo(w*.38,h*.5);a.lineTo(w*.72,h*.82);a.moveTo(w*.22,h*.18);a.lineTo(w*.22,h*.82);canvas.drawPath(a,p);break;
    case 'next':a.moveTo(w*.28,h*.18);a.lineTo(w*.62,h*.5);a.lineTo(w*.28,h*.82);a.moveTo(w*.78,h*.18);a.lineTo(w*.78,h*.82);canvas.drawPath(a,p);break;
    case 'close':a.moveTo(w*.22,h*.22);a.lineTo(w*.78,h*.78);a.moveTo(w*.78,h*.22);a.lineTo(w*.22,h*.78);canvas.drawPath(a,p);break;
+   case 'shuffle':a.moveTo(w*.14,h*.28);a.lineTo(w*.32,h*.28);a.quadraticBezierTo(w*.43,h*.28,w*.56,h*.7);a.quadraticBezierTo(w*.68,h*.86,w*.82,h*.72);a.moveTo(w*.67,h*.57);a.lineTo(w*.84,h*.72);a.lineTo(w*.67,h*.86);a.moveTo(w*.14,h*.72);a.lineTo(w*.32,h*.72);a.quadraticBezierTo(w*.43,h*.72,w*.56,h*.3);a.quadraticBezierTo(w*.68,h*.14,w*.82,h*.28);a.moveTo(w*.67,h*.13);a.lineTo(w*.84,h*.28);a.lineTo(w*.67,h*.43);canvas.drawPath(a,p);break;
+   case 'repeat':a.moveTo(w*.18,h*.38);a.lineTo(w*.18,h*.25);a.lineTo(w*.8,h*.25);a.lineTo(w*.8,h*.45);a.moveTo(w*.68,h*.34);a.lineTo(w*.8,h*.46);a.lineTo(w*.92,h*.34);a.moveTo(w*.82,h*.62);a.lineTo(w*.82,h*.75);a.lineTo(w*.2,h*.75);a.lineTo(w*.2,h*.55);a.moveTo(w*.32,h*.66);a.lineTo(w*.2,h*.54);a.lineTo(w*.08,h*.66);canvas.drawPath(a,p);break;
+   case 'repeat_one':a.moveTo(w*.18,h*.38);a.lineTo(w*.18,h*.25);a.lineTo(w*.8,h*.25);a.lineTo(w*.8,h*.45);a.moveTo(w*.68,h*.34);a.lineTo(w*.8,h*.46);a.lineTo(w*.92,h*.34);a.moveTo(w*.82,h*.62);a.lineTo(w*.82,h*.75);a.lineTo(w*.2,h*.75);a.lineTo(w*.2,h*.55);a.moveTo(w*.32,h*.66);a.lineTo(w*.2,h*.54);a.lineTo(w*.08,h*.66);canvas.drawPath(a,p);canvas.drawLine(Offset(w*.5,h*.4),Offset(w*.5,h*.62),p);break;
    case 'bell':a.moveTo(w*.2,h*.73);a.quadraticBezierTo(w*.31,h*.6,w*.31,h*.38);a.quadraticBezierTo(w*.5,h*.02,w*.69,h*.38);a.quadraticBezierTo(w*.69,h*.6,w*.8,h*.73);a.close();canvas.drawPath(a,p);break;
    case 'lock':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.2,h*.42,w*.6,h*.46),Radius.circular(3)),p);canvas.drawArc(Rect.fromLTWH(w*.31,h*.1,w*.38,h*.58),3.14,3.14,false,p);break;
    case 'info':canvas.drawCircle(Offset(w*.5,h*.5),w*.37,p);canvas.drawCircle(Offset(w*.5,h*.29),w*.035,f);canvas.drawLine(Offset(w*.5,h*.43),Offset(w*.5,h*.72),p);break;
@@ -424,8 +433,8 @@ class MiniPlayer extends StatelessWidget{
   ])));
 }
 class PlayerPage extends StatelessWidget{
- final AudioPlayer audio;final Track? track;final Set<String> favorites;final VoidCallback onToggle,onFavorite,onAdd,onShuffle,onLoop,onQueue;final ValueChanged<int> onSkip;final bool shuffle;final LoopMode loop;
- PlayerPage({super.key,required this.audio,required this.track,required this.favorites,required this.onToggle,required this.onFavorite,required this.onAdd,required this.onShuffle,required this.onLoop,required this.onQueue,required this.onSkip,required this.shuffle,required this.loop});
+ final AudioPlayer audio;final AndroidEqualizer equalizer;final Track? track;final Set<String> favorites;final VoidCallback onToggle,onFavorite,onAdd,onShuffle,onLoop,onQueue,onEqualizer;final ValueChanged<int> onSkip;final bool shuffle;final LoopMode loop;
+ PlayerPage({super.key,required this.audio,required this.equalizer,required this.track,required this.favorites,required this.onToggle,required this.onFavorite,required this.onAdd,required this.onShuffle,required this.onLoop,required this.onQueue,required this.onEqualizer,required this.onSkip,required this.shuffle,required this.loop});
  String _time(Duration d)=>d.inMinutes.toString()+':'+(d.inSeconds%60).toString().padLeft(2,'0');
  @override Widget build(BuildContext c){
   final fav=track!=null&&favorites.contains(track!.path);
@@ -446,9 +455,9 @@ class PlayerPage extends StatelessWidget{
       ]);
      }),
      SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-      GestureDetector(onTap:onShuffle,child:Glyph('eq',color:shuffle?teal:muted,size:17)),GestureDetector(onTap:()=>onSkip(-1),child:Glyph('back',size:20)),
+      GestureDetector(onTap:onShuffle,child:Glyph('shuffle',color:shuffle?teal:muted,size:17)),GestureDetector(onTap:()=>onSkip(-1),child:Glyph('back',size:20)),
       StreamBuilder<PlayerState>(stream:audio.playerStateStream,builder:(c,s)=>GestureDetector(onTap:onToggle,child:Container(width:43,height:43,decoration:BoxDecoration(color:teal,shape:BoxShape.circle),child:Center(child:Glyph(s.data?.playing==true?'pause':'play',color:Colors.white,size:18))))),
-      GestureDetector(onTap:()=>onSkip(1),child:Transform.rotate(angle:3.14159,child:Glyph('back',size:20))),GestureDetector(onTap:onLoop,child:Glyph('list',color:loop==LoopMode.one?teal:muted,size:17)),
+      GestureDetector(onTap:()=>onSkip(1),child:Transform.rotate(angle:3.14159,child:Glyph('back',size:20))),GestureDetector(onTap:onLoop,child:Glyph(loop==LoopMode.one?'repeat_one':'repeat',color:loop==LoopMode.off?muted:teal,size:17)),
      ]),
      SizedBox(height:12),
      CardSurface(padding:EdgeInsets.symmetric(horizontal:10,vertical:7),child:Row(children:[
@@ -464,11 +473,36 @@ class PlayerPage extends StatelessWidget{
       GestureDetector(onTap:()=>ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Этот трек уже сохранён на устройстве'),duration:Duration(seconds:2))),child:Glyph('download',color:muted,size:17)),
       GestureDetector(onTap:onQueue,child:Glyph('list',color:muted,size:17)),
      ]),
-     SizedBox(height:12),Row(children:[Glyph('music',color:muted,size:14),Expanded(child:StreamBuilder<double>(stream:audio.volumeStream,builder:(c,s)=>Slider(value:(s.data??.7).clamp(0,1).toDouble(),onChanged:(v)=>audio.setVolume(v),activeColor:teal,inactiveColor:line))),Glyph('eq',color:muted,size:14)]),
+     SizedBox(height:12),Row(children:[Glyph('music',color:muted,size:14),Expanded(child:StreamBuilder<double>(stream:audio.volumeStream,builder:(c,s)=>Slider(value:(s.data??.7).clamp(0,1).toDouble(),onChanged:(v)=>audio.setVolume(v),activeColor:teal,inactiveColor:line))),IconButton(tooltip:'Эквалайзер',onPressed:onEqualizer,icon:Glyph('eq',color:teal,size:18))]),
     ]);
    })),
   ])));
  }
+}
+
+class EqualizerPage extends StatefulWidget {
+ final AndroidEqualizer equalizer;
+ const EqualizerPage({super.key,required this.equalizer});
+ @override State<EqualizerPage> createState()=>_EqualizerPageState();
+}
+class _EqualizerPageState extends State<EqualizerPage> {
+ @override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
+  Header('Эквалайзер',back:()=>Navigator.pop(context)),
+  Expanded(child:FutureBuilder<AndroidEqualizerParameters>(future:widget.equalizer.parameters,builder:(context,snapshot){
+   if(snapshot.hasError)return Center(child:Padding(padding:const EdgeInsets.all(22),child:Text('Эквалайзер недоступен на этом устройстве: ${snapshot.error}',style:TextStyle(color:muted,fontSize:11),textAlign:TextAlign.center)));
+   if(!snapshot.hasData)return Center(child:CircularProgressIndicator(color:teal));
+   final params=snapshot.data!;
+   return ListView(padding:const EdgeInsets.fromLTRB(18,8,18,24),children:[
+    CardSurface(child:Row(children:[Expanded(child:Text('Влияние на звук',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),StreamBuilder<bool>(stream:widget.equalizer.enabledStream,initialData:widget.equalizer.enabled,builder:(c,s)=>Switch(value:s.data??false,activeColor:teal,onChanged:(v)=>widget.equalizer.setEnabled(v))) ])),
+    SizedBox(height:12),
+    ...params.bands.map((band)=>CardSurface(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),child:Column(children:[
+     Row(children:[Expanded(child:Text(band.centerFrequency>=1000?'${(band.centerFrequency/1000).toStringAsFixed(1)} kHz':'${band.centerFrequency.round()} Hz',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600))),StreamBuilder<double>(stream:band.gainStream,initialData:band.gain,builder:(c,s)=>Text('${(s.data??band.gain).toStringAsFixed(1)} dB',style:TextStyle(color:teal,fontSize:9,fontWeight:FontWeight.w700)))]),
+     StreamBuilder<double>(stream:band.gainStream,initialData:band.gain,builder:(c,s)=>Slider(value:(s.data??band.gain).clamp(params.minDecibels,params.maxDecibels).toDouble(),min:params.minDecibels,max:params.maxDecibels,activeColor:teal,inactiveColor:line,onChanged:(v)=>widget.equalizer.setEnabled(true).then((_)=>band.setGain(v))))
+    ]))),
+    Text('Ползунки изменяют частотные полосы аудиосигнала плеера на Android.',style:TextStyle(color:muted,fontSize:9)),
+   ]);
+  }))
+ ])));
 }
 
 class QueuePage extends StatelessWidget{
@@ -481,7 +515,7 @@ class QueuePage extends StatelessWidget{
 class ShortsPage extends StatefulWidget{ShortsPage({super.key});@override State<ShortsPage> createState()=>_ShortsPageState();}
 class _ShortsPageState extends State<ShortsPage>{
  int index=0;
- bool muted=true, seekingForward=false, seekingBackward=false;
+ bool shortsMuted=true, seekingForward=false, seekingBackward=false;
  final liked=<int>{},saved=<int>{};
  final comments=<int,List<String>>{};
  final List<String> videoPaths=[];
@@ -505,10 +539,10 @@ class _ShortsPageState extends State<ShortsPage>{
    if(result==null||result.files.single.path==null)return;
    final source=File(result.files.single.path!);
    final dir=await getApplicationDocumentsDirectory();
-   final targetDir=Directory('\${dir.path}/efir_shorts');
+   final targetDir=Directory('${dir.path}/efir_shorts');
    if(!await targetDir.exists())await targetDir.create(recursive:true);
-   final safeName='short_\${DateTime.now().millisecondsSinceEpoch}_\${result.files.single.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_')}';
-   final copied=await source.copy('\${targetDir.path}/$safeName');
+   final safeName='short_${DateTime.now().millisecondsSinceEpoch}_${result.files.single.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_')}';
+   final copied=await source.copy('${targetDir.path}/$safeName');
    final prefs=await SharedPreferences.getInstance();
    setState(()=>videoPaths.add(copied.path));
    await prefs.setStringList('efir_shorts_local_videos_v1',videoPaths);
@@ -533,7 +567,7 @@ class _ShortsPageState extends State<ShortsPage>{
    try{
     await controller.initialize();
     await controller.setLooping(true);
-    await controller.setVolume(muted?0:1);
+    await controller.setVolume(shortsMuted?0:1);
     if(mounted&&identical(_video,controller)){await controller.play();setState((){});}
    }catch(e){
     if(identical(_video,controller)){_video=null;await controller.dispose();}
@@ -542,9 +576,9 @@ class _ShortsPageState extends State<ShortsPage>{
   }
  }
  Future<void> _toggleSound() async{
-  setState(()=>muted=!muted);
+  setState(()=>shortsMuted=!shortsMuted);
   final controller=_video;
-  if(controller!=null&&controller.value.isInitialized)await controller.setVolume(muted?0:1);
+  if(controller!=null&&controller.value.isInitialized)await controller.setVolume(shortsMuted?0:1);
  }
  void _startSeeking(LongPressStartDetails details,Size areaSize){
   final controller=_video;
@@ -577,12 +611,12 @@ class _ShortsPageState extends State<ShortsPage>{
    Text('Комментарии',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
    SizedBox(height:10),
    ...((comments[index]??['Пока нет комментариев. Будь первым!']).map((v)=>ListTile(dense:true,leading:CircleAvatar(radius:14,backgroundColor:tile,child:Glyph('user',color:teal,size:13)),title:Text(v,style:TextStyle(color:ink,fontSize:10))))),
-   Row(children:[Expanded(child:TextField(controller:input,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:'Написать комментарий...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,isDense:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(20),borderSide:BorderSide.none)))),IconButton(onPressed:(){final v=input.text.trim();if(v.isNotEmpty){setState(()=>comments.putIfAbsent(index,()=>[]).add(v));input.clear();refresh((){});}},icon:Glyph('send',color:teal,size:17))])
+   Row(children:[Expanded(child:TextField(controller:input,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:'Написать комментарий...',hintStyle:TextStyle(color:shortsMuted,fontSize:10),filled:true,fillColor:tile,isDense:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(20),borderSide:BorderSide.none)))),IconButton(onPressed:(){final v=input.text.trim();if(v.isNotEmpty){setState(()=>comments.putIfAbsent(index,()=>[]).add(v));input.clear();refresh((){});}},icon:Glyph('send',color:teal,size:17))])
   ]))));
   input.dispose();
  }
  Future<void> _share() async {
-  await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: \${_caption.replaceAll('\n',' ')}'));
+  await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: ${_caption.replaceAll('\n',' ')}'));
   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Текст публикации скопирован')));
  }
  void _save(){
@@ -600,7 +634,7 @@ class _ShortsPageState extends State<ShortsPage>{
   if(seekingForward||seekingBackward)Center(child:Container(padding:EdgeInsets.symmetric(horizontal:18,vertical:12),decoration:BoxDecoration(color:Color(0xAA000000),borderRadius:BorderRadius.circular(24)),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(seekingForward?Icons.fast_forward:Icons.fast_rewind,color:Colors.white),SizedBox(width:8),Text(seekingForward?'Перемотка вперёд':'Перемотка назад',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))]))),
   Positioned(left:18,top:16,child:Text('Shorts',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700))),
   Positioned(right:10,top:7,child:Row(children:[
-   _topButton(muted?Icons.volume_off_rounded:Icons.volume_up_rounded,muted?'Включить звук':'Выключить звук',_toggleSound),
+   _topButton(shortsMuted?Icons.volume_off_rounded:Icons.volume_up_rounded,shortsMuted?'Включить звук':'Выключить звук',_toggleSound),
    SizedBox(width:7),
    _topButton(Icons.add_rounded,'Добавить видео',_pickVideo),
   ])),
