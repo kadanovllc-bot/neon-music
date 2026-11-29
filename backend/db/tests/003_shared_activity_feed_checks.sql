@@ -45,6 +45,26 @@ BEGIN
   VALUES (source_id_value, 'CI shared track', 'metadata_only')
   RETURNING id INTO track_id_value;
 
+  BEGIN
+    INSERT INTO activity_events(actor_user_id, event_type, track_id, visibility)
+    VALUES (user_a, 'track_shared', track_id_value, 'followers');
+    RAISE EXCEPTION 'activity without explicit consent was unexpectedly accepted';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  UPDATE user_activity_preferences
+  SET profile_visibility = 'followers', share_track_shares = true
+  WHERE user_id = user_a;
+
+  BEGIN
+    INSERT INTO activity_events(actor_user_id, event_type, track_id, visibility)
+    VALUES (user_a, 'track_shared', track_id_value, 'public');
+    RAISE EXCEPTION 'public activity for followers-only profile was unexpectedly accepted';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
   INSERT INTO activity_events(actor_user_id, event_type, track_id, visibility)
   VALUES (user_a, 'track_shared', track_id_value, 'followers')
   RETURNING id INTO event_id_value;
