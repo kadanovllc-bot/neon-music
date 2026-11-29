@@ -1377,6 +1377,12 @@ class _SettingsPageState extends State<SettingsPage>{
   @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки и оформление',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
   body:ListView(padding:EdgeInsets.fromLTRB(18,8,18,24),children:[
    CardSurface(child:Row(children:[CircleAvatar(radius:22,backgroundColor:tile,child:Glyph('user',color:teal,size:19)),SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Эфир',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),Text('Настрой приложение под себя',style:TextStyle(color:muted,fontSize:9))])),Glyph('settings',color:teal,size:18)])),
+
+   Section('АККАУНТ И ДАННЫЕ'),
+   _settingsLink(c,'user','Аккаунт','Профиль и личные данные',const EfirAccountSettingsPage()),
+   _settingsLink(c,'lock','Безопасность','Приватность и защита приложения',const EfirSecuritySettingsPage()),
+   _settingsLink(c,'bell','Уведомления','Звуки и события приложения',const EfirNotificationSettingsPage()),
+   _settingsLink(c,'download','Данные и память','Хранилище, кэш и загрузки',const EfirStorageSettingsPage()),
    Section('ОБНОВЛЕНИЕ ПРИЛОЖЕНИЯ'),
    CardSurface(child:ListTile(
     contentPadding:EdgeInsets.zero,
@@ -1418,6 +1424,65 @@ class _SettingsPageState extends State<SettingsPage>{
    SizedBox(height:8),Text('Тема, обои, размер текста и скругления сохраняются на устройстве и применяются ко всем экранам.',style:TextStyle(color:muted,fontSize:10,height:1.45))
   ]),bottomNavigationBar:BottomBar(index:4,onChange:widget.onTabChanged));
 }
+
+Widget _settingsLink(BuildContext context,String icon,String title,String subtitle,Widget page)=>Padding(
+ padding:const EdgeInsets.only(bottom:7),
+ child:CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:2),
+  leading:Glyph(icon,color:teal,size:19),title:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
+  subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),
+  onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page)))),
+);
+
+class EfirAccountSettingsPage extends StatefulWidget{const EfirAccountSettingsPage({super.key});@override State<EfirAccountSettingsPage> createState()=>_EfirAccountSettingsPageState();}
+class _EfirAccountSettingsPageState extends State<EfirAccountSettingsPage>{
+ final name=TextEditingController();final about=TextEditingController();
+ @override void initState(){super.initState();_load();}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();name.text=p.getString('efir_account_name')??'Пользователь Эфира';about.text=p.getString('efir_account_about')??'';if(mounted)setState((){});}
+ Future<void> _save()async{final p=await SharedPreferences.getInstance();await p.setString('efir_account_name',name.text.trim());await p.setString('efir_account_about',about.text.trim());if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Данные профиля сохранены на устройстве')));}
+ @override void dispose(){name.dispose();about.dispose();super.dispose();}
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Аккаунт',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  CardSurface(child:Column(children:[TextField(controller:name,style:TextStyle(color:ink,fontSize:12),decoration:InputDecoration(labelText:'Имя в Эфире',labelStyle:TextStyle(color:muted,fontSize:10))),TextField(controller:about,maxLines:3,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'О себе',labelStyle:TextStyle(color:muted,fontSize:10))),const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(style:FilledButton.styleFrom(backgroundColor:teal),onPressed:_save,child:const Text('Сохранить профиль')))])),
+  Section('СОСТОЯНИЕ АККАУНТА'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Профиль пока хранится только на этом устройстве. Вход по номеру телефона, восстановление аккаунта и синхронизация между устройствами будут доступны после подключения серверной части.',style:TextStyle(color:muted,fontSize:10,height:1.5))))
+ ]));}
+
+class EfirSecuritySettingsPage extends StatefulWidget{const EfirSecuritySettingsPage({super.key});@override State<EfirSecuritySettingsPage> createState()=>_EfirSecuritySettingsPageState();}
+class _EfirSecuritySettingsPageState extends State<EfirSecuritySettingsPage>{
+ final Map<String,bool> values={'profile_private':false,'show_activity':true,'allow_messages':true,'personalized_ads':false};
+ @override void initState(){super.initState();_load();}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();for(final k in values.keys){values[k]=p.getBool('efir_sec_'+k)??values[k]!;}if(mounted)setState((){});}
+ Future<void> _set(String k,bool v)async{setState(()=>values[k]=v);final p=await SharedPreferences.getInstance();await p.setBool('efir_sec_'+k,v);}
+ Widget _toggle(String k,String title,String sub)=>SwitchListTile(contentPadding:const EdgeInsets.symmetric(horizontal:8),activeColor:teal,value:values[k]!,onChanged:(v)=>_set(k,v),title:Text(title,style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600)),subtitle:Text(sub,style:TextStyle(color:muted,fontSize:8.5)));
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Безопасность',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  Section('КОНФИДЕНЦИАЛЬНОСТЬ'),CardSurface(child:Column(children:[_toggle('profile_private','Закрытый профиль','Ограничение видимости профиля в будущих социальных функциях'),_toggle('show_activity','Показывать статус активности','Настройка отображения статуса онлайн'),_toggle('allow_messages','Разрешить сообщения','Настройка для будущих чатов'),_toggle('personalized_ads','Персонализированные предложения','Использовать интересы для подбора предложений') ])),
+  Section('ЗАЩИТА ПРИЛОЖЕНИЯ'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Блокировка приложения',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),const SizedBox(height:5),Text('PIN-код и биометрическую блокировку добавим отдельным этапом с защищённым системным хранилищем. Сейчас эти способы защиты не активны.',style:TextStyle(color:muted,fontSize:9,height:1.45))]))),
+  Section('ВАЖНО'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Эти переключатели сохраняются локально. Они не заменяют серверные правила доступа, шифрование переписки или защиту входа — такие функции заработают после подключения аккаунтов и сервера.',style:TextStyle(color:muted,fontSize:9,height:1.5))))
+ ]));}
+
+class EfirNotificationSettingsPage extends StatefulWidget{const EfirNotificationSettingsPage({super.key});@override State<EfirNotificationSettingsPage> createState()=>_EfirNotificationSettingsPageState();}
+class _EfirNotificationSettingsPageState extends State<EfirNotificationSettingsPage>{
+ final Map<String,bool> values={'music_controls':true,'new_releases':true,'shorts_activity':true,'chat_messages':true,'group_activity':true,'podcast_updates':true,'sound':true,'vibration':true};
+ final labels={'music_controls':'Управление воспроизведением','new_releases':'Новые релизы и подкасты','shorts_activity':'Реакции и комментарии Shorts','chat_messages':'Личные сообщения','group_activity':'Группы и сообщества','podcast_updates':'Новые выпуски подкастов','sound':'Звук уведомлений','vibration':'Вибрация'};
+ @override void initState(){super.initState();_load();}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();for(final k in values.keys){values[k]=p.getBool('efir_notif_'+k)??values[k]!;}if(mounted)setState((){});}
+ Future<void> _set(String k,bool v)async{setState(()=>values[k]=v);final p=await SharedPreferences.getInstance();await p.setBool('efir_notif_'+k,v);}
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Уведомления',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  Section('СОБЫТИЯ'),CardSurface(child:Column(children:values.keys.where((k)=>k!='sound'&&k!='vibration').map((k)=>SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:8),activeColor:teal,value:values[k]!,onChanged:(v)=>_set(k,v),title:Text(labels[k]!,style:TextStyle(color:ink,fontSize:10))).toList())),
+  Section('ЗВУК И ВИБРАЦИЯ'),CardSurface(child:Column(children:['sound','vibration'].map((k)=>SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:8),activeColor:teal,value:values[k]!,onChanged:(v)=>_set(k,v),title:Text(labels[k]!,style:TextStyle(color:ink,fontSize:10))).toList())),
+  Padding(padding:const EdgeInsets.only(top:12),child:Text('Параметры сохраняются на устройстве. Для системных уведомлений также проверь разрешения приложения в настройках Android.',style:TextStyle(color:muted,fontSize:9,height:1.45)))
+ ]));}
+
+class EfirStorageSettingsPage extends StatefulWidget{const EfirStorageSettingsPage({super.key});@override State<EfirStorageSettingsPage> createState()=>_EfirStorageSettingsPageState();}
+class _EfirStorageSettingsPageState extends State<EfirStorageSettingsPage>{int docsBytes=0,cacheBytes=0;bool loading=true;@override void initState(){super.initState();_refresh();}
+ Future<int> _size(Directory d)async{if(!await d.exists())return 0;int total=0;try{await for(final e in d.list(recursive:true,followLinks:false)){if(e is File){try{total+=await e.length();}catch(_){}}}}catch(_){}return total;}
+ String _fmt(int b){if(b<1024)return '$b Б';if(b<1024*1024)return '${(b/1024).toStringAsFixed(1)} КБ';if(b<1024*1024*1024)return '${(b/1024/1024).toStringAsFixed(1)} МБ';return '${(b/1024/1024/1024).toStringAsFixed(2)} ГБ';}
+ Future<void> _refresh()async{setState(()=>loading=true);final d=await getApplicationDocumentsDirectory();final t=await getTemporaryDirectory();final a=await _size(d),b=await _size(t);if(mounted)setState((){docsBytes=a;cacheBytes=b;loading=false;});}
+ Future<void> _clearCache()async{final t=await getTemporaryDirectory();if(await t.exists()){await for(final e in t.list(followLinks:false)){try{await e.delete(recursive:true);}catch(_){}}}await _refresh();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Временный кэш очищен. Личные файлы не затронуты.')));}
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Данные и память',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  Section('ИСПОЛЬЗОВАНИЕ ПАМЯТИ'),CardSurface(child:Column(children:[ListTile(dense:true,title:Text('Файлы приложения',style:TextStyle(color:ink,fontSize:10)),trailing:Text(loading?'…':_fmt(docsBytes),style:TextStyle(color:teal,fontSize:10,fontWeight:FontWeight.w700))),Divider(color:line,height:1),ListTile(dense:true,title:Text('Временный кэш',style:TextStyle(color:ink,fontSize:10)),trailing:Text(loading?'…':_fmt(cacheBytes),style:TextStyle(color:teal,fontSize:10,fontWeight:FontWeight.w700))),TextButton.icon(onPressed:loading?null:_refresh,icon:Glyph('refresh',color:teal,size:14),label:Text('Обновить данные',style:TextStyle(color:teal,fontSize:10)))])),
+  Section('ОЧИСТКА'),CardSurface(child:ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:10),leading:Glyph('delete',color:teal,size:18),title:Text('Очистить временный кэш',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text('Загруженные материалы и настройки не удаляются',style:TextStyle(color:muted,fontSize:8.5)),trailing:Glyph('chevron',color:muted,size:14),onTap:loading?null:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Очистить кэш?',style:TextStyle(color:ink,fontSize:13)),content:Text('Будут удалены только временные файлы. Музыка, обои и настройки останутся.',style:TextStyle(color:muted,fontSize:10)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()async{Navigator.pop(d);await _clearCache();},child:Text('Очистить',style:TextStyle(color:teal)))])))),
+  Section('ЗАГРУЗКИ И ТРАФИК'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Автоматическая загрузка музыки и видео, лимиты мобильного трафика и управление офлайн-файлами подключим вместе с полноценным каталогом и серверной библиотекой.',style:TextStyle(color:muted,fontSize:9,height:1.5))))
+ ]));}
+
 class EfirEditorPage extends StatefulWidget {
  const EfirEditorPage({super.key});
  @override State<EfirEditorPage> createState()=>_EfirEditorPageState();
