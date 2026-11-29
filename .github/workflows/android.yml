@@ -33,6 +33,7 @@ jobs:
           unzip -q EFIR_restored_source.zip -d project
           cp lib/main.dart project/lib/main.dart
           cp pubspec.yaml project/pubspec.yaml
+          cp shorebird.yaml project/shorebird.yaml
           test -f project/lib/main.dart
           test -f project/assets/mountain_cover.jpg
           test -f project/assets/deep_vibes.jpg
