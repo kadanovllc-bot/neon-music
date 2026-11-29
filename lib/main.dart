@@ -332,6 +332,9 @@ class _GlyphPainter extends CustomPainter {
    case 'settings':canvas.drawCircle(Offset(w*.5,h*.5),w*.33,p);canvas.drawCircle(Offset(w*.5,h*.5),w*.12,p);for(int i=0;i<8;i++){final angle=i*3.14159/4;canvas.drawCircle(Offset(w*.5+_cos(angle)*w*.4,h*.5+_sin(angle)*h*.4),w*.035,f);}break;
    case 'plus':a.moveTo(w*.5,h*.18);a.lineTo(w*.5,h*.82);a.moveTo(w*.18,h*.5);a.lineTo(w*.82,h*.5);canvas.drawPath(a,p);break;
    case 'chevron':a.moveTo(w*.34,h*.18);a.lineTo(w*.67,h*.5);a.lineTo(w*.34,h*.82);canvas.drawPath(a,p);break;
+   case 'previous':a.moveTo(w*.72,h*.18);a.lineTo(w*.38,h*.5);a.lineTo(w*.72,h*.82);a.moveTo(w*.22,h*.18);a.lineTo(w*.22,h*.82);canvas.drawPath(a,p);break;
+   case 'next':a.moveTo(w*.28,h*.18);a.lineTo(w*.62,h*.5);a.lineTo(w*.28,h*.82);a.moveTo(w*.78,h*.18);a.lineTo(w*.78,h*.82);canvas.drawPath(a,p);break;
+   case 'close':a.moveTo(w*.22,h*.22);a.lineTo(w*.78,h*.78);a.moveTo(w*.78,h*.22);a.lineTo(w*.22,h*.78);canvas.drawPath(a,p);break;
    case 'bell':a.moveTo(w*.2,h*.73);a.quadraticBezierTo(w*.31,h*.6,w*.31,h*.38);a.quadraticBezierTo(w*.5,h*.02,w*.69,h*.38);a.quadraticBezierTo(w*.69,h*.6,w*.8,h*.73);a.close();canvas.drawPath(a,p);break;
    case 'lock':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.2,h*.42,w*.6,h*.46),Radius.circular(3)),p);canvas.drawArc(Rect.fromLTWH(w*.31,h*.1,w*.38,h*.58),3.14,3.14,false,p);break;
    case 'info':canvas.drawCircle(Offset(w*.5,h*.5),w*.37,p);canvas.drawCircle(Offset(w*.5,h*.29),w*.035,f);canvas.drawLine(Offset(w*.5,h*.43),Offset(w*.5,h*.72),p);break;
