@@ -95,6 +95,22 @@ jobs:
             "Color(0xFF283232)":"Color(0xFFE5E7E8)",
             "Color(0xFF273131)":"Color(0xFFE5E7E8)",
           }.items(): s=s.replace(old,new)
+          # Final density pass: reduce navigation, cards and controls without changing the icon set.
+          s=s.replace("scaffoldBackgroundColor: bg, iconButtonTheme:", "scaffoldBackgroundColor: bg, iconTheme: const IconThemeData(size: 15, color: ink), navigationBarTheme: NavigationBarThemeData(height: 52, iconTheme: WidgetStateProperty.resolveWith((states) => const IconThemeData(size: 15)), labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 9))), iconButtonTheme:")
+          s=s.replace("NavigationBar(height: 50,", "NavigationBar(height: 48,")
+          s=s.replace("height: 50, backgroundColor:", "height: 48, backgroundColor:")
+          s=s.replace("SizedBox(width:32,height:32,child:Icon(icon,color:ink,size:12))", "SizedBox(width:30,height:30,child:Icon(icon,color:ink,size:11))")
+          # Six-step neutral gray shift: remove cyan cast while retaining the approved teal accent.
+          for old,new in {
+            "0xFFDFE1E2":"0xFFD8DADB",
+            "0xFFE5E7E8":"0xFFE0E1E2",
+            "0xFFE4E6E7":"0xFFDDDFE0",
+            "0xFFD9DCDE":"0xFFD4D6D7",
+            "0xFFD5D8DA":"0xFFD0D2D3",
+            "0xFFD2D7D9":"0xFFCED0D1",
+            "0xFFB8C5C8":"0xFFB7BDBF",
+            "0xFF477780":"0xFF5C7D82",
+          }.items(): s=s.replace(old,new)
           marker="class ProfilePage extends StatelessWidget {"
           demos=r'''
           class PodcastsPage extends StatefulWidget {
