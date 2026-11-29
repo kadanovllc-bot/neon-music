@@ -880,7 +880,6 @@ class _EfirShortsCreatorPageState extends State<EfirShortsCreatorPage>{
  bool subscribed=false;
  @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>subscribed=p.getBool('efir_shorts_creator_subscribed_v1')??false);});}
  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Канал автора',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:EdgeInsets.all(20),children:[Center(child:CircleAvatar(radius:42,backgroundColor:tile,child:Glyph('user',color:teal,size:38))),SizedBox(height:12),Center(child:Text(widget.name,style:TextStyle(color:ink,fontSize:17,fontWeight:FontWeight.w700))),Center(child:Text(widget.description,style:TextStyle(color:muted,fontSize:10))),SizedBox(height:15),FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:teal),onPressed:()async{final p=await SharedPreferences.getInstance();setState(()=>subscribed=!subscribed);await p.setBool('efir_shorts_creator_subscribed_v1',subscribed);},icon:Icon(subscribed?Icons.check:Icons.person_add_alt_1),label:Text(subscribed?'Вы подписаны':'Подписаться')),SizedBox(height:18),Section('ПУБЛИКАЦИИ'),CardSurface(child:Padding(padding:EdgeInsets.all(14),child:Text('Видео автора будут отображаться здесь после подключения профилей и серверной ленты Shorts.',style:TextStyle(color:muted,fontSize:10,height:1.4))))]));}
-}
 
 class ChatsPage extends StatefulWidget {
   const ChatsPage({super.key});
@@ -1217,20 +1216,69 @@ class _ChatsPageState extends State<ChatsPage> {
         ListView(
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 84),
           children: [
-            Padding(padding:const EdgeInsets.fromLTRB(18,10,14,12),child:Row(children:[
-              if(selectedChats.isEmpty)Padding(padding:EdgeInsets.only(right:10),child:InkWell(onTap:_shareStory,borderRadius:BorderRadius.circular(28),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:teal,width:2),color:tile),child:myStoryPath!=null&&File(myStoryPath!).existsSync()&&!RegExp(r'\.(mp4|mov|m4v|webm)$',caseSensitive:false).hasMatch(myStoryPath!)?ClipOval(child:Image.file(File(myStoryPath!),fit:BoxFit.cover,width:42,height:42)):Icon(myStoryPath!=null?Icons.play_arrow_rounded:Icons.add_a_photo_outlined,color:teal,size:20)),SizedBox(height:3),Text('История',style:TextStyle(color:teal,fontSize:8,fontWeight:FontWeight.w700))]))))
-              else IconButton(tooltip:'Снять выделение',onPressed:()=>setState(()=>selectedChats.clear()),icon:Icon(Icons.close,color:muted,size:21)),
-              Expanded(child:Text(selectedChats.isEmpty?'Чаты':'Выбрано: ${selectedChats.length}',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
-              if(selectedChats.isNotEmpty)...[
-                IconButton(tooltip:'Прочитано',onPressed:()=>_setSelectedRead(true),icon:Icon(Icons.mark_email_read_outlined,color:teal,size:21)),
-                IconButton(tooltip:'Закрепить / открепить',onPressed:_toggleSelectedPin,icon:Icon(Icons.push_pin_outlined,color:teal,size:21)),
-                IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedChats,icon:Icon(Icons.delete_outline,color:Colors.redAccent,size:21)),
-                PopupMenuButton<String>(onSelected:(v){if(v=='all')setState(()=>selectedChats.addAll(visibleChats));if(v=='unread')_setSelectedRead(false);if(v=='clear')_clearSelectedHistories();},itemBuilder:(_)=>[PopupMenuItem(value:'all',child:Text('Выбрать все')),PopupMenuItem(value:'unread',child:Text('Отметить непрочитанным')),PopupMenuItem(value:'clear',child:Text('Очистить историю'))]),
-              ]else ...[
-                IconButton(tooltip:'Поделиться историей',onPressed:_shareStory,icon:Icon(Icons.add_circle_outline_rounded,color:teal,size:23)),
-                IconButton(tooltip:'Создать группу',onPressed:_createGroup,icon:Icon(Icons.group_add_outlined,color:teal,size:22)),
-              ],
-            ])),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 14, 12),
+              child: Row(children: [
+                if (selectedChats.isEmpty)
+                  InkWell(
+                    onTap: _shareStory,
+                    borderRadius: BorderRadius.circular(28),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: teal, width: 2),
+                            color: tile,
+                          ),
+                          child: myStoryPath != null &&
+                                  File(myStoryPath!).existsSync() &&
+                                  !RegExp(r'\\.(mp4|mov|m4v|webm)$', caseSensitive: false).hasMatch(myStoryPath!)
+                              ? ClipOval(child: Image.file(File(myStoryPath!), fit: BoxFit.cover))
+                              : Icon(myStoryPath != null ? Icons.play_arrow_rounded : Icons.add_a_photo_outlined, color: teal, size: 20),
+                        ),
+                        const SizedBox(height: 3),
+                        Text('История', style: TextStyle(color: teal, fontSize: 8, fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                  )
+                else
+                  IconButton(
+                    tooltip: 'Снять выделение',
+                    onPressed: () => setState(() => selectedChats.clear()),
+                    icon: Icon(Icons.close, color: muted, size: 21),
+                  ),
+                Expanded(
+                  child: Text(
+                    selectedChats.isEmpty ? 'Чаты' : 'Выбрано: ${selectedChats.length}',
+                    style: TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (selectedChats.isNotEmpty) ...[
+                  IconButton(tooltip: 'Прочитано', onPressed: () => _setSelectedRead(true), icon: Icon(Icons.mark_email_read_outlined, color: teal, size: 21)),
+                  IconButton(tooltip: 'Закрепить / открепить', onPressed: _toggleSelectedPin, icon: Icon(Icons.push_pin_outlined, color: teal, size: 21)),
+                  IconButton(tooltip: 'Удалить выбранное', onPressed: _deleteSelectedChats, icon: Icon(Icons.delete_outline, color: Colors.redAccent, size: 21)),
+                  PopupMenuButton<String>(
+                    onSelected: (v) {
+                      if (v == 'all') setState(() => selectedChats.addAll(visibleChats));
+                      if (v == 'unread') _setSelectedRead(false);
+                      if (v == 'clear') _clearSelectedHistories();
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'all', child: Text('Выбрать все')),
+                      PopupMenuItem(value: 'unread', child: Text('Отметить непрочитанным')),
+                      PopupMenuItem(value: 'clear', child: Text('Очистить историю')),
+                    ],
+                  ),
+                ] else ...[
+                  IconButton(tooltip: 'Добавить историю', onPressed: _shareStory, icon: Icon(Icons.add_circle_outline_rounded, color: teal, size: 23)),
+                  IconButton(tooltip: 'Создать группу', onPressed: _createGroup, icon: Icon(Icons.group_add_outlined, color: teal, size: 22)),
+                ],
+              ]),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
               child: TextField(
