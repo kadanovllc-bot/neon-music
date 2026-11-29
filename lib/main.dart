@@ -18,12 +18,14 @@ double cardCornerRadius=12.0;
 Timer? efirSleepTimer;
 String efirSleepLabel='Выключен';
 int selectedTheme=0, selectedAccent=0;
-const themeNames=['Soft Graphite','Midnight','Warm Sand','Forest'];
+const themeNames=['Soft Graphite','Midnight','Warm Sand','Forest','Silver Mist','Dark Slate'];
 const themePalettes=[
  [Color(0xFFD8DADB),Color(0xFFF0F2F3),Color(0xFFE8ECEE),Color(0xFF203643),Color(0xFF788991),Color(0xFFD0D6D9)],
  [Color(0xFF171D22),Color(0xFF242D34),Color(0xFF303B43),Color(0xFFE8EFF2),Color(0xFFA8B5BC),Color(0xFF3B4850)],
  [Color(0xFFE8E0D5),Color(0xFFF7F2EA),Color(0xFFEDE4D8),Color(0xFF40372F),Color(0xFF897C70),Color(0xFFD9CFC2)],
- [Color(0xFFDCE5DF),Color(0xFFF0F5F1),Color(0xFFE3ECE5),Color(0xFF263B30),Color(0xFF71877A),Color(0xFFCCD9D0)]
+ [Color(0xFFDCE5DF),Color(0xFFF0F5F1),Color(0xFFE3ECE5),Color(0xFF263B30),Color(0xFF71877A),Color(0xFFCCD9D0)],
+ [Color(0xFFE0E6E8),Color(0xFFF4F7F8),Color(0xFFE8EEF0),Color(0xFF24343A),Color(0xFF7C9299),Color(0xFFD4DEE1)],
+ [Color(0xFF22282C),Color(0xFF2D353A),Color(0xFF384248),Color(0xFFEAF0F2),Color(0xFFAAB6BB),Color(0xFF424D52)]
 ];
 const accentColors=[Color(0xFF5B858B),Color(0xFF4F86C6),Color(0xFFB36B83),Color(0xFFB27B43),Color(0xFF648D62),Color(0xFF8A72B0)];
 void applyPalette(int theme,int accent){
@@ -620,7 +622,7 @@ class _SettingsPageState extends State<SettingsPage>{
     efirSleepTimer?.cancel();efirSleepTimer=null;
     if(duration==null){efirSleepLabel='Выключен';}else{
       efirSleepLabel='Через ${duration.inMinutes} мин.';
-      efirSleepTimer=Timer(duration,()async{await widget.audio.pause();efirSleepTimer=null;efirSleepLabel='Выключен';});
+      efirSleepTimer=Timer(duration,()async{await widget.audio.pause();efirSleepTimer=null;efirSleepLabel='Выключен';if(mounted)setState((){});});
     }
     if(mounted)setState((){});
   }
@@ -659,7 +661,7 @@ class _SettingsPageState extends State<SettingsPage>{
    ])),
    Section('ВОСПРОИЗВЕДЕНИЕ'),
    CardSurface(child:Column(children:[
-    ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('eq',color:teal,size:17),title:Text('Эквалайзер',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Настройка звучания появится в аудиоплеере',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13)),
+    ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('eq',color:teal,size:17),title:Text('Громкость плеера',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Отдельная настройка громкости музыки',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13),onTap:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Громкость',style:TextStyle(color:ink,fontSize:14)),content:StreamBuilder<double>(stream:widget.audio.volumeStream,builder:(context,snapshot)=>Slider(value:(snapshot.data??1).clamp(0,1).toDouble(),onChanged:(v)=>widget.audio.setVolume(v),activeColor:teal,inactiveColor:line)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Готово',style:TextStyle(color:teal)))]))),
     Divider(color:line,height:1),
     ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('clock',color:teal,size:17),title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Остановка: '+efirSleepLabel,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13),onTap:()=>showModalBottomSheet(context:c,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(d)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[Padding(padding:EdgeInsets.all(16),child:Text('Остановить музыку через',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),...([15,30,45,60,90].map((m)=>ListTile(title:Text('$m минут',style:TextStyle(color:ink,fontSize:11)),onTap:(){setSleepTimer(Duration(minutes:m));Navigator.pop(d);}))),ListTile(title:Text('Отключить таймер',style:TextStyle(color:teal,fontSize:11)),onTap:(){setSleepTimer(null);Navigator.pop(d);})])))),
    ])),
