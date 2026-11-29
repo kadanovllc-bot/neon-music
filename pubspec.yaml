@@ -1,7 +1,7 @@
 name: neon_music
 description: Efir music application
 publish_to: 'none'
-version: 1.2.2+5
+version: 1.2.3+6
 environment:
   sdk: '>=3.3.0 <4.0.0'
 dependencies:
@@ -26,5 +26,6 @@ flutter:
     - assets/deep_vibes.jpg
     - assets/chill_morning.jpg
     - assets/electronic.jpg
+    - shorebird.yaml
 
 # Shorebird in-app update controls are enabled.
