@@ -1938,7 +1938,7 @@ class _SettingsPageState extends State<SettingsPage>{
    Section('НАСТРОЙКА ЗАПУСКА'),
    CardSurface(child:ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('music',color:teal,size:18),title:Text('Главный экран при входе',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text('Сейчас: '+['Музыка','Подкасты','Shorts','Чаты','Профиль'][efirStartTab],style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:_chooseStartTab)),
    Section('СЕРВИСЫ ЭФИРА'),
-   _settingsLink(c,'music','Музыка и подкасты','Настройки музыкального сервиса',const EfirPlaybackSettingsPage()),
+   _settingsLink(c,'music','Музыка и подкасты','Настройки музыкального сервиса',EfirPlaybackSettingsPage(audio:widget.audio)),
    _settingsLink(c,'shorts','Shorts','Просмотр, лента и комментарии',const ShortsSettingsPage()),
    _settingsLink(c,'chat','Чаты','Настройки общения и сообщений',const EfirChatServiceSettingsPage()),
    _settingsLink(c,'bell','Уведомления','События всех сервисов',const EfirNotificationSettingsPage()),
