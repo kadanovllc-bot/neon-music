@@ -1,0 +1,91 @@
+name: Build Эфир APK — Frozen UI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Extract approved source
+        run: |
+          test -f EFIR_restored_source.zip
+          unzip -q EFIR_restored_source.zip -d project
+          PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
+          test -n "$PROJECT_DIR"
+          test -f "$PROJECT_DIR/lib/main.dart"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          cd "$PROJECT_DIR"
+          sha256sum lib/main.dart | tee "$RUNNER_TEMP/efir-main-before.sha"
+
+      - name: Generate Android platform files only
+        run: |
+          cd "$PROJECT_DIR"
+          flutter create --platforms=android --project-name neon_music .
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle.kts")
+          if not p.exists():
+              p = Path("android/app/build.gradle")
+          if not p.exists():
+              raise SystemExit("Android Gradle file not found")
+          s = p.read_text()
+          s, n = re.subn(r'compileSdk\\s*=\\s*[^\\s]+', 'compileSdk = 36', s, count=1)
+          if n == 0:
+              s, n = re.subn(r'compileSdkVersion\\s+[^\\s]+', 'compileSdkVersion 36', s, count=1)
+          if n == 0:
+              raise SystemExit("compileSdk setting not found")
+          p.write_text(s)
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          if manifest.exists():
+              m = manifest.read_text()
+              m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
+              manifest.write_text(m)
+          PY
+
+      - name: Resolve dependencies
+        run: |
+          cd "$PROJECT_DIR"
+          flutter pub get
+
+      - name: Verify frontend source is untouched
+        run: |
+          cd "$PROJECT_DIR"
+          sha256sum -c "$RUNNER_TEMP/efir-main-before.sha"
+
+      - name: Build release APK
+        run: |
+          cd "$PROJECT_DIR"
+          flutter build apk --release
+
+      - name: Verify frontend source after build
+        run: |
+          cd "$PROJECT_DIR"
+          sha256sum -c "$RUNNER_TEMP/efir-main-before.sha"
+
+      - name: Upload frozen UI APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Efir-Android-APK-Frozen-UI
+          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
