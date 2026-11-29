@@ -53,7 +53,7 @@ class EfirApp extends StatelessWidget {
  @override Widget build(BuildContext c)=>AnimatedBuilder(animation:themeRevision,builder:(context,_)=>
   MaterialApp(title:'Эфир',debugShowCheckedModeBanner:false,
    theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:Colors.transparent,colorScheme:ColorScheme.fromSeed(seedColor:teal,brightness:selectedTheme==1?Brightness.dark:Brightness.light),visualDensity:VisualDensity(horizontal:.4,vertical:.4),fontFamily:'Roboto'),
-   builder:(context,child){final media=MediaQuery.of(context);return Stack(fit:StackFit.expand,children:[if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())Image.file(File(wallpaperPath!),fit:BoxFit.cover),if(wallpaperPath!=null)ColoredBox(color:bg.withOpacity(wallpaperDim)),MediaQuery(data:media.copyWith(textScaler:TextScaler.linear(interfaceTextScale)),child:child??SizedBox.shrink())]);},
+   builder:(context,child){final media=MediaQuery.of(context);return Stack(fit:StackFit.expand,children:[ColoredBox(color:bg),if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())Image.file(File(wallpaperPath!),fit:BoxFit.cover),if(wallpaperPath!=null)ColoredBox(color:bg.withOpacity(wallpaperDim)),MediaQuery(data:media.copyWith(textScaler:TextScaler.linear(interfaceTextScale)),child:child??SizedBox.shrink())]);},
    home:SplashGate()));
  }
 class SplashGate extends StatefulWidget {
@@ -615,9 +615,9 @@ class _SettingsPageState extends State<SettingsPage>{
    ])),
    Section('ВОСПРОИЗВЕДЕНИЕ'),
    CardSurface(child:Column(children:[
-    ListTile(dense:true contentPadding:EdgeInsets.zero,leading:Glyph('eq',color:teal,size:17),title:Text('Эквалайзер',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Настройка звучания появится в аудиоплеере',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13)),
+    ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('eq',color:teal,size:17),title:Text('Эквалайзер',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Настройка звучания появится в аудиоплеере',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13)),
     Divider(color:line,height:1),
-    ListTile(dense:true contentPadding:EdgeInsets.zero,leading:Glyph('clock',color:teal,size:17),title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Остановить воспроизведение через заданное время',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13),onTap:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:14)),content:Text('Таймер будет добавлен в следующем обновлении аудиодвижка.',style:TextStyle(color:muted,fontSize:11)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Понятно',style:TextStyle(color:teal)))]))),
+    ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('clock',color:teal,size:17),title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Остановить воспроизведение через заданное время',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13),onTap:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:14)),content:Text('Таймер будет добавлен в следующем обновлении аудиодвижка.',style:TextStyle(color:muted,fontSize:11)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Понятно',style:TextStyle(color:teal)))]))),
    ])),
    SizedBox(height:12),OutlinedButton.icon(onPressed:resetAppearance,icon:Glyph('check',color:teal,size:15),label:Text('Сбросить оформление',style:TextStyle(color:teal,fontSize:10))),
    SizedBox(height:8),Text('Тема, обои, размер текста и скругления сохраняются на устройстве и применяются ко всем экранам.',style:TextStyle(color:muted,fontSize:10,height:1.45))
