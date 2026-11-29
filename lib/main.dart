@@ -29,6 +29,7 @@ String catalogHeroTitle='Лучшая музыка\\nдля тебя';
 bool showCatalogGenres=true, showCatalogPlaylists=true, showCatalogLocalMusic=true;
 const String efirRemoteConfigUrl='https://raw.githubusercontent.com/kadanovllc-bot/neon-music/main/config/efir_remote_config.json';
 String efirSleepLabel='Выключен';
+int efirStartTab=0;
 int selectedTheme=0, selectedAccent=0;
 const themeNames=['Soft Graphite','Midnight','Warm Sand','Forest','Silver Mist','Dark Slate'];
 const themePalettes=[
@@ -64,7 +65,7 @@ Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
  efirEqualizer=AndroidEqualizer();
  efirAudioPlayer=AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
- try { final prefs=await SharedPreferences.getInstance(); applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
+ try { final prefs=await SharedPreferences.getInstance(); applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); efirStartTab=(prefs.getInt('efir_start_tab')??0).clamp(0,4).toInt(); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
  try { await JustAudioBackground.init(androidNotificationChannelId:'ru.efir.music.playback',androidNotificationChannelName:'Эфир',androidNotificationChannelDescription:'Музыка и подкасты',androidNotificationOngoing:true,androidStopForegroundOnPause:true).timeout(Duration(seconds:6)); } catch(e){debugPrint('Audio init: $e');}
  await ShorebirdUpdater.initialize(
   navigatorKey: efirNavigatorKey,
@@ -184,7 +185,7 @@ class _EfirHomeState extends State<EfirHome>{
  final audio=efirAudioPlayer; final tracks=<Track>[]; final favorites=<String>{};
  final musicCatalog=MusicCatalogRepository();
  final playlists=<String,List<String>>{}; final recentHistory=<String>[];
- int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
+ int tab=efirStartTab,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
  Timer? _persistTimer;
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<Duration>? _positionSubscription;
@@ -327,11 +328,11 @@ class _EfirHomeState extends State<EfirHome>{
    PodcastsPage(onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),ShortsPage(),ChatsPage(),
    ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
-  return Scaffold(body:SafeArea(child:Column(children:[
+  return WillPopScope(onWillPop:() async { await SystemNavigator.pop(); return false; },child:Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
    if(active!=null&&miniPlayerVisible)MiniPlayer(track:active!,audio:audio,onTap:player,onToggle:toggle,onPrevious:()=>skip(-1),onNext:()=>skip(1),onDismiss:()=>setState(()=>miniPlayerVisible=false)),
    BottomBar(index:tab,onChange:(v)=>setState(()=>tab=v)),
-  ])));
+  ]))));
  }
 }
 
@@ -818,6 +819,8 @@ class _ChatsPageState extends State<ChatsPage> {
   };
   final unreadCounts=<String,int>{};
   final groupMembers=<String,List<String>>{};
+  final selectedChats=<String>{};
+  final pinnedChats=<String>{};
 
   @override
   void initState() {
@@ -834,11 +837,13 @@ class _ChatsPageState extends State<ChatsPage> {
       if (!mounted) return;
       final unreadRaw=prefs.getString('efir_chat_unread_v1');
       final groupsRaw=prefs.getString('efir_group_members_v1');
+      final pinnedRaw=prefs.getStringList('efir_pinned_chats_v1')??<String>[];
       setState(() {
         chats..clear()..addAll(decoded.map((key, value) => MapEntry(key, List<String>.from(value as List))));
         if(unreadRaw!=null){final data=jsonDecode(unreadRaw) as Map<String,dynamic>;unreadCounts..clear()..addAll(data.map((k,v)=>MapEntry(k,(v as num).toInt())));}
         else{for(final entry in chats.entries){unreadCounts[entry.key]=entry.value.where((m)=>!m.startsWith('Вы: ')).length;}}
         if(groupsRaw!=null){final data=jsonDecode(groupsRaw) as Map<String,dynamic>;groupMembers..clear()..addAll(data.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
+        pinnedChats..clear()..addAll(pinnedRaw);
       });
     } catch (e) {
       debugPrint('Эфир chat history read: $e');
@@ -850,12 +855,36 @@ class _ChatsPageState extends State<ChatsPage> {
     await prefs.setString('efir_local_chats_v1', jsonEncode(chats));
     await prefs.setString('efir_chat_unread_v1',jsonEncode(unreadCounts));
     await prefs.setString('efir_group_members_v1',jsonEncode(groupMembers));
+    await prefs.setStringList('efir_pinned_chats_v1',pinnedChats.toList());
   }
 
   @override
   void dispose() {
     searchController.dispose();
     super.dispose();
+  }
+
+  void _toggleChatSelection(String name){setState(()=>selectedChats.contains(name)?selectedChats.remove(name):selectedChats.add(name));}
+
+  Future<void> _deleteSelectedChats() async {
+    if(selectedChats.isEmpty)return;
+    final count=selectedChats.length;
+    final ok=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Удалить чаты?',style:TextStyle(color:ink,fontSize:14)),content:Text('Будет удалено чатов: $count. Переписки удалятся с этого устройства.',style:TextStyle(color:muted,fontSize:10)),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,true),child:Text('Удалить',style:TextStyle(color:Colors.redAccent)))]));
+    if(ok!=true)return;
+    setState((){for(final name in selectedChats){chats.remove(name);unreadCounts.remove(name);groupMembers.remove(name);pinnedChats.remove(name);}selectedChats.clear();});
+    await _saveChats();
+  }
+
+  Future<void> _setSelectedRead(bool read) async {
+    for(final name in selectedChats){unreadCounts[name]=read?0:((chats[name]??<String>[]).where((m)=>!m.startsWith('Вы: ')).length.clamp(1,9999));}
+    await _saveChats();if(mounted)setState((){});
+  }
+
+  Future<void> _toggleSelectedPin() async {
+    if(selectedChats.isEmpty)return;
+    final shouldPin=selectedChats.any((name)=>!pinnedChats.contains(name));
+    setState((){for(final name in selectedChats){if(shouldPin){pinnedChats.add(name);}else{pinnedChats.remove(name);}}});
+    await _saveChats();
   }
 
   void openChat(String name) {
@@ -1125,7 +1154,7 @@ class _ChatsPageState extends State<ChatsPage> {
       if (filter == 2 && !isGroup) return false;
       final last = chats[name]!.isEmpty ? '' : chats[name]!.last;
       return q.isEmpty || name.toLowerCase().contains(q) || last.toLowerCase().contains(q);
-    }).toList();
+    }).toList()..sort((a,b){final ap=pinnedChats.contains(a),bp=pinnedChats.contains(b);return ap==bp?0:(ap?-1:1);});
 
     return Stack(
       children: [
@@ -1133,9 +1162,17 @@ class _ChatsPageState extends State<ChatsPage> {
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 84),
           children: [
             Padding(padding:const EdgeInsets.fromLTRB(18,10,14,12),child:Row(children:[
-              IconButton(tooltip:'Поделиться историей',onPressed:_shareStory,icon:Icon(Icons.add_circle_outline_rounded,color:teal,size:23)),
-              Expanded(child:Text('Чаты',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
-              IconButton(tooltip:'Создать группу',onPressed:_createGroup,icon:Icon(Icons.group_add_outlined,color:teal,size:22)),
+              if(selectedChats.isNotEmpty)IconButton(tooltip:'Снять выделение',onPressed:()=>setState(()=>selectedChats.clear()),icon:Icon(Icons.close,color:muted,size:21)),
+              Expanded(child:Text(selectedChats.isEmpty?'Чаты':'Выбрано: ${selectedChats.length}',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
+              if(selectedChats.isNotEmpty)...[
+                IconButton(tooltip:'Прочитано',onPressed:()=>_setSelectedRead(true),icon:Icon(Icons.mark_email_read_outlined,color:teal,size:21)),
+                IconButton(tooltip:'Закрепить / открепить',onPressed:_toggleSelectedPin,icon:Icon(Icons.push_pin_outlined,color:teal,size:21)),
+                IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedChats,icon:Icon(Icons.delete_outline,color:Colors.redAccent,size:21)),
+                PopupMenuButton<String>(onSelected:(v){if(v=='all')setState(()=>selectedChats.addAll(visibleChats));if(v=='unread')_setSelectedRead(false);},itemBuilder:(_)=>[PopupMenuItem(value:'all',child:Text('Выбрать все')),PopupMenuItem(value:'unread',child:Text('Отметить непрочитанным'))]),
+              ]else ...[
+                IconButton(tooltip:'Поделиться историей',onPressed:_shareStory,icon:Icon(Icons.add_circle_outline_rounded,color:teal,size:23)),
+                IconButton(tooltip:'Создать группу',onPressed:_createGroup,icon:Icon(Icons.group_add_outlined,color:teal,size:22)),
+              ],
             ])),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
@@ -1170,17 +1207,22 @@ class _ChatsPageState extends State<ChatsPage> {
               )
             else
               ...visibleChats.map((name) {
+                final isSelected=selectedChats.contains(name);
                 return InkWell(
-                  onTap: () => openChat(name),
-                  child: Padding(
+                  onLongPress:()=>_toggleChatSelection(name),
+                  onTap: () => selectedChats.isNotEmpty?_toggleChatSelection(name):openChat(name),
+                  child: Container(
+                    decoration:BoxDecoration(color:isSelected?teal.withOpacity(.12):Colors.transparent,border:Border(bottom:BorderSide(color:line.withOpacity(.45),width:.5))),
+                    child:Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
                     child: Row(children: [
+                      if(selectedChats.isNotEmpty)Padding(padding:const EdgeInsets.only(right:8),child:Icon(isSelected?Icons.check_circle:Icons.radio_button_unchecked,color:isSelected?teal:muted,size:20)),
                       CircleAvatar(radius: 21, backgroundColor: tile, child: Glyph((groupMembers.containsKey(name)||name == 'Музыкальный чат'||name == 'Relax Music') ? 'group' : 'user', color: teal, size: 19)),
                       const SizedBox(width: 11),
                       Expanded(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(name, style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700)),
+                          Row(children:[if(pinnedChats.contains(name))Padding(padding:const EdgeInsets.only(right:5),child:Icon(Icons.push_pin,color:teal,size:11)),Expanded(child:Text(name,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis))]),
                           const SizedBox(height: 4),
                           Text(chats[name]!.isEmpty ? '' : chats[name]!.last, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 9)),
                         ],
@@ -1194,6 +1236,7 @@ class _ChatsPageState extends State<ChatsPage> {
                         ),
                       ]),
                     ]),
+                  ),
                   ),
                 );
               }),
@@ -1762,6 +1805,13 @@ class _SettingsPageState extends State<SettingsPage>{
       if(mounted)setState(()=>_checkingUpdates=false);
     }
   }
+  Future<void> _chooseStartTab() async {
+    const labels=['Музыка','Подкасты','Shorts','Чаты','Профиль'];
+    final choice=await showDialog<int>(context:context,builder:(d)=>SimpleDialog(backgroundColor:surface,title:Text('Главный экран при запуске',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),children:List.generate(labels.length,(i)=>SimpleDialogOption(onPressed:()=>Navigator.pop(d,i),child:Row(children:[Icon(efirStartTab==i?Icons.radio_button_checked:Icons.radio_button_off,color:efirStartTab==i?teal:muted,size:18),SizedBox(width:10),Text(labels[i],style:TextStyle(color:ink,fontSize:11))])))));
+    if(choice==null)return;
+    final p=await SharedPreferences.getInstance();await p.setInt('efir_start_tab',choice);efirStartTab=choice;
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('При следующем запуске откроется раздел «${labels[choice]}»')));
+  }
   Future<void> chooseTheme(int i) async {applyPalette(i,selectedAccent);await savePalette();if(mounted)setState((){});}
   Future<void> chooseAccent(int i) async {applyPalette(selectedTheme,i);await savePalette();if(mounted)setState((){});}
   Future<void> chooseWallpaper() async {
@@ -1798,6 +1848,8 @@ class _SettingsPageState extends State<SettingsPage>{
   body:ListView(padding:EdgeInsets.fromLTRB(18,8,18,24),children:[
    CardSurface(child:Row(children:[CircleAvatar(radius:22,backgroundColor:tile,child:Glyph('user',color:teal,size:19)),SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Эфир',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),Text('Настрой приложение под себя',style:TextStyle(color:muted,fontSize:9))])),Glyph('settings',color:teal,size:18)])),
 
+   Section('НАСТРОЙКА ЗАПУСКА'),
+   CardSurface(child:ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('music',color:teal,size:18),title:Text('Главный экран при входе',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text('Сейчас: '+['Музыка','Подкасты','Shorts','Чаты','Профиль'][efirStartTab],style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:_chooseStartTab)),
    Section('АККАУНТ И ДАННЫЕ'),
    _settingsLink(c,'user','Аккаунт','Профиль и личные данные',const EfirAccountSettingsPage()),
    _settingsLink(c,'lock','Безопасность','Приватность и защита приложения',const EfirSecuritySettingsPage()),
