@@ -50,9 +50,9 @@ jobs:
           if not p.exists():
               raise SystemExit("Android Gradle file not found")
           s = p.read_text()
-          s, n = re.subn(r'compileSdk\\s*=\\s*[^\\s]+', 'compileSdk = 36', s, count=1)
+          s, n = re.subn(r'compileSdk\s*=\s*[^\s]+', 'compileSdk = 36', s, count=1)
           if n == 0:
-              s, n = re.subn(r'compileSdkVersion\\s+[^\\s]+', 'compileSdkVersion 36', s, count=1)
+              s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
           if n == 0:
               raise SystemExit("compileSdk setting not found")
           p.write_text(s)
