@@ -478,7 +478,7 @@ class SettingsPage extends StatelessWidget{
   CardSurface(child:Row(children:[const CircleAvatar(radius:22,backgroundColor:tile,child:Glyph('user',color:teal,size:19)),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Eugeni Che',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),Text('neon_music@mail.com',style:TextStyle(color:muted,fontSize:9))])),const Glyph('chevron',color:muted,size:14)])),
   const Section('Аккаунт'),_setting('user','Редактировать профиль'),_setting('lock','Конфиденциальность'),_setting('bell','Уведомления'),
   const Section('Приложение'),_setting('settings','Тема оформления','Soft Graphite'),_setting('info','Язык','Русский'),_setting('info','О приложении'),
- ]));
+ ]),bottomNavigationBar:BottomBar(index:4,onChange:onTabChanged));
  Widget _setting(String i,String t,[String? v])=>Padding(padding:const EdgeInsets.symmetric(horizontal:3,vertical:11),child:Row(children:[Glyph(i,color:teal,size:15),const SizedBox(width:13),Expanded(child:Text(t,style:const TextStyle(color:ink,fontSize:10))),if(v!=null)Text(v,style:const TextStyle(color:muted,fontSize:9)),const SizedBox(width:8),const Glyph('chevron',color:muted,size:12)]));
 }
 class PlaylistsPage extends StatelessWidget{
