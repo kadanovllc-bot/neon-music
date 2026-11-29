@@ -16,8 +16,64 @@ class EfirApp extends StatelessWidget {
  const EfirApp({super.key});
  @override Widget build(BuildContext c)=>MaterialApp(title:'Эфир',debugShowCheckedModeBanner:false,
   theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:bg,colorScheme:ColorScheme.fromSeed(seedColor:teal,brightness:Brightness.light),visualDensity:VisualDensity.compact,fontFamily:'Roboto'),
-  home:const EfirHome());
+  home:const SplashGate());
 }
+class SplashGate extends StatefulWidget {
+  const SplashGate({super.key});
+  @override
+  State<SplashGate> createState() => _SplashGateState();
+}
+class _SplashGateState extends State<SplashGate> {
+  int phase = 0;
+  @override
+  void initState() {
+    super.initState();
+    _showBranding();
+  }
+  Future<void> _showBranding() async {
+    await Future.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+    setState(() => phase = 1);
+    await Future.delayed(const Duration(milliseconds: 750));
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const EfirHome()));
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: bg,
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(left: -125, top: -135, child: Container(
+          width: 360, height: 360,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0x66FFFFFF), width: 28)),
+        )),
+        Positioned(right: -150, bottom: -180, child: Container(
+          width: 410, height: 410,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0x55FFFFFF), width: 34)),
+        )),
+        SafeArea(child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Spacer(),
+            const Glyph('eq', color: teal, size: 43),
+            const SizedBox(height: 17),
+            const Text('Э Ф И Р', style: TextStyle(color: ink, fontSize: 27, letterSpacing: 7, fontWeight: FontWeight.w400)),
+            const SizedBox(height: 10),
+            Text(
+              phase == 0 ? 'Музыка. Подкасты. Shorts.' : 'СЛУШАЙ. ДУМАЙ. ЖИВИ.',
+              style: const TextStyle(color: muted, fontSize: 10, letterSpacing: 1.1),
+            ),
+            const Spacer(),
+            Container(width: 56, height: 2, decoration: BoxDecoration(color: teal.withOpacity(.55), borderRadius: BorderRadius.circular(2))),
+            const SizedBox(height: 38),
+          ],
+        )),
+      ],
+    ),
+  );
+}
+
 class EfirHome extends StatefulWidget { const EfirHome({super.key}); @override State<EfirHome> createState()=>_EfirHomeState(); }
 class _EfirHomeState extends State<EfirHome>{
  final audio=AudioPlayer(handleInterruptions:true); final tracks=<Track>[]; final favorites=<String>{};
