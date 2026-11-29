@@ -462,7 +462,7 @@ class PlayerPage extends StatelessWidget{
  @override Widget build(BuildContext c){
   final fav=track!=null&&favorites.contains(track!.path);
   return Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
-   Header('',back:()=>Navigator.pop(c),action:GestureDetector(onTap:onAdd,child:Glyph('compose',size:17))),
+   Header('',back:()=>Navigator.pop(c),action:Row(mainAxisSize:MainAxisSize.min,children:[GestureDetector(onTap:onQueue,child:Padding(padding:EdgeInsets.symmetric(horizontal:10,vertical:6),child:Glyph('list',color:teal,size:18))),GestureDetector(onTap:onAdd,child:Glyph('compose',size:17))])),
    Expanded(child:LayoutBuilder(builder:(c,b){
     final art=(b.maxWidth-38).clamp(210.0,340.0).toDouble();
     return ListView(padding:EdgeInsets.fromLTRB(19,0,19,8),children:[
@@ -494,7 +494,7 @@ class PlayerPage extends StatelessWidget{
       GestureDetector(onTap:onFavorite,child:Glyph('heart',color:fav?teal:muted,size:17)),
       if(track!=null)GestureDetector(onTap:()=>Share.shareXFiles([XFile(track!.path)],text:'Слушай музыку вместе с Эфиром'),child:Glyph('share',color:muted,size:17)),
       GestureDetector(onTap:()=>ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Этот трек уже сохранён на устройстве'),duration:Duration(seconds:2))),child:Glyph('download',color:muted,size:17)),
-      GestureDetector(onTap:onQueue,child:Glyph('list',color:muted,size:17)),
+      GestureDetector(onTap:()=>showModalBottomSheet<void>(context:c,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(ctx)=>SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(20,18,20,28),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Текст песни',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),SizedBox(height:8),Text(track?.title??'Нет выбранного трека',style:TextStyle(color:muted,fontSize:10)),SizedBox(height:18),Center(child:Text('Текст песни пока не добавлен',style:TextStyle(color:muted,fontSize:11))),SizedBox(height:8)])))),child:Text('Текст',style:TextStyle(color:muted,fontSize:10,fontWeight:FontWeight.w600))),
      ]),
      SizedBox(height:12),Row(children:[Glyph('music',color:muted,size:14),Expanded(child:StreamBuilder<double>(stream:audio.volumeStream,builder:(c,s)=>Slider(value:(s.data??.7).clamp(0,1).toDouble(),onChanged:(v)=>audio.setVolume(v),activeColor:teal,inactiveColor:line))),IconButton(tooltip:'Эквалайзер',onPressed:onEqualizer,icon:Glyph('eq',color:teal,size:18))]),
     ]);
