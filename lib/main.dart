@@ -285,19 +285,39 @@ class _EfirHomeState extends State<EfirHome>{
   if(tracks.isEmpty)return; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
   try {
    final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
-   await audio.setAudioSources(sources,initialIndex:current); await audio.setShuffleModeEnabled(shuffle); await audio.setLoopMode(loop); await audio.play(); _schedulePlaybackSave();
+   await audio.setAudioSources(sources,initialIndex:current,preload:true);
+   await audio.setShuffleModeEnabled(shuffle);
+   await audio.setLoopMode(loop);
+   unawaited(audio.play().catchError((e){debugPrint('Playback start error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось запустить музыку: $e')));}));
+   _schedulePlaybackSave();
   } catch(e){debugPrint('Playback error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ошибка воспроизведения: $e')));}
   if(mounted)setState((){});
  }
- Future<void> toggle() async { if(active==null){await add();return;} if(audio.playing){await audio.pause();}else{await audio.play();} if(mounted)setState((){}); }
+ Future<void> toggle() async {
+  if(active==null){await add();return;}
+  try{
+   if(audio.playing){await audio.pause();}
+   else{unawaited(audio.play().catchError((e){debugPrint('Toggle playback error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось запустить музыку: $e')));}));}
+   _schedulePlaybackSave();
+  }catch(e){debugPrint('Playback toggle error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ошибка управления плеером: $e')));}
+  if(mounted)setState((){});
+ }
  Future<void> skip(int d)=>tracks.isEmpty?Future<void>.value():play(current+d);
  void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));unawaited(_persistLibrary());}
  Future<void> createPlaylist(String name) async {final n=name.trim();if(n.isEmpty||playlists.containsKey(n))return;playlists[n]=[];await _persistLibrary();if(mounted)setState((){});}
  Future<void> addToPlaylist(String name,int index) async {if(index<0||index>=tracks.length)return;final path=tracks[index].path;final list=playlists.putIfAbsent(name,()=>[]);if(!list.contains(path))list.add(path);await _persistLibrary();if(mounted){setState((){});ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Добавлено в «$name»')));}}
  void player()=>open(PlayerPage(audio:audio,equalizer:efirEqualizer,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
-  onShuffle:()async{shuffle=!shuffle;await audio.setShuffleModeEnabled(shuffle);await _persistLibrary();setState((){});},
+  onShuffle:()async{
+   final next=!shuffle;
+   try{await audio.setShuffleModeEnabled(next);shuffle=next;await _persistLibrary();if(mounted)setState((){});}
+   catch(e){debugPrint('Shuffle mode error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось изменить перемешивание: $e')));}
+  },
   onQueue:()=>open(QueuePage(tracks:tracks,currentIndex:current,onPlay:play,onAdd:add)),
-  onLoop:()async{loop=loop==LoopMode.off?LoopMode.all:(loop==LoopMode.all?LoopMode.one:LoopMode.off);await audio.setLoopMode(loop);await _persistLibrary();setState((){});},
+  onLoop:()async{
+   final next=loop==LoopMode.off?LoopMode.all:(loop==LoopMode.all?LoopMode.one:LoopMode.off);
+   try{await audio.setLoopMode(next);loop=next;await _persistLibrary();if(mounted)setState((){});}
+   catch(e){debugPrint('Loop mode error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось изменить повтор: $e')));}
+  },
   onEqualizer:()=>open(EqualizerPage(equalizer:efirEqualizer))));
  @override Widget build(BuildContext c){
   final pages=<Widget>[
