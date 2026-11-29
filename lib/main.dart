@@ -828,6 +828,7 @@ class _ChatsPageState extends State<ChatsPage> {
       setState(() {
         chats..clear()..addAll(decoded.map((key, value) => MapEntry(key, List<String>.from(value as List))));
         if(unreadRaw!=null){final data=jsonDecode(unreadRaw) as Map<String,dynamic>;unreadCounts..clear()..addAll(data.map((k,v)=>MapEntry(k,(v as num).toInt())));}
+        else{for(final entry in chats.entries){unreadCounts[entry.key]=entry.value.where((m)=>!m.startsWith('Вы: ')).length;}}
         if(groupsRaw!=null){final data=jsonDecode(groupsRaw) as Map<String,dynamic>;groupMembers..clear()..addAll(data.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
       });
     } catch (e) {
@@ -1296,7 +1297,7 @@ class _ChatPageState2 extends State<ChatPage> {
   void _send() {
     final value = input.text.trim();
     if (value.isEmpty) return;
-    widget.onSend(replyTo == null ? value : '↪ Ответ на: ' + replyTo! + '\n' + value);
+    widget.onSend('Вы: ' + (replyTo == null ? value : '↪ Ответ на: ' + replyTo! + '\n' + value));
     input.clear();
     setState(() => replyTo = null);
     _changed();
@@ -1309,7 +1310,7 @@ class _ChatPageState2 extends State<ChatPage> {
       final file = result.files.single;
       final size = file.size > 0 ? ' · ' + (file.size / 1024).toStringAsFixed(0) + ' КБ' : '';
       final path = file.path == null ? '' : '\n' + file.path!;
-      widget.onSend('📎 ' + file.name + size + path);
+      widget.onSend('Вы: 📎 ' + file.name + size + path);
       _changed();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Не удалось прикрепить файл.')));
