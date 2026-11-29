@@ -25,6 +25,7 @@ class _EfirHomeState extends State<EfirHome>{
  Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
  @override void dispose(){audio.dispose();super.dispose();}
  void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
+ void switchTab(int value){Navigator.of(context).pop();setState(()=>tab=value);}
  Future<void> add() async {
   final r=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true); if(r==null)return;
   final known=tracks.map((e)=>e.path).toSet(); final a=r.files.where((f)=>f.path!=null&&!known.contains(f.path)).toList();
