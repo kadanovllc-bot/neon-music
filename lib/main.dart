@@ -917,19 +917,61 @@ class _ChatsPageState extends State<ChatsPage> {
     await _saveChats();if(mounted)openChat(groupName);
   }
   Future<void> _shareStory() async {
-    final kind=await showModalBottomSheet<String>(context:context,backgroundColor:surface,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
-      Padding(padding:const EdgeInsets.all(14),child:Text('Поделиться историей',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),
-      ListTile(leading:Icon(Icons.music_note,color:teal),title:Text('Музыка',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(sheet,'audio')),
-      ListTile(leading:Icon(Icons.videocam_outlined,color:teal),title:Text('Видео',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(sheet,'video')),
-      ListTile(leading:Icon(Icons.image_outlined,color:teal),title:Text('Картинка с музыкой',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(sheet,'image')),
-    ])));
+    final kind=await showModalBottomSheet<String>(
+      context:context,
+      backgroundColor:surface,
+      shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
+      builder:(sheet)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Padding(padding:const EdgeInsets.all(14),child:Text('Добавить историю',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),
+        ListTile(
+          leading:Icon(Icons.photo_outlined,color:teal),
+          title:Text('Фото',style:TextStyle(color:ink,fontSize:11)),
+          onTap:()=>Navigator.pop(sheet,'photo'),
+        ),
+        ListTile(
+          leading:Icon(Icons.videocam_outlined,color:teal),
+          title:Text('Видео',style:TextStyle(color:ink,fontSize:11)),
+          onTap:()=>Navigator.pop(sheet,'video'),
+        ),
+        ListTile(
+          leading:Icon(Icons.wifi_tethering,color:teal),
+          title:Text('Прямая трансляция',style:TextStyle(color:ink,fontSize:11)),
+          onTap:()=>Navigator.pop(sheet,'live'),
+        ),
+      ])),
+    );
     if(kind==null)return;
+    if(kind=='live'){
+      if(!mounted)return;
+      await showDialog<void>(
+        context:context,
+        builder:(dialog)=>AlertDialog(
+          backgroundColor:surface,
+          title:Text('Прямая трансляция',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),
+          content:Text(
+            'Раздел добавлен. Чтобы начать настоящий эфир и подключать зрителей, нужно настроить сервер видеотрансляций. Он пока не подключён.',
+            style:TextStyle(color:muted,fontSize:12,height:1.4),
+          ),
+          actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:Text('Понятно',style:TextStyle(color:teal)))],
+        ),
+      );
+      return;
+    }
     try{
-      final type=kind=='audio'?FileType.audio:(kind=='video'?FileType.video:FileType.image);
+      final type=kind=='video'?FileType.video:FileType.image;
       final result=await FilePicker.platform.pickFiles(type:type,allowMultiple:false);
       if(result==null||result.files.single.path==null)return;
-      await Share.shareXFiles([XFile(result.files.single.path!)],text:'История из «Эфира»',subject:'История Эфира');
-    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось поделиться историей.')));debugPrint('Story share: $e');}
+      await Share.shareXFiles(
+        [XFile(result.files.single.path!)],
+        text:'История из «Эфира»',
+        subject:'История Эфира',
+      );
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Не удалось выбрать или отправить файл истории.')),
+      );
+      debugPrint('Story share: $e');
+    }
   }
 
   Future<void> _inviteFriend() async {
