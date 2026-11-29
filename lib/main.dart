@@ -47,9 +47,9 @@ class _EfirHomeState extends State<EfirHome>{
   onLoop:()async{loop=loop==LoopMode.off?LoopMode.one:LoopMode.off;await audio.setLoopMode(loop);setState((){});}));
  @override Widget build(BuildContext c){
   final pages=<Widget>[
-   CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,onSearch:()=>open(SearchPage(tracks:tracks,onPlay:play))),
-   PodcastsPage(onEpisode:()=>open(const EpisodePage())),const ShortsPage(),const ChatsPage(),
-   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(const SettingsPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,onPlay:play))),
+   CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,onSearch:()=>open(SearchPage(tracks:tracks,onPlay:play,onTabChanged:switchTab))),
+   PodcastsPage(onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),const ShortsPage(),const ChatsPage(),
+   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(onTabChanged:switchTab)),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,onPlay:play,onTabChanged:switchTab))),
   ];
   return Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
@@ -208,7 +208,8 @@ class PlayerPage extends StatelessWidget{
 
 class PodcastsPage extends StatefulWidget {
   final VoidCallback onEpisode;
-  const PodcastsPage({super.key, required this.onEpisode});
+  final ValueChanged<int> onTabChanged;
+  const PodcastsPage({super.key, required this.onEpisode, required this.onTabChanged});
   @override
   State<PodcastsPage> createState() => _PodcastsPageState();
 }
@@ -470,7 +471,8 @@ class ProfilePage extends StatelessWidget{
  Widget _menu(String i,String t,VoidCallback f)=>InkWell(onTap:f,child:Padding(padding:const EdgeInsets.symmetric(vertical:11,horizontal:3),child:Row(children:[Glyph(i,color:teal,size:16),const SizedBox(width:15),Expanded(child:Text(t,style:const TextStyle(color:ink,fontSize:11))),const Glyph('chevron',color:muted,size:13)])));
 }
 class SettingsPage extends StatelessWidget{
- const SettingsPage({super.key});
+ final ValueChanged<int> onTabChanged;
+ const SettingsPage({super.key,required this.onTabChanged});
  @override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Glyph('back',size:18)),title:const Text('Настройки',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
  body:ListView(padding:const EdgeInsets.fromLTRB(18,8,18,18),children:[
   CardSurface(child:Row(children:[const CircleAvatar(radius:22,backgroundColor:tile,child:Glyph('user',color:teal,size:19)),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Eugeni Che',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),Text('neon_music@mail.com',style:TextStyle(color:muted,fontSize:9))])),const Glyph('chevron',color:muted,size:14)])),
@@ -480,14 +482,14 @@ class SettingsPage extends StatelessWidget{
  Widget _setting(String i,String t,[String? v])=>Padding(padding:const EdgeInsets.symmetric(horizontal:3,vertical:11),child:Row(children:[Glyph(i,color:teal,size:15),const SizedBox(width:13),Expanded(child:Text(t,style:const TextStyle(color:ink,fontSize:10))),if(v!=null)Text(v,style:const TextStyle(color:muted,fontSize:9)),const SizedBox(width:8),const Glyph('chevron',color:muted,size:12)]));
 }
 class PlaylistsPage extends StatelessWidget{
- final List<Track> tracks;final ValueChanged<int> onPlay;const PlaylistsPage({super.key,required this.tracks,required this.onPlay});
+ final List<Track> tracks;final ValueChanged<int> onPlay;final ValueChanged<int> onTabChanged;const PlaylistsPage({super.key,required this.tracks,required this.onPlay,required this.onTabChanged});
  static const names=['Любимая музыка','Для тренировок','Вечерний плейлист','Дорога','Спокойствие'],counts=['128 треков','64 трека','87 треков','52 трека','41 трек'],images=['assets/chill_morning.jpg','assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/electronic.jpg','assets/chill_morning.jpg'];
  @override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Glyph('back',size:18)),title:const Text('Мои плейлисты',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),actions:const [Padding(padding:EdgeInsets.only(right:17),child:Glyph('plus',color:teal,size:18)),Padding(padding:EdgeInsets.only(right:17),child:Glyph('search',size:17))]),
  body:ListView(children:[...List.generate(5,(i)=>ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:18,vertical:4),leading:Cover(images[i],size:44,radius:8),title:Text(names[i],style:const TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text(counts[i],style:const TextStyle(color:muted,fontSize:9)),trailing:const Glyph('chevron',color:muted,size:14))),
  const Section('Музыка с телефона'),if(tracks.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Text('Добавьте аудиофайлы через раздел «Музыка».',style:TextStyle(color:muted,fontSize:10))) else ...tracks.asMap().entries.map((e)=>ListTile(dense:true,title:Text(e.value.title,style:const TextStyle(color:ink,fontSize:10)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:const Glyph('play',color:teal,size:15)))),
  ]));
 }
-class SearchPage extends StatefulWidget{final List<Track> tracks;final ValueChanged<int> onPlay;const SearchPage({super.key,required this.tracks,required this.onPlay});@override State<SearchPage> createState()=>_SearchPageState();}
+class SearchPage extends StatefulWidget{final List<Track> tracks;final ValueChanged<int> onPlay;final ValueChanged<int> onTabChanged;const SearchPage({super.key,required this.tracks,required this.onPlay,required this.onTabChanged});@override State<SearchPage> createState()=>_SearchPageState();}
 class _SearchPageState extends State<SearchPage>{
  final input=TextEditingController();static const tags=['Тайны Вселенной','Релакс','Поп-музыка','Подкасты','Хип-хоп','Классика'],recent=['Imagine Dragons','Психология','Для тренировок'];
  @override void dispose(){input.dispose();super.dispose();}
@@ -500,7 +502,8 @@ class _SearchPageState extends State<SearchPage>{
  ]));}
 }
 class EpisodePage extends StatelessWidget{
- const EpisodePage({super.key});
+ final ValueChanged<int> onTabChanged;
+ const EpisodePage({super.key,required this.onTabChanged});
  @override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Glyph('back',size:18)),title:const Text('Выпуск',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
  body:ListView(padding:const EdgeInsets.fromLTRB(20,6,20,20),children:[
   Center(child:Cover('assets/electronic.jpg',size:205,radius:12)),const SizedBox(height:13),
