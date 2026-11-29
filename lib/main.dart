@@ -63,10 +63,22 @@ Future<void> saveAppearance() async {
 
 Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
+ // Initialize the media service before creating AudioPlayer. This order is
+ // required by just_audio_background for its foreground service integration.
+ try {
+  await JustAudioBackground.init(
+   androidNotificationChannelId:'ru.efir.music.playback',
+   androidNotificationChannelName:'Эфир',
+   androidNotificationChannelDescription:'Музыка и подкасты',
+   androidNotificationOngoing:true,
+   androidStopForegroundOnPause:true,
+  );
+ } catch(e) {
+  debugPrint('Audio service initialization failed: $e');
+ }
  efirEqualizer=AndroidEqualizer();
  efirAudioPlayer=AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
  try { final prefs=await SharedPreferences.getInstance(); applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); efirStartTab=(prefs.getInt('efir_start_tab')??0).clamp(0,4).toInt(); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
- try { await JustAudioBackground.init(androidNotificationChannelId:'ru.efir.music.playback',androidNotificationChannelName:'Эфир',androidNotificationChannelDescription:'Музыка и подкасты',androidNotificationOngoing:true,androidStopForegroundOnPause:true).timeout(Duration(seconds:6)); } catch(e){debugPrint('Audio init: $e');}
  await ShorebirdUpdater.initialize(
   navigatorKey: efirNavigatorKey,
   config: const UpdaterConfig(
