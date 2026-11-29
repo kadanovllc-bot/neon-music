@@ -9,7 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:xml/xml.dart';
 
-const _bg=Color(0xFFD8DADB),_surface=Color(0xFFF0F2F3),_tile=Color(0xFFE8ECEE),_ink=Color(0xFF203643),_muted=Color(0xFF788991),_teal=Color(0xFF5B858B);
+Color _bg=Color(0xFFD8DADB),_surface=Color(0xFFF0F2F3),_tile=Color(0xFFE8ECEE),_ink=Color(0xFF203643),_muted=Color(0xFF788991),_teal=Color(0xFF5B858B);
 extension _FirstOrNull<T> on Iterable<T> { T? get firstOrNull => isEmpty ? null : first; }
 
 class PodcastShow {
@@ -27,7 +27,8 @@ class PodcastEpisode {
 
 class PodcastsPage extends StatefulWidget {
  final VoidCallback onEpisode; final ValueChanged<int> onTabChanged; final AudioPlayer audio;
- const PodcastsPage({super.key,required this.onEpisode,required this.onTabChanged,required this.audio});
+ final Color backgroundColor,surfaceColor,tileColor,textColor,mutedColor,accentColor;
+ PodcastsPage({super.key,required this.onEpisode,required this.onTabChanged,required this.audio,required this.backgroundColor,required this.surfaceColor,required this.tileColor,required this.textColor,required this.mutedColor,required this.accentColor});
  @override State<PodcastsPage> createState()=>_PodcastsPageState();
 }
 class _PodcastsPageState extends State<PodcastsPage> {
@@ -39,7 +40,9 @@ class _PodcastsPageState extends State<PodcastsPage> {
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
  bool _loading=false,_auto=false,_wifi=true,_skipSilence=false; int _tab=0; double _speed=1;
  Timer? _sleepTimer; String _sleepLabel='Выкл.';
- @override void initState(){super.initState();_restore();}
+ @override void initState(){super.initState();_applyWidgetPalette();_restore();}
+ @override void didUpdateWidget(covariant PodcastsPage oldWidget){super.didUpdateWidget(oldWidget);_applyWidgetPalette();}
+ void _applyWidgetPalette(){_bg=widget.backgroundColor;_surface=widget.surfaceColor;_tile=widget.tileColor;_ink=widget.textColor;_muted=widget.mutedColor;_teal=widget.accentColor;}
  @override void dispose(){_search.dispose();_sleepTimer?.cancel();super.dispose();}
 
  Future<void> _restore() async {
