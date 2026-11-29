@@ -40,7 +40,7 @@ class _EfirHomeState extends State<EfirHome>{
   if(mounted)setState((){});
  }
  Future<void> toggle() async { if(active==null){await add();return;} if(audio.playing){await audio.pause();}else{await audio.play();} if(mounted)setState((){}); }
- Future<void> skip(int d)=>tracks.isEmpty?Future.value():play(current+d);
+ Future<void> skip(int d)=>tracks.isEmpty?Future<void>.value():play(current+d);
  void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));}
  void player()=>open(PlayerPage(audio:audio,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
   onShuffle:()async{shuffle=!shuffle;await audio.setShuffleModeEnabled(shuffle);setState((){});},
@@ -78,7 +78,7 @@ class _GlyphPainter extends CustomPainter {
    case 'search':canvas.drawCircle(Offset(w*.42,h*.42),w*.27,p);a.moveTo(w*.62,h*.62);a.lineTo(w*.9,h*.9);canvas.drawPath(a,p);break;
    case 'back':a.moveTo(w*.72,h*.14);a.lineTo(w*.3,h*.5);a.lineTo(w*.72,h*.86);canvas.drawPath(a,p);break;
    case 'play':a.moveTo(w*.34,h*.18);a.lineTo(w*.8,h*.5);a.lineTo(w*.34,h*.82);a.close();canvas.drawPath(a,f);break;
-   case 'pause':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.25,h*.18,w*.17,h*.64),const Radius.circular(1)),const Paint()..color=c);canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.58,h*.18,w*.17,h*.64),const Radius.circular(1)),const Paint()..color=c);break;
+   case 'pause':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.25,h*.18,w*.17,h*.64),const Radius.circular(1)),f);canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.58,h*.18,w*.17,h*.64),const Radius.circular(1)),f);break;
    case 'heart':a.moveTo(w*.5,h*.86);a.cubicTo(w*.27,h*.68,w*.08,h*.49,w*.12,h*.3);a.cubicTo(w*.17,h*.08,w*.43,h*.1,w*.5,h*.3);a.cubicTo(w*.63,h*.08,w*.88,h*.1,w*.9,h*.3);a.cubicTo(w*.94,h*.51,w*.7,h*.7,w*.5,h*.86);canvas.drawPath(a,p);break;
    case 'download':a.moveTo(w*.5,h*.12);a.lineTo(w*.5,h*.68);a.moveTo(w*.28,h*.47);a.lineTo(w*.5,h*.7);a.lineTo(w*.72,h*.47);a.moveTo(w*.17,h*.86);a.lineTo(w*.83,h*.86);canvas.drawPath(a,p);break;
    case 'share':for(final o in [Offset(w*.76,h*.2),Offset(w*.24,h*.5),Offset(w*.76,h*.8)])canvas.drawCircle(o,w*.1,p);a.moveTo(w*.34,h*.45);a.lineTo(w*.65,h*.25);a.moveTo(w*.34,h*.55);a.lineTo(w*.65,h*.75);canvas.drawPath(a,p);break;
@@ -183,7 +183,7 @@ class PlayerPage extends StatelessWidget{
      Center(child:Text(track?.title??'Bequem_-_Sit_Back...',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700))),
      const SizedBox(height:3),const Center(child:Text('Локальный файл',style:TextStyle(color:muted,fontSize:10))),const SizedBox(height:12),
      StreamBuilder<Duration>(stream:audio.positionStream,builder:(c,s){
-      final pos=s.data??Duration.zero,dur=audio.duration??Duration.zero,max=dur.inMilliseconds.toDouble();
+      final pos=s.data??Duration.zero;final dur=audio.duration??Duration.zero;final max=dur.inMilliseconds.toDouble();
       final v=max<=0?0.0:pos.inMilliseconds.clamp(0,dur.inMilliseconds).toDouble();
       return Column(children:[
        SliderTheme(data:SliderTheme.of(c).copyWith(trackHeight:2,thumbShape:const RoundSliderThumbShape(enabledThumbRadius:3.5),overlayShape:const RoundSliderOverlayShape(overlayRadius:8)),child:Slider(value:v,max:max<=0?1:max,onChanged:max<=0?null:(x)=>audio.seek(Duration(milliseconds:x.round())),activeColor:teal,inactiveColor:line)),
