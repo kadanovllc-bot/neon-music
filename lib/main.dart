@@ -799,7 +799,7 @@ class _ShortsPageState extends State<ShortsPage>{
      InkWell(onTap:(){replyTarget=null;refresh((){});},child:Icon(Icons.close,color:muted,size:15)),
     ])),
     Row(children:[
-     Expanded(child:TextField(controller:input,minLines:1,maxLines:3,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:replyTarget==null?'Написать комментарий...':'Написать ответ...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(20),borderSide:BorderSide.none)))),
+     Expanded(child:TextField(controller:input,autofocus:true,minLines:1,maxLines:3,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:replyTarget==null?'Написать комментарий...':'Написать ответ...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(20),borderSide:BorderSide.none)))),
      const SizedBox(width:5),
      IconButton(onPressed:(){final target=replyTarget;_addComment(input,parent:target,refresh:refresh);if(target!=null)replyTarget=null;},icon:Glyph('send',color:teal,size:18)),
     ]),
@@ -829,7 +829,7 @@ class _ShortsPageState extends State<ShortsPage>{
   final controller=TextEditingController();
   await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(16,16,16,MediaQuery.of(sheet).viewInsets.bottom+16),child:Column(mainAxisSize:MainAxisSize.min,children:[
    TextField(controller:controller,autofocus:true,style:TextStyle(color:ink,fontSize:12),decoration:InputDecoration(hintText:'Поиск по описанию Shorts',hintStyle:TextStyle(color:muted,fontSize:10),prefixIcon:Icon(Icons.search,color:teal))),
-   SizedBox(height:10),FilledButton(onPressed:(){final q=controller.text.trim().toLowerCase();Navigator.pop(sheet);if(q.isNotEmpty){final found=List.generate(_count,(i)=>i).where((i)=>(i>=images.length?'моё видео':captions[i]).toLowerCase().contains(q)).firstOrNull;if(found!=null)_changeIndex(found);else ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ничего не найдено')));}},child:Text('Найти')),
+   SizedBox(height:10),FilledButton(onPressed:(){final q=controller.text.trim().toLowerCase();Navigator.pop(sheet);if(q.isNotEmpty){final matches=List.generate(_count,(i)=>i).where((i)=>(i>=images.length?'моё видео':captions[i]).toLowerCase().contains(q)).toList();if(matches.isNotEmpty)_changeIndex(matches.first);else ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ничего не найдено')));}},child:Text('Найти')),
   ]))));
   controller.dispose();
  }
@@ -863,12 +863,15 @@ class _ShortsPageState extends State<ShortsPage>{
    _topButton(shortsMuted?Icons.volume_off_rounded:Icons.volume_up_rounded,shortsMuted?'Включить звук':'Выключить звук',_toggleSound),
    SizedBox(width:5),
    _topButton(Icons.add_rounded,'Добавить видео',_pickVideo),
+   SizedBox(width:5),
+   _topButton(Icons.tune_rounded,'Настройки Shorts',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ShortsSettingsPage()))),
   ])),
   Positioned(right:12,bottom:105,child:Column(children:[
    _social('heart',liked.contains(index)?'Нравится':'Лайк',()=>setState(()=>liked.contains(index)?liked.remove(index):liked.add(index)),liked.contains(index)),
    _social('chat',(comments[index]?.fold<int>(0,(n,item)=>n+1+((item['replies'] as List?)?.length??0))??0).toString()+' комм.',_showComments,false),
    _social('share','Поделиться',_share,false),
    _social('download',saved.contains(index)?'Сохранено':'Сохранить',_save,saved.contains(index)),
+   _social('music','Аудио',_showAudioInfo,false),
   ])),
   Positioned(left:18,bottom:23,right:68,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    InkWell(onTap:_openCreator,borderRadius:BorderRadius.circular(20),child:Padding(padding:EdgeInsets.symmetric(vertical:5,horizontal:2),child:Row(mainAxisSize:MainAxisSize.min,children:[CircleAvatar(radius:13,backgroundColor:Colors.white,child:Icon(Icons.person,color:teal,size:16)),SizedBox(width:7),Text(_isVideo?'Автор видео  ·  Открыть канал':'Эфир  ·  Открыть канал',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),Icon(Icons.chevron_right,color:Colors.white,size:15)]))),SizedBox(height:5),
@@ -1259,7 +1262,6 @@ class _ChatsPageState extends State<ChatsPage> {
                 IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedChats,icon:Icon(Icons.delete_outline,color:Colors.redAccent,size:21)),
                 PopupMenuButton<String>(onSelected:(v){if(v=='all')setState(()=>selectedChats.addAll(visibleChats));if(v=='unread')_setSelectedRead(false);if(v=='clear')_clearSelectedHistories();},itemBuilder:(_)=>[PopupMenuItem(value:'all',child:Text('Выбрать все')),PopupMenuItem(value:'unread',child:Text('Отметить непрочитанным')),PopupMenuItem(value:'clear',child:Text('Очистить историю'))]),
               ]else ...[
-                IconButton(tooltip:'Поделиться историей',onPressed:_shareStory,icon:Icon(Icons.add_circle_outline_rounded,color:teal,size:23)),
                 IconButton(tooltip:'Создать группу',onPressed:_createGroup,icon:Icon(Icons.group_add_outlined,color:teal,size:22)),
               ],
             ])),
