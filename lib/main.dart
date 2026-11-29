@@ -134,7 +134,7 @@ class EfirApp extends StatelessWidget {
  @override Widget build(BuildContext c)=>AnimatedBuilder(animation:themeRevision,builder:(context,_)=>
   MaterialApp(navigatorKey:efirNavigatorKey,title:'Эфир',debugShowCheckedModeBanner:false,
    theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:Colors.transparent,colorScheme:ColorScheme.fromSeed(seedColor:teal,brightness:selectedTheme==1?Brightness.dark:Brightness.light),visualDensity:VisualDensity(horizontal:.4,vertical:.4),fontFamily:'Roboto'),
-   builder:(context,child){final media=MediaQuery.of(context);return Stack(fit:StackFit.expand,children:[ColoredBox(color:bg),if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())Image.file(File(wallpaperPath!),fit:BoxFit.cover),if(wallpaperPath!=null)ColoredBox(color:bg.withOpacity(wallpaperDim)),MediaQuery(data:media.copyWith(textScaler:TextScaler.linear(interfaceTextScale)),child:child??SizedBox.shrink())]);},
+   builder:(context,child){final media=MediaQuery.of(context);return Stack(fit:StackFit.expand,children:[ColoredBox(color:bg),if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())Image.file(File(wallpaperPath!),fit:BoxFit.cover),if(wallpaperPath!=null)ColoredBox(color:bg.withOpacity(wallpaperDim)),MediaQuery(data:media.copyWith(textScaler:TextScaler.linear(interfaceTextScale)),child:child??Container())]);},
    home:SplashGate()));
  }
 class SplashGate extends StatefulWidget {
