@@ -31,7 +31,6 @@ jobs:
           from pathlib import Path
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
-          text = text.replace('android:name=".MainActivity"', 'android:name="com.ryanheise.audioservice.AudioServiceActivity"')
           if 'xmlns:tools=' not in text:
               text = text.replace('xmlns:android="http://schemas.android.com/apk/res/android"', 'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"', 1)
           permissions = [
@@ -62,6 +61,28 @@ jobs:
           if 'com.ryanheise.audioservice.AudioService"' not in text:
               text = text.replace('</application>', components + chr(10) + '    </application>', 1)
           manifest.write_text(text)
+          kotlin = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
+          kotlin.parent.mkdir(parents=True, exist_ok=True)
+          kotlin.write_text("""package com.example.neon_music
+
+import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : AudioServiceActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ru.efir/app")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "moveTaskToBack") {
+                    result.success(moveTaskToBack(true))
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+}
+""")
           gradle = Path("android/app/build.gradle.kts")
           if gradle.exists():
               g = gradle.read_text().replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
