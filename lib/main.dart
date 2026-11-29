@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path_provider/path_provider.dart';
 
 Color bg=Color(0xFFD8DADB), surface=Color(0xFFF0F2F3), tile=Color(0xFFE8ECEE);
 Color ink=Color(0xFF203643), muted=Color(0xFF788991), teal=Color(0xFF5B858B), line=Color(0xFFD0D6D9);
@@ -581,7 +582,13 @@ class _SettingsPageState extends State<SettingsPage>{
   Future<void> chooseWallpaper() async {
     final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false);
     if(result==null||result.files.single.path==null)return;
-    setState(()=>wallpaperPath=result.files.single.path);
+    final source=File(result.files.single.path!);
+    final directory=await getApplicationDocumentsDirectory();
+    final folder=Directory('${directory.path}/wallpapers');
+    await folder.create(recursive:true);
+    final ext=source.path.contains('.')?source.path.substring(source.path.lastIndexOf('.')):'.jpg';
+    final saved=await source.copy('${folder.path}/efir_wallpaper$ext');
+    setState(()=>wallpaperPath=saved.path);
     await saveAppearance();
   }
   Future<void> setSleepTimer(Duration? duration) async {
