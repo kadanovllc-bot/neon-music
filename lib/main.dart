@@ -1890,7 +1890,7 @@ class _SettingsPageState extends State<SettingsPage>{
   Widget _slider(String title,String value,double v,double min,double max,ValueChanged<double> onChanged){
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600))),Text(value,style:TextStyle(color:muted,fontSize:9))]),
-      Slider(value:v.clamp(min,max),min:min,max:max,onChanged:onChanged,activeColor:teal,inactiveColor:line),
+      Slider(value:v.clamp(min,max).toDouble(),min:min,max:max,onChanged:onChanged,activeColor:teal,inactiveColor:line),
     ]);
   }
   @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки и оформление',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
