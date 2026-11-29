@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,9 @@ double wallpaperDim=0.28;
 double interfaceTextScale=1.0;
 double cardCornerRadius=12.0;
 Timer? efirSleepTimer;
+String catalogHeroTitle='Лучшая музыка\\nдля тебя';
+bool showCatalogGenres=true, showCatalogPlaylists=true, showCatalogLocalMusic=true;
+const String efirRemoteConfigUrl='https://raw.githubusercontent.com/kadanovllc-bot/neon-music/main/config/efir_remote_config.json';
 String efirSleepLabel='Выключен';
 int selectedTheme=0, selectedAccent=0;
 const themeNames=['Soft Graphite','Midnight','Warm Sand','Forest','Silver Mist','Dark Slate'];
@@ -52,7 +56,36 @@ Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
  try { final prefs=await SharedPreferences.getInstance(); applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
  try { await JustAudioBackground.init(androidNotificationChannelId:'ru.efir.music.playback',androidNotificationChannelName:'Эфир',androidNotificationChannelDescription:'Музыка и подкасты',androidNotificationOngoing:true,androidStopForegroundOnPause:true).timeout(Duration(seconds:6)); } catch(e){debugPrint('Audio init: $e');}
+ await loadEfirRemoteConfig();
  runApp(EfirApp());
+}
+Future<void> loadEfirRemoteConfig() async {
+ final prefs=await SharedPreferences.getInstance();
+ try {
+  final client=HttpClient()..connectionTimeout=const Duration(seconds:4);
+  final request=await client.getUrl(Uri.parse(efirRemoteConfigUrl));
+  final response=await request.close().timeout(const Duration(seconds:5));
+  if(response.statusCode==200){
+   final body=await response.transform(utf8.decoder).join();
+   final data=jsonDecode(body) as Map<String,dynamic>;
+   if(!prefs.containsKey('editor_hero_title') && data['heroTitle'] is String) catalogHeroTitle=data['heroTitle'];
+   if(!prefs.containsKey('editor_genres') && data['showGenres'] is bool) showCatalogGenres=data['showGenres'];
+   if(!prefs.containsKey('editor_playlists') && data['showPlaylists'] is bool) showCatalogPlaylists=data['showPlaylists'];
+   if(!prefs.containsKey('editor_local_music') && data['showLocalMusic'] is bool) showCatalogLocalMusic=data['showLocalMusic'];
+  }
+  client.close(force:true);
+ } catch(e){debugPrint('Эфир remote config: $e');}
+ catalogHeroTitle=prefs.getString('editor_hero_title')??catalogHeroTitle;
+ showCatalogGenres=prefs.getBool('editor_genres')??showCatalogGenres;
+ showCatalogPlaylists=prefs.getBool('editor_playlists')??showCatalogPlaylists;
+ showCatalogLocalMusic=prefs.getBool('editor_local_music')??showCatalogLocalMusic;
+}
+Future<void> saveEditorConfig() async {
+ final p=await SharedPreferences.getInstance();
+ await p.setString('editor_hero_title',catalogHeroTitle);
+ await p.setBool('editor_genres',showCatalogGenres);
+ await p.setBool('editor_playlists',showCatalogPlaylists);
+ await p.setBool('editor_local_music',showCatalogLocalMusic);
 }
 class Track { final String title,path; Track(this.title,this.path); }
 class EfirApp extends StatelessWidget {
@@ -242,20 +275,20 @@ class CatalogPage extends StatelessWidget{
   Padding(padding:EdgeInsets.symmetric(horizontal:17),child:GestureDetector(onTap:onPlayer,child:ClipRRect(borderRadius:BorderRadius.circular(12),child:SizedBox(height:153,child:Stack(fit:StackFit.expand,children:[
    Image.asset('assets/deep_vibes.jpg',fit:BoxFit.cover),
    DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0x990D2028)]))),
-   Positioned(left:13,bottom:12,child:Text('Лучшая музыка\nдля тебя',style:TextStyle(color:Colors.white,fontSize:14,height:1.12,fontWeight:FontWeight.w700))),
+   Positioned(left:13,bottom:12,child:Text(catalogHeroTitle,style:TextStyle(color:Colors.white,fontSize:14,height:1.12,fontWeight:FontWeight.w700))),
    Positioned(right:10,bottom:10,child:Container(width:25,height:25,decoration:BoxDecoration(color:Color(0xFFF7F8F8),shape:BoxShape.circle),child:Center(child:Glyph('play',color:teal,size:11)))),
   ]))))),
-  Section('Жанры',right:'Все ›'),
-  Padding(padding:EdgeInsets.symmetric(horizontal:17),child:LayoutBuilder(builder:(c,b)=>Wrap(spacing:7,runSpacing:7,children:[
+  if(showCatalogGenres) Section('Жанры',right:'Все ›'),
+  if(showCatalogGenres) Padding(padding:EdgeInsets.symmetric(horizontal:17),child:LayoutBuilder(builder:(c,b)=>Wrap(spacing:7,runSpacing:7,children:[
    _genre('Поп','music',b.maxWidth),_genre('Рок','eq',b.maxWidth),_genre('Электроника','eq',b.maxWidth),_genre('Хип-хоп','music',b.maxWidth),_genre('Джаз','music',b.maxWidth),_genre('Relax','eq',b.maxWidth),
   ]))),
-  Section('Плейлисты',right:'Все ›'),
-  Padding(padding:EdgeInsets.symmetric(horizontal:17),child:Row(children:[
+  if(showCatalogPlaylists) Section('Плейлисты',right:'Все ›'),
+  if(showCatalogPlaylists) Padding(padding:EdgeInsets.symmetric(horizontal:17),child:Row(children:[
    Expanded(child:_playlist('Top-100','Эфир','assets/mountain_cover.jpg',onPlayer)),SizedBox(width:8),Expanded(child:_playlist('Dreamer','NEON MUSIC','assets/chill_morning.jpg',onPlayer)),
   ])),
-  Section('Моя музыка'),
-  if(tracks.isEmpty)Padding(padding:EdgeInsets.fromLTRB(17,0,17,12),child:CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Glyph('music',color:teal),title:Text('Добавить музыку с телефона',style:TextStyle(fontSize:11,color:ink)),trailing:TextButton(onPressed:onAdd,child:Text('Выбрать',style:TextStyle(fontSize:10,color:teal))))))
-  else ...tracks.asMap().entries.map((e)=>ListTile(dense:true,contentPadding:EdgeInsets.symmetric(horizontal:18),leading:Cover('assets/mountain_cover.jpg',size:39),title:Text(e.value.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,color:ink,fontWeight:FontWeight.w600)),subtitle:Text('Локальный файл',style:TextStyle(fontSize:9,color:muted)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:Glyph('play',color:teal,size:16)))),
+  if(showCatalogLocalMusic) Section('Моя музыка'),
+  if(showCatalogLocalMusic && tracks.isEmpty)Padding(padding:EdgeInsets.fromLTRB(17,0,17,12),child:CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Glyph('music',color:teal),title:Text('Добавить музыку с телефона',style:TextStyle(fontSize:11,color:ink)),trailing:TextButton(onPressed:onAdd,child:Text('Выбрать',style:TextStyle(fontSize:10,color:teal))))))
+  else if(showCatalogLocalMusic) ...tracks.asMap().entries.map((e)=>ListTile(dense:true,contentPadding:EdgeInsets.symmetric(horizontal:18),leading:Cover('assets/mountain_cover.jpg',size:39),title:Text(e.value.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,color:ink,fontWeight:FontWeight.w600)),subtitle:Text('Локальный файл',style:TextStyle(fontSize:9,color:muted)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:Glyph('play',color:teal,size:16)))),
   SizedBox(height:10),
  ]);
  Widget _genre(String label,String glyph,double width)=>Container(width:(width-14)/3,height:47,decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(10)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(glyph,color:teal,size:14),SizedBox(height:3),Text(label,style:TextStyle(color:ink,fontSize:9))]));
@@ -659,6 +692,8 @@ class _SettingsPageState extends State<SettingsPage>{
     _slider('Размер текста','${(interfaceTextScale*100).round()}%',interfaceTextScale,.85,1.3,(v)async{setState(()=>interfaceTextScale=v);await saveAppearance();}),
     _slider('Скругление карточек','${cardCornerRadius.round()} px',cardCornerRadius,4,24,(v)async{setState(()=>cardCornerRadius=v);await saveAppearance();}),
    ])),
+   Section('РЕДАКТОР ПРИЛОЖЕНИЯ'),
+   CardSurface(child:ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('settings',color:teal,size:18),title:Text('Открыть редактор',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Каталог, блоки и названия',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const EfirEditorPage())))),
    Section('ВОСПРОИЗВЕДЕНИЕ'),
    CardSurface(child:Column(children:[
     ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('eq',color:teal,size:17),title:Text('Громкость плеера',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Отдельная настройка громкости музыки',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13),onTap:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Громкость',style:TextStyle(color:ink,fontSize:14)),content:StreamBuilder<double>(stream:widget.audio.volumeStream,builder:(context,snapshot)=>Slider(value:(snapshot.data??1).clamp(0,1).toDouble(),onChanged:(v)=>widget.audio.setVolume(v),activeColor:teal,inactiveColor:line)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Готово',style:TextStyle(color:teal)))]))),
@@ -668,6 +703,39 @@ class _SettingsPageState extends State<SettingsPage>{
    SizedBox(height:12),OutlinedButton.icon(onPressed:resetAppearance,icon:Glyph('check',color:teal,size:15),label:Text('Сбросить оформление',style:TextStyle(color:teal,fontSize:10))),
    SizedBox(height:8),Text('Тема, обои, размер текста и скругления сохраняются на устройстве и применяются ко всем экранам.',style:TextStyle(color:muted,fontSize:10,height:1.45))
   ]),bottomNavigationBar:BottomBar(index:4,onChange:widget.onTabChanged));
+}
+class EfirEditorPage extends StatefulWidget {
+ const EfirEditorPage({super.key});
+ @override State<EfirEditorPage> createState()=>_EfirEditorPageState();
+}
+class _EfirEditorPageState extends State<EfirEditorPage>{
+ final titleController=TextEditingController();
+ @override void initState(){super.initState();titleController.text=catalogHeroTitle.replaceAll('\\n',' ');}
+ @override void dispose(){titleController.dispose();super.dispose();}
+ Future<void> save() async {
+  catalogHeroTitle=titleController.text.trim().isEmpty?'Лучшая музыка\\nдля тебя':titleController.text.trim();
+  await saveEditorConfig();
+  if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Изменения сохранены на устройстве')));
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(context),icon:Glyph('back',size:18)),title:Text('Редактор приложения',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:const EdgeInsets.fromLTRB(18,8,18,24),children:[
+   CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text('Главная карточка каталога',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)),
+    const SizedBox(height:9),
+    TextField(controller:titleController,maxLines:2,decoration:InputDecoration(labelText:'Текст на обложке',labelStyle:TextStyle(color:muted,fontSize:10)),style:TextStyle(color:ink,fontSize:12)),
+   ])),
+   Section('ВИДИМОСТЬ БЛОКОВ КАТАЛОГА'),
+   CardSurface(child:Column(children:[
+    SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text('Жанры',style:TextStyle(color:ink,fontSize:11)),value:showCatalogGenres,activeColor:teal,onChanged:(v)=>setState(()=>showCatalogGenres=v)),
+    Divider(color:line,height:1),
+    SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text('Плейлисты',style:TextStyle(color:ink,fontSize:11)),value:showCatalogPlaylists,activeColor:teal,onChanged:(v)=>setState(()=>showCatalogPlaylists=v)),
+    Divider(color:line,height:1),
+    SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text('Моя музыка',style:TextStyle(color:ink,fontSize:11)),value:showCatalogLocalMusic,activeColor:teal,onChanged:(v)=>setState(()=>showCatalogLocalMusic=v)),
+   ])),
+   const SizedBox(height:12),
+   FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:teal),onPressed:save,icon:const Icon(Icons.save_outlined,size:16),label:const Text('Сохранить изменения')),
+  ]));
 }
 class PlaylistsPage extends StatelessWidget{
  final List<Track> tracks;final ValueChanged<int> onPlay;final ValueChanged<int> onTabChanged;PlaylistsPage({super.key,required this.tracks,required this.onPlay,required this.onTabChanged});
