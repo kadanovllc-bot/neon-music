@@ -1,4 +1,4 @@
-name: Build NEON MUSIC APK
+name: Build Эфир APK
 
 on:
   push:
@@ -28,77 +28,62 @@ jobs:
         run: |
           unzip -q NEON_MUSIC_with_APK_build.zip -d project
           PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
+          test -n "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
 
-      - name: Build APK
+      - name: Prepare Android project
         run: |
           cd "$PROJECT_DIR"
-
           flutter create --platforms=android --project-name neon_music .
-
           python3 - <<'PY'
           from pathlib import Path
           import re
-
           p = Path("android/app/build.gradle.kts")
           if not p.exists():
               p = Path("android/app/build.gradle")
-
           if not p.exists():
               raise SystemExit("Gradle file not found")
-
           s = p.read_text()
-
-          s, count = re.subn(
-              r'compileSdk\s*=\s*[^ \n]+',
-              'compileSdk = 36',
-              s
-          )
-
+          s, count = re.subn(r'compileSdk\s*=\s*[^\s]+', 'compileSdk = 36', s, count=1)
           if count == 0:
-              s, count = re.subn(
-                  r'compileSdkVersion\s+[^ \n]+',
-                  'compileSdkVersion 36',
-                  s
-              )
-
+              s, count = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
           if count == 0:
               raise SystemExit("App compileSdk setting not found")
-
           p.write_text(s)
-          print("APP COMPILE SDK SET TO 36")
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          if manifest.exists():
+              m = manifest.read_text()
+              m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
+              manifest.write_text(m)
           PY
 
+      - name: Resolve dependencies
+        run: |
+          cd "$PROJECT_DIR"
           flutter pub get
-
           python3 - <<'PY'
           from pathlib import Path
           import re
-
           cache = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
-          changed = 0
-
           for p in cache.glob("*/android/build.gradle*"):
-              s = p.read_text()
-              new = re.sub(
-                  r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)([^\s;]+)',
-                  r'\g<1>36',
-                  s
-              )
-              if new != s:
-                  p.write_text(new)
-                  changed += 1
-                  print("UPDATED:", p)
-
-          print("PLUGIN FILES UPDATED:", changed)
+              try:
+                  content = p.read_text()
+              except UnicodeDecodeError:
+                  continue
+              updated = re.sub(r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)[^\s;]+', r'\g<1>36', content)
+              if updated != content:
+                  p.write_text(updated)
           PY
 
+      - name: Build release APK
+        run: |
+          cd "$PROJECT_DIR"
           flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NEON-MUSIC-APK
+          name: Efir-Android-APK
           path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
