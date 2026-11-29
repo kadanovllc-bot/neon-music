@@ -8,14 +8,14 @@ Color bg=Color(0xFFD8DADB), surface=Color(0xFFF0F2F3), tile=Color(0xFFE8ECEE);
 Color ink=Color(0xFF203643), muted=Color(0xFF788991), teal=Color(0xFF5B858B), line=Color(0xFFD0D6D9);
 final ValueNotifier<int> themeRevision=ValueNotifier<int>(0);
 int selectedTheme=0, selectedAccent=0;
-themeNames=['Soft Graphite','Midnight','Warm Sand','Forest'];
-themePalettes=[
+const themeNames=['Soft Graphite','Midnight','Warm Sand','Forest'];
+const themePalettes=[
  [Color(0xFFD8DADB),Color(0xFFF0F2F3),Color(0xFFE8ECEE),Color(0xFF203643),Color(0xFF788991),Color(0xFFD0D6D9)],
  [Color(0xFF171D22),Color(0xFF242D34),Color(0xFF303B43),Color(0xFFE8EFF2),Color(0xFFA8B5BC),Color(0xFF3B4850)],
  [Color(0xFFE8E0D5),Color(0xFFF7F2EA),Color(0xFFEDE4D8),Color(0xFF40372F),Color(0xFF897C70),Color(0xFFD9CFC2)],
  [Color(0xFFDCE5DF),Color(0xFFF0F5F1),Color(0xFFE3ECE5),Color(0xFF263B30),Color(0xFF71877A),Color(0xFFCCD9D0)]
 ];
-accentColors=[Color(0xFF5B858B),Color(0xFF4F86C6),Color(0xFFB36B83),Color(0xFFB27B43),Color(0xFF648D62),Color(0xFF8A72B0)];
+const accentColors=[Color(0xFF5B858B),Color(0xFF4F86C6),Color(0xFFB36B83),Color(0xFFB27B43),Color(0xFF648D62),Color(0xFF8A72B0)];
 void applyPalette(int theme,int accent){
  selectedTheme=theme.clamp(0,themePalettes.length-1);
  selectedAccent=accent.clamp(0,accentColors.length-1);
