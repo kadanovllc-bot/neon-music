@@ -46,18 +46,7 @@ jobs:
           EOF
 
           if ! grep -q 'shorebird.yaml' "$PROJECT_DIR/pubspec.yaml"; then
-            python3 - "$PROJECT_DIR/pubspec.yaml" <<'PY'
-          import sys
-          from pathlib import Path
-          p = Path(sys.argv[1])
-          s = p.read_text()
-          marker = "  assets:\\n"
-          if marker not in s:
-              s = s.replace("flutter:\\n  uses-material-design:", "flutter:\\n  assets:\\n    - shorebird.yaml\\n  uses-material-design:")
-          else:
-              s = s.replace(marker, marker + "    - shorebird.yaml\\n", 1)
-          p.write_text(s)
-          PY
+            sed -i '/^  assets:$/a\\    - shorebird.yaml' "$PROJECT_DIR/pubspec.yaml"
           fi
 
           cp "$PROJECT_DIR/shorebird.yaml" "$GITHUB_WORKSPACE/shorebird.yaml"
