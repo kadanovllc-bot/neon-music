@@ -520,7 +520,7 @@ class _ShortsPageState extends State<ShortsPage>{
  int index=0;
  bool shortsMuted=true, seekingForward=false, seekingBackward=false;
  final liked=<int>{},saved=<int>{};
- final comments=<int,List<String>>{};
+ final comments=<int,List<Map<String,dynamic>>>{};
  final List<String> videoPaths=[];
  VideoPlayerController? _video;
  Timer? _seekTimer;
@@ -533,8 +533,60 @@ class _ShortsPageState extends State<ShortsPage>{
  Future<void> _restoreVideos() async{
   final prefs=await SharedPreferences.getInstance();
   final paths=prefs.getStringList('efir_shorts_local_videos_v1')??[];
+  final rawComments=prefs.getString('efir_shorts_comments_v2');
+  if(rawComments!=null){
+   try{
+    final decoded=jsonDecode(rawComments) as Map<String,dynamic>;
+    for(final entry in decoded.entries){
+     final key=int.tryParse(entry.key);
+     if(key!=null&&entry.value is List){
+      comments[key]=List<Map<String,dynamic>>.from((entry.value as List).map((v)=>Map<String,dynamic>.from(v as Map)));
+     }
+    }
+   }catch(e){debugPrint('Shorts comments restore: $e');}
+  }
   if(!mounted)return;
   setState(()=>videoPaths.addAll(paths.where((p)=>File(p).existsSync())));
+ }
+ Future<void> _saveComments() async{
+  try{
+   final prefs=await SharedPreferences.getInstance();
+   await prefs.setString('efir_shorts_comments_v2',jsonEncode(comments.map((k,v)=>MapEntry(k.toString(),v))));
+  }catch(e){debugPrint('Shorts comments save: $e');}
+ }
+ String _commentTime(dynamic value){
+  final date=DateTime.tryParse(value?.toString()??'');
+  if(date==null)return '';
+  final diff=DateTime.now().difference(date);
+  if(diff.inSeconds<60)return 'только что';
+  if(diff.inMinutes<60)return '${diff.inMinutes} мин. назад';
+  if(diff.inHours<24)return '${diff.inHours} ч. назад';
+  if(diff.inDays<7)return '${diff.inDays} дн. назад';
+  final local=date.toLocal();
+  return '${local.day.toString().padLeft(2,'0')}.${local.month.toString().padLeft(2,'0')}.${local.year}';
+ }
+ void _voteComment(Map<String,dynamic> item,String vote){
+  final currentVote=(item['vote']??'').toString();
+  item['vote']=currentVote==vote?'':vote;
+  _saveComments();
+ }
+ void _addComment(TextEditingController input,{Map<String,dynamic>? parent,required StateSetter refresh}){
+  final value=input.text.trim();
+  if(value.isEmpty)return;
+  final item=<String,dynamic>{
+   'id':DateTime.now().microsecondsSinceEpoch.toString(),
+   'text':value,
+   'time':DateTime.now().toIso8601String(),
+   'likes':0,'dislikes':0,'vote':'',
+   'replies':<Map<String,dynamic>>[],
+  };
+  setState((){
+   if(parent==null){comments.putIfAbsent(index,()=>[]).add(item);}
+   else{(parent['replies'] as List).add(item);}
+  });
+  input.clear();
+  _saveComments();
+  refresh((){});
  }
  Future<void> _pickVideo() async{
   try{
@@ -610,12 +662,62 @@ class _ShortsPageState extends State<ShortsPage>{
  }
  Future<void> _showComments() async {
   final input=TextEditingController();
-  await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>StatefulBuilder(builder:(context,refresh)=>Padding(padding:EdgeInsets.fromLTRB(16,14,16,MediaQuery.of(context).viewInsets.bottom+14),child:Column(mainAxisSize:MainAxisSize.min,children:[
-   Text('Комментарии',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
-   SizedBox(height:10),
-   ...((comments[index]??['Пока нет комментариев. Будь первым!']).map((v)=>ListTile(dense:true,leading:CircleAvatar(radius:14,backgroundColor:tile,child:Glyph('user',color:teal,size:13)),title:Text(v,style:TextStyle(color:ink,fontSize:10))))),
-   Row(children:[Expanded(child:TextField(controller:input,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:'Написать комментарий...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,isDense:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(20),borderSide:BorderSide.none)))),IconButton(onPressed:(){final v=input.text.trim();if(v.isNotEmpty){setState(()=>comments.putIfAbsent(index,()=>[]).add(v));input.clear();refresh((){});}},icon:Glyph('send',color:teal,size:17))])
-  ]))));
+  Map<String,dynamic>? replyTarget;
+  await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>StatefulBuilder(builder:(context,refresh){
+   final list=comments[index]??<Map<String,dynamic>>[];
+   Widget voteButton(Map<String,dynamic> item,String vote,IconData icon){
+    final selected=(item['vote']??'')==vote;
+    final count=(item[vote=='like'?'likes':'dislikes'] as num?)?.toInt()??0;
+    return InkWell(onTap:(){_voteComment(item,vote);refresh((){});},borderRadius:BorderRadius.circular(14),child:Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:5),child:Row(mainAxisSize:MainAxisSize.min,children:[
+     Icon(icon,size:14,color:selected?teal:muted),const SizedBox(width:4),Text('$count',style:TextStyle(color:selected?teal:muted,fontSize:9))
+    ])));
+   }
+   Widget commentTile(Map<String,dynamic> item,{bool isReply=false}){
+    final replies=List<Map<String,dynamic>>.from((item['replies'] as List? ?? const []).map((v)=>Map<String,dynamic>.from(v as Map)));
+    return Padding(padding:EdgeInsets.only(left:isReply?34:0,bottom:12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      CircleAvatar(radius:isReply?12:15,backgroundColor:tile,child:Glyph('user',color:teal,size:isReply?11:13)),
+      const SizedBox(width:9),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Row(children:[
+        Text(isReply?'Участник':'Автор',style:TextStyle(color:ink,fontSize:9,fontWeight:FontWeight.w700)),
+        const SizedBox(width:7),
+        Text(_commentTime(item['time']),style:TextStyle(color:muted,fontSize:8)),
+       ]),
+       const SizedBox(height:4),
+       Text((item['text']??'').toString(),style:TextStyle(color:ink,fontSize:10,height:1.35)),
+       const SizedBox(height:4),
+       Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:2,children:[
+        voteButton(item,'like',Icons.thumb_up_alt_outlined),
+        voteButton(item,'dislike',Icons.thumb_down_alt_outlined),
+        if(!isReply)TextButton(onPressed:(){replyTarget=item;input.clear();refresh((){});},style:TextButton.styleFrom(minimumSize:Size.zero,padding:const EdgeInsets.symmetric(horizontal:7,vertical:5),tapTargetSize:MaterialTapTargetSize.shrinkWrap),child:Text('Ответить',style:TextStyle(color:teal,fontSize:9))),
+       ]),
+      ])),
+     ]),
+     if(replies.isNotEmpty)...[
+      const SizedBox(height:4),
+      ...replies.map((reply)=>commentTile(reply,isReply:true)),
+     ],
+    ]));
+   }
+   return SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(16,14,16,MediaQuery.of(context).viewInsets.bottom+12),child:SizedBox(height:MediaQuery.of(context).size.height*.72,child:Column(children:[
+    Row(children:[
+     Expanded(child:Text('Комментарии · ${list.length}',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),
+     IconButton(onPressed:()=>Navigator.pop(sheet),icon:Icon(Icons.close,color:muted,size:18)),
+    ]),
+    Divider(color:line,height:1),
+    Expanded(child:list.isEmpty?Center(child:Text('Пока нет комментариев. Будь первым!',style:TextStyle(color:muted,fontSize:10))):ListView(padding:const EdgeInsets.only(top:12),children:list.map((item)=>commentTile(item)).toList())),
+    if(replyTarget!=null)Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(10)),child:Row(children:[
+     Expanded(child:Text('Ответ для: ${(replyTarget!['text']??'').toString()}',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:muted,fontSize:9))),
+     InkWell(onTap:(){replyTarget=null;refresh((){});},child:Icon(Icons.close,color:muted,size:15)),
+    ])),
+    Row(children:[
+     Expanded(child:TextField(controller:input,minLines:1,maxLines:3,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:replyTarget==null?'Написать комментарий...':'Написать ответ...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(20),borderSide:BorderSide.none)))),
+     const SizedBox(width:5),
+     IconButton(onPressed:(){final target=replyTarget;_addComment(input,parent:target,refresh:refresh);if(target!=null)replyTarget=null;},icon:Glyph('send',color:teal,size:18)),
+    ]),
+   ]))));
+  }));
   input.dispose();
  }
  Future<void> _share() async {
@@ -643,7 +745,7 @@ class _ShortsPageState extends State<ShortsPage>{
   ])),
   Positioned(right:12,bottom:105,child:Column(children:[
    _social('heart',liked.contains(index)?'Нравится':'Лайк',()=>setState(()=>liked.contains(index)?liked.remove(index):liked.add(index)),liked.contains(index)),
-   _social('chat',(comments[index]?.length??0).toString()+' комм.',_showComments,false),
+   _social('chat',(comments[index]?.fold<int>(0,(n,item)=>n+1+((item['replies'] as List?)?.length??0))??0).toString()+' комм.',_showComments,false),
    _social('share','Поделиться',_share,false),
    _social('download',saved.contains(index)?'Сохранено':'Сохранить',_save,saved.contains(index)),
   ])),
