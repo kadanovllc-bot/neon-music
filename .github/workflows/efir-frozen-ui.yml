@@ -32,6 +32,7 @@ jobs:
           unzip -q EFIR_restored_source.zip -d project
           cp lib/main.dart project/lib/main.dart
           cp lib/podcasts.dart project/lib/podcasts.dart
+          cp lib/music_catalog.dart project/lib/music_catalog.dart
           cp pubspec.yaml project/pubspec.yaml
           cp shorebird.yaml project/shorebird.yaml
           PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
