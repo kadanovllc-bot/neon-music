@@ -487,7 +487,7 @@ class PlaylistsPage extends StatelessWidget{
  @override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:bg,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:const Glyph('back',size:18)),title:const Text('Мои плейлисты',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),actions:const [Padding(padding:EdgeInsets.only(right:17),child:Glyph('plus',color:teal,size:18)),Padding(padding:EdgeInsets.only(right:17),child:Glyph('search',size:17))]),
  body:ListView(children:[...List.generate(5,(i)=>ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:18,vertical:4),leading:Cover(images[i],size:44,radius:8),title:Text(names[i],style:const TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text(counts[i],style:const TextStyle(color:muted,fontSize:9)),trailing:const Glyph('chevron',color:muted,size:14))),
  const Section('Музыка с телефона'),if(tracks.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Text('Добавьте аудиофайлы через раздел «Музыка».',style:TextStyle(color:muted,fontSize:10))) else ...tracks.asMap().entries.map((e)=>ListTile(dense:true,title:Text(e.value.title,style:const TextStyle(color:ink,fontSize:10)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:const Glyph('play',color:teal,size:15)))),
- ]));
+ ]),bottomNavigationBar:BottomBar(index:4,onChange:onTabChanged));
 }
 class SearchPage extends StatefulWidget{final List<Track> tracks;final ValueChanged<int> onPlay;final ValueChanged<int> onTabChanged;const SearchPage({super.key,required this.tracks,required this.onPlay,required this.onTabChanged});@override State<SearchPage> createState()=>_SearchPageState();}
 class _SearchPageState extends State<SearchPage>{
@@ -499,7 +499,7 @@ class _SearchPageState extends State<SearchPage>{
   TextField(controller:input,onChanged:(_)=>setState((){}),style:const TextStyle(color:ink,fontSize:11),decoration:InputDecoration(prefixIcon:const Padding(padding:EdgeInsets.all(12),child:Glyph('search',color:muted,size:15)),hintText:'Исполнитель, трек, подкаст...',hintStyle:const TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,contentPadding:EdgeInsets.zero,border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide.none))),
   if(q.isEmpty)...[const Section('Популярные запросы'),Wrap(spacing:6,runSpacing:6,children:tags.map((s)=>Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:7),decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(18)),child:Text(s,style:const TextStyle(color:ink,fontSize:9)))).toList()),const Section('Недавние'),...recent.map((s)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:const Glyph('clock',color:muted,size:15),title:Text(s,style:const TextStyle(color:ink,fontSize:10)),trailing:const Glyph('chevron',color:muted,size:12)))]
   else ...found.map((e)=>ListTile(dense:true,title:Text(e.value.title,style:const TextStyle(color:ink,fontSize:11)),trailing:GestureDetector(onTap:()=>widget.onPlay(e.key),child:const Glyph('play',color:teal,size:15)))),
- ]));}
+ ]),bottomNavigationBar:BottomBar(index:0,onChange:widget.onTabChanged));}
 }
 class EpisodePage extends StatelessWidget{
  final ValueChanged<int> onTabChanged;
@@ -512,5 +512,5 @@ class EpisodePage extends StatelessWidget{
   const SizedBox(height:15),const Center(child:Glyph('pause',color:teal,size:34)),const SizedBox(height:16),
   const Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Glyph('heart',color:muted,size:17),Glyph('download',color:muted,size:17),Glyph('settings',color:muted,size:17),Glyph('share',color:muted,size:17),Glyph('list',color:muted,size:17)]),
   const Section('Описание'),const Text('Как технологии меняют нашу жизнь? Разбираемся в главных трендах будущего вместе с экспертами.',style:TextStyle(color:muted,fontSize:10,height:1.55)),
- ]));
+ ]),bottomNavigationBar:BottomBar(index:1,onChange:onTabChanged));
 }
