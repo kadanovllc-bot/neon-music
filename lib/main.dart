@@ -13,6 +13,7 @@ import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 import 'podcasts.dart';
+import 'music_catalog.dart';
 
 final GlobalKey<NavigatorState> efirNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -181,6 +182,7 @@ class _SplashGateState extends State<SplashGate> {
 class EfirHome extends StatefulWidget { EfirHome({super.key}); @override State<EfirHome> createState()=>_EfirHomeState(); }
 class _EfirHomeState extends State<EfirHome>{
  final audio=efirAudioPlayer; final tracks=<Track>[]; final favorites=<String>{};
+ final musicCatalog=MusicCatalogRepository();
  final playlists=<String,List<String>>{}; final recentHistory=<String>[];
  int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
  Timer? _persistTimer;
@@ -321,7 +323,7 @@ class _EfirHomeState extends State<EfirHome>{
   onEqualizer:()=>open(EqualizerPage(equalizer:efirEqualizer))));
  @override Widget build(BuildContext c){
   final pages=<Widget>[
-   CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
+   CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
    PodcastsPage(onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),ShortsPage(),ChatsPage(),
    ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
@@ -413,8 +415,8 @@ class BottomBar extends StatelessWidget{
  @override Widget build(BuildContext c)=>Container(height:58.3,decoration:BoxDecoration(color:surface,border:Border(top:BorderSide(color:line,width:.7))),child:Row(children:List.generate(5,(i)=>Expanded(child:InkWell(onTap:()=>onChange(i),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(icons[i],size:16,color:index==i?teal:muted),SizedBox(height:3),Text(labels[i],style:TextStyle(fontSize:8.5,color:index==i?teal:muted))]))))));
 }
 class CatalogPage extends StatelessWidget{
- final List<Track> tracks;final VoidCallback onAdd,onPlayer,onSearch,onShowMiniPlayer;final ValueChanged<int> onPlay;final bool miniPlayerHidden;
- CatalogPage({super.key,required this.tracks,required this.onAdd,required this.onPlayer,required this.onSearch,required this.onPlay,required this.miniPlayerHidden,required this.onShowMiniPlayer});
+ final List<Track> tracks;final int onlineSourceCount;final VoidCallback onAdd,onPlayer,onSearch,onShowMiniPlayer;final ValueChanged<int> onPlay;final bool miniPlayerHidden;
+ CatalogPage({super.key,required this.tracks,required this.onlineSourceCount,required this.onAdd,required this.onPlayer,required this.onSearch,required this.onPlay,required this.miniPlayerHidden,required this.onShowMiniPlayer});
  @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.zero,children:[
   Header('Эфир',search:onSearch),
   if(miniPlayerHidden)Padding(padding:EdgeInsets.fromLTRB(18,0,18,8),child:Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:onShowMiniPlayer,icon:Glyph('music',color:teal,size:14),label:Text('Сейчас играет · показать плеер',style:TextStyle(color:teal,fontSize:10))))),
@@ -424,6 +426,13 @@ class CatalogPage extends StatelessWidget{
    Positioned(left:13,bottom:12,child:Text(catalogHeroTitle,style:TextStyle(color:Colors.white,fontSize:14,height:1.12,fontWeight:FontWeight.w700))),
    Positioned(right:10,bottom:10,child:Container(width:25,height:25,decoration:BoxDecoration(color:Color(0xFFF7F8F8),shape:BoxShape.circle),child:Center(child:Glyph('play',color:teal,size:11)))),
   ]))))),
+  Section('Онлайн-каталог'),
+  Padding(padding:EdgeInsets.symmetric(horizontal:17),child:CardSurface(padding:EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:teal.withOpacity(.12),borderRadius:BorderRadius.circular(10)),child:Center(child:Glyph('music',color:teal,size:19))),SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Каталог Эфира',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),Text('Подборки, новые релизы, альбомы и исполнители',style:TextStyle(color:muted,fontSize:9))]))]),
+   SizedBox(height:10),Container(height:1,color:line),SizedBox(height:9),
+   Row(children:[Glyph('cloud',color:muted,size:14),SizedBox(width:7),Expanded(child:Text('Собственный каталог: источник ещё не настроен',style:TextStyle(color:muted,fontSize:9))),Text('Ожидает',style:TextStyle(color:muted,fontSize:8,fontWeight:FontWeight.w700))]),
+   SizedBox(height:7),Row(children:[Glyph('headphones',color:muted,size:14),SizedBox(width:7),Expanded(child:Text('Сторонние сервисы: подключено $onlineSourceCount',style:TextStyle(color:muted,fontSize:9))),Text('Ожидает',style:TextStyle(color:muted,fontSize:8,fontWeight:FontWeight.w700))]),
+  ]))),
   if(showCatalogGenres) Section('Жанры',right:'Все ›'),
   if(showCatalogGenres) Padding(padding:EdgeInsets.symmetric(horizontal:17),child:LayoutBuilder(builder:(c,b)=>Wrap(spacing:7,runSpacing:7,children:[
    _genre('Поп','music',b.maxWidth),_genre('Рок','eq',b.maxWidth),_genre('Электроника','eq',b.maxWidth),_genre('Хип-хоп','music',b.maxWidth),_genre('Джаз','music',b.maxWidth),_genre('Relax','eq',b.maxWidth),
@@ -432,9 +441,9 @@ class CatalogPage extends StatelessWidget{
   if(showCatalogPlaylists) Padding(padding:EdgeInsets.symmetric(horizontal:17),child:Row(children:[
    Expanded(child:_playlist('Top-100','Эфир','assets/mountain_cover.jpg',onPlayer)),SizedBox(width:8),Expanded(child:_playlist('Dreamer','NEON MUSIC','assets/chill_morning.jpg',onPlayer)),
   ])),
-  if(showCatalogLocalMusic) Section('Моя музыка'),
-  if(showCatalogLocalMusic && tracks.isEmpty)Padding(padding:EdgeInsets.fromLTRB(17,0,17,12),child:CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Glyph('music',color:teal),title:Text('Добавить музыку с телефона',style:TextStyle(fontSize:11,color:ink)),trailing:TextButton(onPressed:onAdd,child:Text('Выбрать',style:TextStyle(fontSize:10,color:teal))))))
-  else if(showCatalogLocalMusic) ...tracks.asMap().entries.map((e)=>ListTile(dense:true,contentPadding:EdgeInsets.symmetric(horizontal:18),leading:Cover('assets/mountain_cover.jpg',size:39),title:Text(e.value.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,color:ink,fontWeight:FontWeight.w600)),subtitle:Text('Локальный файл',style:TextStyle(fontSize:9,color:muted)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:Glyph('play',color:teal,size:16)))),
+  if(showCatalogLocalMusic) Section('Музыка с телефона'),
+  if(showCatalogLocalMusic && tracks.isEmpty)Padding(padding:EdgeInsets.fromLTRB(17,0,17,12),child:CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Glyph('music',color:teal),title:Text('Музыка с телефона',style:TextStyle(fontSize:11,color:ink)),subtitle:Text('Файлы хранятся отдельно внутри приложения',style:TextStyle(fontSize:9,color:muted)),trailing:TextButton(onPressed:onAdd,child:Text('Добавить',style:TextStyle(fontSize:10,color:teal))))))
+  else if(showCatalogLocalMusic)Padding(padding:EdgeInsets.symmetric(horizontal:17),child:CardSurface(padding:EdgeInsets.symmetric(vertical:4),child:Column(children:tracks.asMap().entries.map((e)=>ListTile(dense:true,contentPadding:EdgeInsets.symmetric(horizontal:7),leading:Cover('assets/mountain_cover.jpg',size:39),title:Text(e.value.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,color:ink,fontWeight:FontWeight.w600)),subtitle:Text('Файл телефона · локальная библиотека',style:TextStyle(fontSize:9,color:muted)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:Glyph('play',color:teal,size:16)))).toList()))),
   SizedBox(height:10),
  ]);
  Widget _genre(String label,String glyph,double width)=>Container(width:(width-14)/3,height:47,decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(10)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(glyph,color:teal,size:14),SizedBox(height:3),Text(label,style:TextStyle(color:ink,fontSize:9))]));
