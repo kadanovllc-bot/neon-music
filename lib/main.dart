@@ -610,6 +610,9 @@ class _ShortsPageState extends State<ShortsPage>{
  Future<void> _restoreVideos() async{
   final prefs=await SharedPreferences.getInstance();
   final paths=prefs.getStringList('efir_shorts_local_videos_v1')??[];
+  liked.addAll((prefs.getStringList('efir_shorts_liked_v1')??[]).map((v)=>int.tryParse(v)).whereType<int>());
+  saved.addAll((prefs.getStringList('efir_shorts_saved_v1')??[]).map((v)=>int.tryParse(v)).whereType<int>());
+  viewed.addAll((prefs.getStringList('efir_shorts_viewed_v1')??[]).map((v)=>int.tryParse(v)).whereType<int>());
   final rawComments=prefs.getString('efir_shorts_comments_v2');
   if(rawComments!=null){
    try{
@@ -702,6 +705,7 @@ class _ShortsPageState extends State<ShortsPage>{
   if(old!=null){await old.pause();await old.dispose();}
   if(!mounted)return;
   setState(()=>{index=normalized;viewed.add(normalized);});
+  unawaited(_saveShortsState());
   if(index>=images.length){
    final path=videoPaths[index-images.length];
    final controller=VideoPlayerController.file(File(path));
@@ -710,7 +714,9 @@ class _ShortsPageState extends State<ShortsPage>{
     await controller.initialize();
     await controller.setLooping(true);
     await controller.setVolume(shortsMuted?0:1);
-    if(mounted&&identical(_video,controller)){await controller.play();setState((){});}
+    final prefs=await SharedPreferences.getInstance();
+    final autoplay=prefs.getBool('efir_shorts_autoplay')??true;
+    if(autoplay&&mounted&&identical(_video,controller)){await controller.play();setState((){});}
    }catch(e){
     if(identical(_video,controller)){_video=null;await controller.dispose();}
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось воспроизвести видео: $e')));
@@ -748,6 +754,8 @@ class _ShortsPageState extends State<ShortsPage>{
   }
  }
  Future<void> _showComments() async {
+  final prefs=await SharedPreferences.getInstance();
+  if(!(prefs.getBool('efir_shorts_comments')??true)){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Комментарии отключены в настройках Shorts.')));return;}
   final input=TextEditingController();
   Map<String,dynamic>? replyTarget;
   await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>StatefulBuilder(builder:(context,refresh){
@@ -811,10 +819,15 @@ class _ShortsPageState extends State<ShortsPage>{
   await Navigator.push(context,MaterialPageRoute(builder:(_)=>EfirShortsCreatorPage(name:_isVideo?'Автор видео':'Эфир',description:_isVideo?'Автор локальной публикации':'Официальный канал Эфира')));
  }
  Future<void> _showAudioInfo() async {
+  if(_isVideo){
+   try{final path=videoPaths[index-images.length];await efirAudioPlayer.setAudioSource(AudioSource.uri(Uri.file(path),tag:MediaItem(id:path,title:'Звук из Shorts',artist:'Эфир',album:'Shorts')));await efirAudioPlayer.play();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Звук видео запущен в аудиоплеере.')));}
+   catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось извлечь звуковую дорожку этого видео.')));debugPrint('Shorts audio: $e');}
+   return;
+  }
   await showModalBottomSheet<void>(context:context,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(c)=>SafeArea(child:Padding(padding:EdgeInsets.all(18),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
    Text('Аудиодорожка',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
-   SizedBox(height:8),Text(_isVideo?'Используется звук исходного локального видео.':'Аудио подборки Эфира.',style:TextStyle(color:muted,fontSize:11)),
-   SizedBox(height:12),Text('Публикация аудио в общую музыкальную библиотеку станет доступна после подключения серверного каталога.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
+   SizedBox(height:8),Text('У этого демонстрационного ролика нет отдельного аудиофайла.',style:TextStyle(color:muted,fontSize:11)),
+   SizedBox(height:12),Text('Для привязки музыки к роликам потребуется подключить каталог аудиодорожек.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
   ]))));
  }
  Future<void> _showCollection(String title,Set<int> values) async {
@@ -834,11 +847,13 @@ class _ShortsPageState extends State<ShortsPage>{
   controller.dispose();
  }
  Future<void> _share() async {
-  await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: ${_caption.replaceAll('\n',' ')}'));
-  if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Текст публикации скопирован')));
+  try{if(_isVideo){await Share.shareXFiles([XFile(videoPaths[index-images.length])],text:'Эфир — Shorts: ${_caption.replaceAll('\\n',' ')}');}else{await Share.share('Эфир — Shorts: ${_caption.replaceAll('\\n',' ')}');}}
+  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть меню отправки.')));}
  }
+ Future<void> _saveShortsState()async{final p=await SharedPreferences.getInstance();await p.setStringList('efir_shorts_liked_v1',liked.map((v)=>v.toString()).toList());await p.setStringList('efir_shorts_saved_v1',saved.map((v)=>v.toString()).toList());await p.setStringList('efir_shorts_viewed_v1',viewed.map((v)=>v.toString()).toList());}
  void _save(){
   setState(()=>saved.contains(index)?saved.remove(index):saved.add(index));
+  unawaited(_saveShortsState());
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(saved.contains(index)?'Добавлено в сохранённое':'Удалено из сохранённого')));
  }
  @override void dispose(){_stopSeeking();_video?.dispose();super.dispose();}
@@ -867,7 +882,7 @@ class _ShortsPageState extends State<ShortsPage>{
    _topButton(Icons.tune_rounded,'Настройки Shorts',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ShortsSettingsPage()))),
   ])),
   Positioned(right:12,bottom:105,child:Column(children:[
-   _social('heart',liked.contains(index)?'Нравится':'Лайк',()=>setState(()=>liked.contains(index)?liked.remove(index):liked.add(index)),liked.contains(index)),
+   _social('heart',liked.contains(index)?'Нравится':'Лайк',(){setState(()=>liked.contains(index)?liked.remove(index):liked.add(index));unawaited(_saveShortsState());},liked.contains(index)),
    _social('chat',(comments[index]?.fold<int>(0,(n,item)=>n+1+((item['replies'] as List?)?.length??0))??0).toString()+' комм.',_showComments,false),
    _social('share','Поделиться',_share,false),
    _social('download',saved.contains(index)?'Сохранено':'Сохранить',_save,saved.contains(index)),
