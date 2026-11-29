@@ -175,6 +175,7 @@ class _SplashGateState extends State<SplashGate> {
 class EfirHome extends StatefulWidget { EfirHome({super.key}); @override State<EfirHome> createState()=>_EfirHomeState(); }
 class _EfirHomeState extends State<EfirHome>{
  final audio=AudioPlayer(handleInterruptions:true); final tracks=<Track>[]; final favorites=<String>{};
+ final playlists=<String,List<String>>{}; final recentHistory=<String>[];
  int tab=0,current=0; bool shuffle=false; LoopMode loop=LoopMode.off;
  Timer? _persistTimer;
  StreamSubscription<int?>? _indexSubscription;
@@ -198,13 +199,16 @@ class _EfirHomeState extends State<EfirHome>{
    final paths=(p.getStringList('efir_track_paths')??[]).where((path)=>File(path).existsSync()).toList();
    tracks.addAll(paths.map((path)=>Track(path.split(Platform.pathSeparator).last,path)));
    favorites.addAll(p.getStringList('efir_favorites')??[]);
+   final savedPlaylists=p.getString('efir_playlists_v1');
+   if(savedPlaylists!=null){final decoded=jsonDecode(savedPlaylists) as Map<String,dynamic>;playlists.addAll(decoded.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
+   recentHistory.addAll(p.getStringList('efir_recent_history')??[]);
    shuffle=p.getBool('efir_shuffle')??false;
    loop=(p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off;
    if(tracks.isNotEmpty){
     current=(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
     final source=ConcatenatingAudioSource(children:tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList());
     await audio.setAudioSource(source,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
-    await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop); await audio.setSpeed(prefs.getDouble('efir_playback_speed')??1.0);
+    await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop); await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
    }
   } catch(e){debugPrint('Library restore: $e');}
   if(mounted)setState((){});
@@ -269,7 +273,7 @@ class _EfirHomeState extends State<EfirHome>{
   }
  }
  Future<void> play(int i) async {
-  if(tracks.isEmpty)return; current=(i+tracks.length)%tracks.length; setState((){});
+  if(tracks.isEmpty)return; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
   try {
    final source=ConcatenatingAudioSource(children:tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList());
    await audio.setAudioSource(source,initialIndex:current); await audio.setShuffleModeEnabled(shuffle); await audio.setLoopMode(loop); await audio.play(); _schedulePlaybackSave();
@@ -279,14 +283,16 @@ class _EfirHomeState extends State<EfirHome>{
  Future<void> toggle() async { if(active==null){await add();return;} if(audio.playing){await audio.pause();}else{await audio.play();} if(mounted)setState((){}); }
  Future<void> skip(int d)=>tracks.isEmpty?Future<void>.value():play(current+d);
  void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));unawaited(_persistLibrary());}
+ Future<void> createPlaylist(String name) async {final n=name.trim();if(n.isEmpty||playlists.containsKey(n))return;playlists[n]=[];await _persistLibrary();if(mounted)setState((){});}
+ Future<void> addToPlaylist(String name,int index) async {if(index<0||index>=tracks.length)return;final path=tracks[index].path;final list=playlists.putIfAbsent(name,()=>[]);if(!list.contains(path))list.add(path);await _persistLibrary();if(mounted){setState((){});ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Добавлено в «$name»')));}}
  void player()=>open(PlayerPage(audio:audio,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
   onShuffle:()async{shuffle=!shuffle;await audio.setShuffleModeEnabled(shuffle);await _persistLibrary();setState((){});},
   onLoop:()async{loop=loop==LoopMode.one?LoopMode.off:LoopMode.one;await audio.setLoopMode(loop);await _persistLibrary();setState((){});}));
  @override Widget build(BuildContext c){
   final pages=<Widget>[
-   CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,onSearch:()=>open(SearchPage(tracks:tracks,onPlay:play,onTabChanged:switchTab))),
+   CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
    PodcastsPage(onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),ShortsPage(),ChatsPage(),
-   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,onPlay:play,onTabChanged:switchTab))),
+   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
   return Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
@@ -1292,24 +1298,39 @@ class _EfirEditorPageState extends State<EfirEditorPage>{
    FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:teal),onPressed:save,icon:const Icon(Icons.save_outlined,size:16),label:const Text('Сохранить изменения')),
   ]));
 }
-class PlaylistsPage extends StatelessWidget{
- final List<Track> tracks;final ValueChanged<int> onPlay;final ValueChanged<int> onTabChanged;PlaylistsPage({super.key,required this.tracks,required this.onPlay,required this.onTabChanged});
- static const names=['Любимая музыка','Для тренировок','Вечерний плейлист','Дорога','Спокойствие'],counts=['128 треков','64 трека','87 треков','52 трека','41 трек'],images=['assets/chill_morning.jpg','assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/electronic.jpg','assets/chill_morning.jpg'];
- @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Мои плейлисты',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),actions:[Padding(padding:EdgeInsets.only(right:17),child:Glyph('plus',color:teal,size:18)),Padding(padding:EdgeInsets.only(right:17),child:Glyph('search',size:17))]),
- body:ListView(children:[...List.generate(5,(i)=>ListTile(contentPadding:EdgeInsets.symmetric(horizontal:18,vertical:4),leading:Cover(images[i],size:44,radius:8),title:Text(names[i],style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text(counts[i],style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14))),
- Section('Музыка с телефона'),if(tracks.isEmpty)Padding(padding:EdgeInsets.all(18),child:Text('Добавьте аудиофайлы через раздел «Музыка».',style:TextStyle(color:muted,fontSize:10))) else ...tracks.asMap().entries.map((e)=>ListTile(dense:true,title:Text(e.value.title,style:TextStyle(color:ink,fontSize:10)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:Glyph('play',color:teal,size:15)))),
- ]),bottomNavigationBar:BottomBar(index:4,onChange:onTabChanged));
+class PlaylistsPage extends StatefulWidget{
+ final List<Track> tracks;final Map<String,List<String>> playlists;final ValueChanged<int> onPlay;final ValueChanged<String> onCreate;final void Function(String,int) onAddTrack;final ValueChanged<int> onTabChanged;
+ PlaylistsPage({super.key,required this.tracks,required this.playlists,required this.onPlay,required this.onCreate,required this.onAddTrack,required this.onTabChanged});
+ @override State<PlaylistsPage> createState()=>_PlaylistsPageState();
 }
-class SearchPage extends StatefulWidget{final List<Track> tracks;final ValueChanged<int> onPlay;final ValueChanged<int> onTabChanged;SearchPage({super.key,required this.tracks,required this.onPlay,required this.onTabChanged});@override State<SearchPage> createState()=>_SearchPageState();}
+class _PlaylistsPageState extends State<PlaylistsPage>{
+ String? selected;
+ Future<void> _newPlaylist() async {final input=TextEditingController();final name=await showDialog<String>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Новый плейлист',style:TextStyle(color:ink,fontSize:14)),content:TextField(controller:input,autofocus:true,style:TextStyle(color:ink,fontSize:12),decoration:InputDecoration(hintText:'Название плейлиста',hintStyle:TextStyle(color:muted,fontSize:10))),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,input.text.trim()),child:Text('Создать',style:TextStyle(color:teal)))]));input.dispose();if(name!=null&&name.trim().isNotEmpty){widget.onCreate(name);setState(()=>selected=name.trim());}}
+ Future<void> _addTrack() async {final name=selected;if(name==null)return;await showModalBottomSheet<void>(context:context,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(d)=>SafeArea(child:SizedBox(height:MediaQuery.of(context).size.height*.65,child:Column(children:[Padding(padding:EdgeInsets.all(16),child:Text('Добавить трек',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),Expanded(child:ListView.builder(itemCount:widget.tracks.length,itemBuilder:(c,i){final t=widget.tracks[i];final exists=(widget.playlists[name]??[]).contains(t.path);return ListTile(dense:true,title:Text(t.title,style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Локальная музыка',style:TextStyle(color:muted,fontSize:9)),trailing:Icon(exists?Icons.check_circle:Icons.add_circle_outline,color:exists?teal:muted,size:19),onTap:exists?null:(){widget.onAddTrack(name,i);Navigator.pop(d);});}))]))));}
+ @override Widget build(BuildContext c){final name=selected;final paths=name==null?const <String>[]:(widget.playlists[name]??const <String>[]);final items=paths.map((p)=>widget.tracks.indexWhere((t)=>t.path==p)).where((i)=>i>=0).toList();
+ return Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>name==null?Navigator.pop(c):setState(()=>selected=null),icon:Glyph('back',size:18)),title:Text(name??'Мои плейлисты',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),actions:[if(name!=null)IconButton(onPressed:_addTrack,icon:Glyph('plus',color:teal,size:18)) else IconButton(onPressed:_newPlaylist,icon:Glyph('plus',color:teal,size:18))]),
+ body:name==null?ListView(padding:EdgeInsets.all(16),children:[
+ if(widget.playlists.isEmpty)CardSurface(child:Padding(padding:EdgeInsets.all(18),child:Column(children:[Glyph('list',color:teal,size:28),SizedBox(height:8),Text('Создай первый плейлист',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)),SizedBox(height:4),Text('Собирай музыку под настроение, поездку или тренировку.',textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:10)),TextButton(onPressed:_newPlaylist,child:Text('Создать плейлист',style:TextStyle(color:teal,fontSize:10)))]))),
+ ...widget.playlists.entries.map((e)=>ListTile(contentPadding:EdgeInsets.symmetric(horizontal:4,vertical:4),leading:Cover('assets/chill_morning.jpg',size:48,radius:8),title:Text(e.key,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text('${e.value.length} треков',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>setState(()=>selected=e.key))),
+ Section('Музыка с телефона'),if(widget.tracks.isEmpty)Padding(padding:EdgeInsets.all(18),child:Text('Добавьте аудиофайлы через раздел «Музыка».',style:TextStyle(color:muted,fontSize:10))) else ...widget.tracks.asMap().entries.map((e)=>ListTile(dense:true,title:Text(e.value.title,style:TextStyle(color:ink,fontSize:10)),trailing:GestureDetector(onTap:()=>widget.onPlay(e.key),child:Glyph('play',color:teal,size:15)))),
+ ]):ListView(padding:EdgeInsets.all(16),children:[Row(children:[Expanded(child:Text('${items.length} треков',style:TextStyle(color:muted,fontSize:10))),TextButton(onPressed:_addTrack,child:Text('Добавить музыку',style:TextStyle(color:teal,fontSize:10)))]),if(items.isEmpty)Padding(padding:EdgeInsets.all(20),child:Text('Плейлист пока пуст. Добавь в него свои треки.',style:TextStyle(color:muted,fontSize:10))) else ...items.map((i)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Cover('assets/mountain_cover.jpg',size:38),title:Text(widget.tracks[i].title,style:TextStyle(color:ink,fontSize:10)),trailing:GestureDetector(onTap:()=>widget.onPlay(i),child:Glyph('play',color:teal,size:15))))]),
+ bottomNavigationBar:BottomBar(index:4,onChange:widget.onTabChanged));}
+}
+class SearchPage extends StatefulWidget{final List<Track> tracks;final Set<String> favorites;final List<String> recentHistory;final ValueChanged<int> onPlay;final ValueChanged<int> onTabChanged;SearchPage({super.key,required this.tracks,required this.favorites,required this.recentHistory,required this.onPlay,required this.onTabChanged});@override State<SearchPage> createState()=>_SearchPageState();}
 class _SearchPageState extends State<SearchPage>{
- final input=TextEditingController();static const tags=['Тайны Вселенной','Релакс','Поп-музыка','Подкасты','Хип-хоп','Классика'],recent=['Imagine Dragons','Психология','Для тренировок'];
+ final input=TextEditingController();static const tags=['Поп','Рок','Электроника','Хип-хоп','Джаз','Relax'];
  @override void dispose(){input.dispose();super.dispose();}
- @override Widget build(BuildContext c){final q=input.text.toLowerCase();final found=widget.tracks.asMap().entries.where((e)=>e.value.title.toLowerCase().contains(q)).toList();
- return Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Поиск',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+ @override Widget build(BuildContext c){final q=input.text.trim().toLowerCase();final found=widget.tracks.asMap().entries.where((e)=>e.value.title.toLowerCase().contains(q)).toList();final recent=widget.recentHistory.map((p)=>widget.tracks.indexWhere((t)=>t.path==p)).where((i)=>i>=0).toList();
+ return Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Поиск музыки',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
  body:ListView(padding:EdgeInsets.all(18),children:[
-  TextField(controller:input,onChanged:(_)=>setState((){}),style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(prefixIcon:Padding(padding:EdgeInsets.all(12),child:Glyph('search',color:muted,size:15)),hintText:'Исполнитель, трек, подкаст...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,contentPadding:EdgeInsets.zero,border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide.none))),
-  if(q.isEmpty)...[Section('Популярные запросы'),Wrap(spacing:6,runSpacing:6,children:tags.map((s)=>Container(padding:EdgeInsets.symmetric(horizontal:11,vertical:7),decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(18)),child:Text(s,style:TextStyle(color:ink,fontSize:9)))).toList()),Section('Недавние'),...recent.map((s)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('clock',color:muted,size:15),title:Text(s,style:TextStyle(color:ink,fontSize:10)),trailing:Glyph('chevron',color:muted,size:12)))]
-  else ...found.map((e)=>ListTile(dense:true,title:Text(e.value.title,style:TextStyle(color:ink,fontSize:11)),trailing:GestureDetector(onTap:()=>widget.onPlay(e.key),child:Glyph('play',color:teal,size:15)))),
+ TextField(controller:input,onChanged:(_)=>setState((){}),style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(prefixIcon:Padding(padding:EdgeInsets.all(12),child:Glyph('search',color:muted,size:15)),suffixIcon:input.text.isEmpty?null:IconButton(onPressed:(){input.clear();setState((){});},icon:Icon(Icons.close,color:muted,size:16)),hintText:'Трек или исполнитель...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,contentPadding:EdgeInsets.zero,border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide.none))),
+ if(q.isEmpty)...[
+ Section('Жанры'),Wrap(spacing:7,runSpacing:7,children:tags.map((s)=>ActionChip(label:Text(s,style:TextStyle(color:ink,fontSize:9)),backgroundColor:tile,side:BorderSide.none,onPressed:(){input.text=s;setState((){});})).toList()),
+ Section('Недавно слушали'),if(recent.isEmpty)Padding(padding:EdgeInsets.all(12),child:Text('История появится после первых прослушиваний.',style:TextStyle(color:muted,fontSize:10))) else ...recent.take(12).map((i)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Cover('assets/chill_morning.jpg',size:38),title:Text(widget.tracks[i].title,style:TextStyle(color:ink,fontSize:10)),subtitle:Text('Недавно прослушано',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('play',color:teal,size:15),onTap:()=>widget.onPlay(i))),
+ Section('Избранное'),if(widget.favorites.isEmpty)Text('Добавляй любимые треки сердечком в плеере.',style:TextStyle(color:muted,fontSize:10)) else ...widget.tracks.asMap().entries.where((e)=>widget.favorites.contains(e.value.path)).take(8).map((e)=>ListTile(dense:true,title:Text(e.value.title,style:TextStyle(color:ink,fontSize:10)),trailing:Glyph('heart',color:teal,size:14),onTap:()=>widget.onPlay(e.key))),
+ ] else ...[
+ Section('Результаты поиска'),if(found.isEmpty)Padding(padding:EdgeInsets.all(12),child:Text('Ничего не найдено в локальной библиотеке.',style:TextStyle(color:muted,fontSize:10))) else ...found.map((e)=>ListTile(dense:true,leading:Cover('assets/mountain_cover.jpg',size:38),title:Text(e.value.title,style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Локальный файл',style:TextStyle(color:muted,fontSize:9)),trailing:GestureDetector(onTap:()=>widget.onPlay(e.key),child:Glyph('play',color:teal,size:15)),onTap:()=>widget.onPlay(e.key))),
+ ]
  ]),bottomNavigationBar:BottomBar(index:0,onChange:widget.onTabChanged));}
 }
 class EpisodePage extends StatelessWidget{
