@@ -344,7 +344,7 @@ class _EfirHomeState extends State<EfirHome>{
   final pages=<Widget>[
    CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
    PodcastsPage(audio:audio,onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),ShortsPage(),ChatsPage(),
-   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
+   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onAccountSettings:()=>open(const EfirAccountSecurityHubPage()),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onAuthors:()=>open(const EfirBusinessCenterPage(kind:EfirBusinessKind.author)),onCompanies:()=>open(const EfirBusinessCenterPage(kind:EfirBusinessKind.company)),onFinance:()=>open(const EfirFinanceCenterPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
   return WillPopScope(onWillPop:() async { try { await efirPlatformChannel.invokeMethod<bool>('moveTaskToBack'); } catch(e) { debugPrint('Move app to background failed; keeping the app open: $e'); } return false; },child:Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
@@ -1680,8 +1680,8 @@ class _ChatPageState2 extends State<ChatPage> {
 
 class ProfilePage extends StatelessWidget{
  final int trackCount,favoriteCount;
- final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio;
- ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio});
+ final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio,onAccountSettings,onAuthors,onCompanies,onFinance;
+ ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio,required this.onAccountSettings,required this.onAuthors,required this.onCompanies,required this.onFinance});
  @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.fromLTRB(18,12,18,24),children:[
   Center(child:ClipOval(child:Cover('assets/mountain_cover.jpg',size:76,radius:50))),SizedBox(height:8),
   Center(child:Text('Eugeni Che',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),Center(child:Text('● В сети',style:TextStyle(color:teal,fontSize:9))),
@@ -1694,22 +1694,18 @@ class ProfilePage extends StatelessWidget{
   _menu('music','Моя музыка',onStudio),
   _menu('mic','Мои подкасты',onStudio),
   _menu('group','Мои группы и чаты',onStudio),
-  Section('БИЗНЕС И ПРОДВИЖЕНИЕ'),
-  CardSurface(child:InkWell(onTap:onStudio,child:Row(children:[
-   Container(width:42,height:42,decoration:BoxDecoration(color:teal.withOpacity(.12),borderRadius:BorderRadius.circular(11)),child:Center(child:Glyph('compose',color:teal,size:20))),
-   SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Text('Эфир — Студия',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)),
-    SizedBox(height:3),Text('Создание контента, продвижение и реклама',style:TextStyle(color:muted,fontSize:9)),
-   ])),Glyph('chevron',color:muted,size:14),
-  ]))),
-  _menu('trophy','Статистика и доходы',onStudio),
+  Section('АВТОРЫ'),
+  _menu('mic','Кабинет автора',onAuthors),
+  Section('КОМПАНИИ'),
+  _menu('business','Кабинет компании',onCompanies),
+  Section('ФИНАНСЫ И ЗАРАБОТОК'),
+  _menu('wallet','Доходы и выплаты',onFinance),
+  Section('СТУДИЯ'),
+  _menu('compose','Общие инструменты студии',onStudio),
   Section('НАСТРОЙКИ'),
-  _menu('settings','Общие настройки',onSettings),
+  _menu('settings','Настройки сервисов',onSettings),
+  _menu('lock','Аккаунт и безопасность',onAccountSettings),
   _menu('shorts','Настройки Shorts',onShortsSettings),
-  _menu('music','Настройки музыки и подкастов',onSettings),
-  _menu('chat','Настройки чатов',onSettings),
-  _menu('bell','Уведомления',onSettings),
-  _menu('lock','Конфиденциальность',onSettings),
   Section('О ПРИЛОЖЕНИИ'),
   _menu('info','О приложении',onSettings),
  ]);
@@ -1904,10 +1900,11 @@ class _SettingsPageState extends State<SettingsPage>{
 
    Section('НАСТРОЙКА ЗАПУСКА'),
    CardSurface(child:ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('music',color:teal,size:18),title:Text('Главный экран при входе',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text('Сейчас: '+['Музыка','Подкасты','Shorts','Чаты','Профиль'][efirStartTab],style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:_chooseStartTab)),
-   Section('АККАУНТ И ДАННЫЕ'),
-   _settingsLink(c,'user','Аккаунт','Профиль и личные данные',const EfirAccountSettingsPage()),
-   _settingsLink(c,'lock','Безопасность','Приватность и защита приложения',const EfirSecuritySettingsPage()),
-   _settingsLink(c,'bell','Уведомления','Звуки и события приложения',const EfirNotificationSettingsPage()),
+   Section('СЕРВИСЫ ЭФИРА'),
+   _settingsLink(c,'music','Музыка и подкасты','Настройки музыкального сервиса',const EfirPlaybackSettingsPage()),
+   _settingsLink(c,'shorts','Shorts','Просмотр, лента и комментарии',const ShortsSettingsPage()),
+   _settingsLink(c,'chat','Чаты','Настройки общения и сообщений',const EfirChatServiceSettingsPage()),
+   _settingsLink(c,'bell','Уведомления','События всех сервисов',const EfirNotificationSettingsPage()),
    _settingsLink(c,'download','Данные и память','Хранилище, кэш и загрузки',const EfirStorageSettingsPage()),
    Section('ОБНОВЛЕНИЕ ПРИЛОЖЕНИЯ'),
    CardSurface(child:ListTile(
@@ -1958,6 +1955,63 @@ Widget _settingsLink(BuildContext context,String icon,String title,String subtit
   subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),
   onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page)))),
 );
+
+enum EfirBusinessKind { author, company }
+
+class EfirAccountSecurityHubPage extends StatelessWidget {
+ const EfirAccountSecurityHubPage({super.key});
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Аккаунт и безопасность',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  Section('ЛИЧНЫЙ АККАУНТ'),_settingsLink(c,'user','Данные аккаунта','Имя и информация о профиле',const EfirAccountSettingsPage()),
+  Section('ЗАЩИТА И КОНФИДЕНЦИАЛЬНОСТЬ'),_settingsLink(c,'lock','Безопасность и приватность','Видимость профиля и разрешения',const EfirSecuritySettingsPage()),
+  CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Вход, синхронизация и серверное управление доступом потребуют подключения серверной части.',style:TextStyle(color:muted,fontSize:9,height:1.5)))),
+ ]));
+}
+
+class EfirPlaybackSettingsPage extends StatelessWidget {
+ const EfirPlaybackSettingsPage({super.key});
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Музыка и подкасты',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[Section('ВОСПРОИЗВЕДЕНИЕ'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Громкость, эквалайзер и таймер сна доступны в общих настройках сервисов. Здесь будет отдельная конфигурация музыкального и подкаст-сервисов.',style:TextStyle(color:muted,fontSize:10,height:1.5))))]));
+}
+
+class EfirChatServiceSettingsPage extends StatefulWidget {
+ const EfirChatServiceSettingsPage({super.key});
+ @override State<EfirChatServiceSettingsPage> createState()=>_EfirChatServiceSettingsPageState();
+}
+class _EfirChatServiceSettingsPageState extends State<EfirChatServiceSettingsPage> {
+ bool compact=false,muted=false,receipts=true;
+ @override void initState(){super.initState();_load();}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();compact=p.getBool('efir_service_chat_compact')??false;muted=p.getBool('efir_service_chat_muted')??false;receipts=p.getBool('efir_service_chat_receipts')??true;if(mounted)setState((){});}
+ Future<void> _set(String k,bool v)async{final p=await SharedPreferences.getInstance();await p.setBool(k,v);if(mounted)setState((){if(k.endsWith('compact'))compact=v;if(k.endsWith('muted'))muted=v;if(k.endsWith('receipts'))receipts=v;});}
+ Widget _toggle(String k,String title,bool value)=>SwitchListTile(dense:true,activeColor:teal,value:value,onChanged:(v)=>_set(k,v),title:Text(title,style:TextStyle(color:ink,fontSize:10)));
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки чатов',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[Section('ОБЩЕНИЕ'),CardSurface(child:Column(children:[_toggle('efir_service_chat_compact','Компактный вид сообщений',compact),_toggle('efir_service_chat_muted','Без звука',muted),_toggle('efir_service_chat_receipts','Подтверждения прочтения',receipts)])),Padding(padding:const EdgeInsets.only(top:10),child:Text('Параметры сохраняются на устройстве. Серверные статусы и синхронизация появятся после подключения чатов к серверу.',style:TextStyle(color:muted,fontSize:9,height:1.45)))]));
+}
+
+class EfirBusinessCenterPage extends StatefulWidget {
+ final EfirBusinessKind kind; const EfirBusinessCenterPage({super.key,required this.kind});
+ @override State<EfirBusinessCenterPage> createState()=>_EfirBusinessCenterPageState();
+}
+class _EfirBusinessCenterPageState extends State<EfirBusinessCenterPage> {
+ final name=TextEditingController(),about=TextEditingController(); List<String> items=[]; bool loading=true;
+ bool get author=>widget.kind==EfirBusinessKind.author; String get prefix=>author?'efir_author_':'efir_company_';
+ @override void initState(){super.initState();_load();}
+ Future<void> _load()async{final p=await SharedPreferences.getInstance();name.text=p.getString(prefix+'name')??'';about.text=p.getString(prefix+'about')??'';items=p.getStringList(prefix+'items')??[];if(mounted)setState(()=>loading=false);}
+ Future<void> _save()async{final p=await SharedPreferences.getInstance();await p.setString(prefix+'name',name.text.trim());await p.setString(prefix+'about',about.text.trim());if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Профиль ${author?'автора':'компании'} сохранён на устройстве')));}
+ Future<void> _add()async{final t=TextEditingController(),d=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(x)=>AlertDialog(backgroundColor:surface,title:Text(author?'Новая публикация':'Новая рекламная кампания',style:TextStyle(color:ink,fontSize:13)),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:t,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'Название')),TextField(controller:d,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'Описание'))]),actions:[TextButton(onPressed:()=>Navigator.pop(x,false),child:Text('Отмена')),TextButton(onPressed:()=>Navigator.pop(x,true),child:Text('Сохранить'))]));if(ok==true&&t.text.trim().isNotEmpty){items.insert(0,t.text.trim()+(d.text.trim().isEmpty?'':' — '+d.text.trim()));final p=await SharedPreferences.getInstance();await p.setStringList(prefix+'items',items);if(mounted)setState((){});}t.dispose();d.dispose();}
+ @override void dispose(){name.dispose();about.dispose();super.dispose();}
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text(author?'Кабинет автора':'Кабинет компании',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(author?'ПРОФИЛЬ АВТОРА':'ПРОФИЛЬ КОМПАНИИ',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),TextField(controller:name,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:author?'Имя автора или проекта':'Название компании')),TextField(controller:about,maxLines:2,style:TextStyle(color:ink,fontSize:10),decoration:InputDecoration(labelText:'Описание')),Align(alignment:Alignment.centerRight,child:TextButton(onPressed:loading?null:_save,child:Text('Сохранить профиль',style:TextStyle(color:teal,fontSize:10))))])),
+  Section(author?'АВТОРСКИЕ ПУБЛИКАЦИИ':'КОМПАНИЯ И РЕКЛАМА'),CardSurface(child:Column(children:[ListTile(dense:true,leading:Glyph(author?'mic':'business',color:teal,size:18),title:Text(author?'Мои публикации':'Мои рекламные кампании',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text('Сохранено: ${items.length}',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('plus',color:teal,size:16),onTap:_add),...items.take(8).map((v)=>ListTile(dense:true,title:Text(v,style:TextStyle(color:ink,fontSize:9)),leading:Glyph('document',color:muted,size:14)))])),
+  Section(author?'МОНЕТИЗАЦИЯ АВТОРА':'МОНЕТИЗАЦИЯ КОМПАНИИ'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text(author?'Отдельное направление: доход от авторских публикаций, контента и размещений.':'Отдельное направление: доход от рекламы, коммерческих размещений и услуг компании.',style:TextStyle(color:muted,fontSize:9,height:1.5)))),
+  CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Профиль и черновики сохраняются локально. Начисления и реальные выплаты пока не выполняются — для них потребуется серверная и платёжная инфраструктура.',style:TextStyle(color:muted,fontSize:9,height:1.5)))),
+ ]));
+}
+
+class EfirFinanceCenterPage extends StatelessWidget {
+ const EfirFinanceCenterPage({super.key});
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Финансы и заработок',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  Section('РАЗДЕЛЬНЫЙ УЧЁТ ДОХОДОВ'),CardSurface(child:Column(children:[ListTile(dense:true,leading:Glyph('mic',color:teal,size:18),title:Text('Доход автора',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text('Публикации и авторские размещения',style:TextStyle(color:muted,fontSize:8.5)),trailing:Text('0,00',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),Divider(color:line,height:1),ListTile(dense:true,leading:Glyph('business',color:teal,size:18),title:Text('Доход компании',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text('Реклама и коммерческие инструменты',style:TextStyle(color:muted,fontSize:8.5)),trailing:Text('0,00',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)))])),
+  Section('ВЫПЛАТЫ И ОТЧЁТЫ'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Баланс, история начислений, реквизиты и вывод средств появятся после подключения платёжной и серверной инфраструктуры. Сейчас это отдельный финансовый раздел без реальных денежных операций.',style:TextStyle(color:muted,fontSize:9,height:1.5)))),
+ ]));
+}
 
 class EfirAccountSettingsPage extends StatefulWidget{const EfirAccountSettingsPage({super.key});@override State<EfirAccountSettingsPage> createState()=>_EfirAccountSettingsPageState();}
 class _EfirAccountSettingsPageState extends State<EfirAccountSettingsPage>{
