@@ -157,30 +157,73 @@ class EfirHome extends StatefulWidget { EfirHome({super.key}); @override State<E
 class _EfirHomeState extends State<EfirHome>{
  final audio=AudioPlayer(handleInterruptions:true); final tracks=<Track>[]; final favorites=<String>{};
  int tab=0,current=0; bool shuffle=false; LoopMode loop=LoopMode.off;
+ Timer? _persistTimer;
+ StreamSubscription<int?>? _indexSubscription;
+ StreamSubscription<Duration>? _positionSubscription;
  Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
- @override void dispose(){audio.dispose();super.dispose();}
+ @override void initState(){
+  super.initState();
+  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null){current=i;_schedulePlaybackSave();if(mounted)setState((){});}});
+  _positionSubscription=audio.positionStream.listen((_)=>_schedulePlaybackSave());
+  unawaited(_restoreLibrary());
+ }
+ @override void dispose(){
+  _persistTimer?.cancel();
+  unawaited(_persistPlaybackState());
+  _indexSubscription?.cancel();_positionSubscription?.cancel();
+  audio.dispose();super.dispose();
+ }
+ Future<void> _restoreLibrary() async {
+  try {
+   final p=await SharedPreferences.getInstance();
+   final paths=(p.getStringList('efir_track_paths')??[]).where((path)=>File(path).existsSync()).toList();
+   tracks.addAll(paths.map((path)=>Track(path.split(Platform.pathSeparator).last,path)));
+   favorites.addAll(p.getStringList('efir_favorites')??[]);
+   shuffle=p.getBool('efir_shuffle')??false;
+   loop=(p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off;
+   if(tracks.isNotEmpty){
+    current=(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
+    final source=ConcatenatingAudioSource(children:tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList());
+    await audio.setAudioSource(source,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
+    await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop);
+   }
+  } catch(e){debugPrint('Library restore: $e');}
+  if(mounted)setState((){});
+ }
+ Future<void> _persistLibrary() async {
+  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setBool('efir_shuffle',shuffle);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
+ }
+ void _schedulePlaybackSave(){
+  _persistTimer?.cancel();
+  _persistTimer=Timer(const Duration(seconds:2),()=>unawaited(_persistPlaybackState()));
+ }
+ Future<void> _persistPlaybackState() async {
+  final index=current;final position=audio.position.inMilliseconds;
+  try {final p=await SharedPreferences.getInstance();await p.setInt('efir_current_index',index);await p.setInt('efir_position_ms',position);await p.setBool('efir_shuffle',shuffle);await p.setBool('efir_loop_one',loop==LoopMode.one);await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());} catch(e){debugPrint('Playback state save: $e');}
+ }
  void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
  void switchTab(int value){Navigator.of(context).pop();setState(()=>tab=value);}
  Future<void> add() async {
   final r=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true); if(r==null)return;
   final known=tracks.map((e)=>e.path).toSet(); final a=r.files.where((f)=>f.path!=null&&!known.contains(f.path)).toList();
   if(a.isEmpty)return; setState(()=>tracks.addAll(a.map((f)=>Track(f.name,f.path!))));
+  await _persistLibrary();
   if(tracks.length==a.length)await play(0);
  }
  Future<void> play(int i) async {
   if(tracks.isEmpty)return; current=(i+tracks.length)%tracks.length; setState((){});
   try {
    final source=ConcatenatingAudioSource(children:tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList());
-   await audio.setAudioSource(source,initialIndex:current); await audio.setShuffleModeEnabled(shuffle); await audio.setLoopMode(loop); await audio.play();
+   await audio.setAudioSource(source,initialIndex:current); await audio.setShuffleModeEnabled(shuffle); await audio.setLoopMode(loop); await audio.play(); _schedulePlaybackSave();
   } catch(e){debugPrint('Playback error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось открыть аудиофайл')));}
   if(mounted)setState((){});
  }
  Future<void> toggle() async { if(active==null){await add();return;} if(audio.playing){await audio.pause();}else{await audio.play();} if(mounted)setState((){}); }
  Future<void> skip(int d)=>tracks.isEmpty?Future<void>.value():play(current+d);
- void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));}
+ void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));unawaited(_persistLibrary());}
  void player()=>open(PlayerPage(audio:audio,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
-  onShuffle:()async{shuffle=!shuffle;await audio.setShuffleModeEnabled(shuffle);setState((){});},
-  onLoop:()async{loop=loop==LoopMode.off?LoopMode.one:LoopMode.off;await audio.setLoopMode(loop);setState((){});}));
+  onShuffle:()async{shuffle=!shuffle;await audio.setShuffleModeEnabled(shuffle);await _persistLibrary();setState((){});},
+  onLoop:()async{loop=loop==LoopMode.one?LoopMode.off:LoopMode.one;await audio.setLoopMode(loop);await _persistLibrary();setState((){});}));
  @override Widget build(BuildContext c){
   final pages=<Widget>[
    CatalogPage(tracks:tracks,onAdd:add,onPlay:play,onPlayer:player,onSearch:()=>open(SearchPage(tracks:tracks,onPlay:play,onTabChanged:switchTab))),
