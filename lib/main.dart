@@ -183,7 +183,7 @@ class _GlyphPainter extends CustomPainter {
  }
  @override bool shouldRepaint(covariant _GlyphPainter old)=>old.n!=n||old.c!=c;
 }
-double _cos(double x){pi=3.141592653589793;x=x%(2*pi);double t=1,s=1;for(int i=1;i<=8;i++){t*=-x*x/((2*i-1)*(2*i));s+=t;}return s;}
+double _cos(double x){const pi=3.141592653589793;x=x%(2*pi);double t=1,s=1;for(int i=1;i<=8;i++){t*=-x*x/((2*i-1)*(2*i));s+=t;}return s;}
 double _sin(double x)=>_cos(1.5707963267948966-x);
 
 class Header extends StatelessWidget{
@@ -202,7 +202,7 @@ class Cover extends StatelessWidget{
 }
 class CardSurface extends StatelessWidget{
  final Widget child;final EdgeInsets padding;
- CardSurface({super.key,required this.child,this.padding=EdgeInsets.all(9)});
+ CardSurface({super.key,required this.child,this.padding=const EdgeInsets.all(9)});
  @override Widget build(BuildContext c)=>Container(padding:padding,decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(11),border:Border.all(color:Color(0xFFF7F8F8),width:.5),boxShadow:[BoxShadow(color:ink.withOpacity(.04),blurRadius:8,offset:Offset(0,3))]),child:child);
 }
 class Section extends StatelessWidget{
