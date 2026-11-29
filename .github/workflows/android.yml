@@ -26,7 +26,7 @@ jobs:
 
       - name: Extract project
         run: |
-          unzip -q NEON_MUSIC_with_APK_build.zip -d project
+          unzip -q EFIR_startup_fix_GitHub.zip -d project
           PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
           test -n "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
