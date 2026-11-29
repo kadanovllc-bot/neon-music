@@ -214,7 +214,7 @@ class _EfirHomeState extends State<EfirHome>{
   if(mounted)setState((){});
  }
  Future<void> _persistLibrary() async {
-  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setBool('efir_shuffle',shuffle);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
+  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setBool('efir_shuffle',shuffle);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
  }
  void _schedulePlaybackSave(){
   _persistTimer?.cancel();
