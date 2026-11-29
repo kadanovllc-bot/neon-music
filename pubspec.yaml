@@ -10,6 +10,7 @@ dependencies:
   just_audio: ^0.9.40
   just_audio_background: ^0.0.1-beta.17
   file_picker: ^8.1.4
+  shared_preferences: ^2.5.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
