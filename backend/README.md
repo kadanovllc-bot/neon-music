@@ -1,6 +1,6 @@
 # Эфир — серверная основа
 
-Этот каталог содержит архитектуру, локальную инфраструктуру разработки и схему PostgreSQL. Это не развёрнутый публичный сервер.
+Этот каталог содержит начальную серверную основу, архитектуру, локальную инфраструктуру разработки и схему PostgreSQL. Это не развёрнутый публичный сервер.
 
 ## Цели
 - Российское размещение основной инфраструктуры и пользовательских данных.
@@ -12,9 +12,20 @@
 
 ## Состав
 - Архитектура: ../docs/backend/ARCHITECTURE.md
+- Предварительный план VK Cloud: ../docs/backend/VK_CLOUD_PRELIMINARY_PLAN.md
 - Модель данных и API: ../docs/backend/DATA_MODEL.md
 - Миграция PostgreSQL: db/migrations/001_initial_schema.sql
 - Локальная инфраструктура: docker-compose.yml
+- Go HTTP API: api/
+
+## Текущее состояние API
+- GET /healthz — liveness-проверка процесса.
+- GET /v1/health — версия и статус HTTP API.
+- HTTP middleware: request ID, структурированное журналирование, базовые security headers и восстановление после panic.
+- Ограничения HTTP-сервера и graceful shutdown.
+- Unit-тесты для health endpoint и middleware запускаются в GitHub Actions.
+
+Пока не реализованы: подключение API к PostgreSQL/Redis, регистрация и вход, реальные endpoints каталога и пользовательской библиотеки, playback sessions, чаты и push-уведомления. Health endpoint не проверяет доступность БД или внешних зависимостей.
 
 ## Локальный запуск
 1. Скопируйте .env.example в .env.
