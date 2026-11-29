@@ -75,11 +75,22 @@ jobs:
           if not p.exists():
               raise SystemExit("Android Gradle file not found")
           s = p.read_text()
-          s, n = re.subn(r'compileSdk\s*=\s*[^\s]+', 'compileSdk = 36', s, count=1)
-          if n == 0:
-              s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
-          if n == 0:
-              raise SystemExit("compileSdk setting not found")
+          lines = s.splitlines()
+          changed = False
+          for i, line in enumerate(lines):
+              if re.match(r'^\s*compileSdk\s*=', line):
+                  indent = line[:len(line) - len(line.lstrip())]
+                  lines[i] = indent + 'compileSdk = 36'
+                  changed = True
+                  break
+              if re.match(r'^\s*compileSdkVersion\s+', line):
+                  indent = line[:len(line) - len(line.lstrip())]
+                  lines[i] = indent + 'compileSdkVersion 36'
+                  changed = True
+                  break
+          if not changed:
+              raise SystemExit("compileSdk setting not found in " + str(p) + "; first lines: " + repr(lines[:80]))
+          s = "\n".join(lines) + "\n"
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
