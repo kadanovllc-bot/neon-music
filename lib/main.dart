@@ -623,6 +623,34 @@ class _ChatsPageState extends State<ChatsPage> {
   final times = ['19:32', '18:46', '17:20', '16:50', '15:23'];
 
   @override
+  void initState() {
+    super.initState();
+    _loadChats();
+  }
+
+  Future<void> _loadChats() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('efir_local_chats_v1');
+    if (raw == null) return;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        chats
+          ..clear()
+          ..addAll(decoded.map((key, value) => MapEntry(key, List<String>.from(value as List))));
+      });
+    } catch (e) {
+      debugPrint('Эфир chat history read: $e');
+    }
+  }
+
+  Future<void> _saveChats() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('efir_local_chats_v1', jsonEncode(chats));
+  }
+
+  @override
   void dispose() {
     searchController.dispose();
     super.dispose();
@@ -633,7 +661,11 @@ class _ChatsPageState extends State<ChatsPage> {
       builder: (_) => ChatPage(
         name: name,
         messages: chats[name]!,
-        onSend: (value) => setState(() => chats[name]!.add(value)),
+        onSend: (value) {
+          setState(() => chats[name]!.add(value));
+          _saveChats();
+        },
+        onChanged: _saveChats,
       ),
     ));
   }
@@ -662,7 +694,8 @@ class _ChatsPageState extends State<ChatsPage> {
     );
     input.dispose();
     if (name != null && name.isNotEmpty) {
-      if (!chats.containsKey(name)) setState(() => chats[name] = ['Чат создан.']);
+      if (!chats.containsKey(name)) setState(() => chats[name] = []);
+      await _saveChats();
       openChat(name);
     }
   }
@@ -753,6 +786,7 @@ class _ChatsPageState extends State<ChatsPage> {
                                 onPressed: () {
                                   final chatName = chats.containsKey(name) && phone.isNotEmpty ? '$name · $phone' : name;
                                   setState(() => chats.putIfAbsent(chatName, () => ['Контакт добавлен из телефонной книги. Переписка пока доступна только на этом устройстве.']));
+                                  _saveChats();
                                   Navigator.pop(sheetContext);
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(content: Text('Контакт добавлен. Для переписки с другом понадобится подключить сервер.')),
