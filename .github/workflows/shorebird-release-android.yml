@@ -36,6 +36,11 @@ jobs:
         with:
           cache: true
 
+      - name: Setup Flutter for Android project generation
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
       - name: Restore approved Flutter source
         run: |
           set -e
