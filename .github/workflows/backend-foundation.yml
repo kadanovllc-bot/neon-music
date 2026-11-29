@@ -73,3 +73,7 @@ jobs:
         env:
           PGPASSWORD: efir_test_password
         run: psql -h 127.0.0.1 -U efir_test -d efir_test -v ON_ERROR_STOP=1 -f backend/db/tests/002_integrity_checks.sql
+      - name: Verify shared activity feed privacy and integrity
+        env:
+          PGPASSWORD: efir_test_password
+        run: psql -h 127.0.0.1 -U efir_test -d efir_test -v ON_ERROR_STOP=1 -f backend/db/tests/003_shared_activity_feed_checks.sql
