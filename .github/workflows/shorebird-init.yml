@@ -1,0 +1,68 @@
+name: Register Эфир in Shorebird
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    env:
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Verify Shorebird token is configured
+        run: |
+          if [ -z "$SHOREBIRD_TOKEN" ]; then
+            echo "SHOREBIRD_TOKEN repository secret is missing."
+            exit 1
+          fi
+
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
+      - name: Restore Flutter project
+        run: |
+          set -e
+          test -f EFIR_restored_source.zip
+          unzip -q EFIR_restored_source.zip -d project
+          PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
+          test -n "$PROJECT_DIR"
+          cp lib/main.dart "$PROJECT_DIR/lib/main.dart"
+          cp pubspec.yaml "$PROJECT_DIR/pubspec.yaml"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Register app and generate Shorebird configuration
+        run: |
+          set -e
+          cd "$PROJECT_DIR"
+          shorebird --version
+          shorebird init --display-name "Эфир"
+          test -s shorebird.yaml
+          grep -q '^app_id:' shorebird.yaml
+          cp shorebird.yaml "$GITHUB_WORKSPACE/shorebird.yaml"
+          cp pubspec.yaml "$GITHUB_WORKSPACE/pubspec.yaml"
+          echo "Shorebird app registered. App ID:"
+          sed -n 's/^app_id: */app_id: /p' shorebird.yaml
+
+      - name: Commit Shorebird configuration
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add shorebird.yaml pubspec.yaml
+          if git diff --cached --quiet; then
+            echo "No Shorebird configuration changes to commit."
+            exit 0
+          fi
+          git commit -m "Initialize Shorebird for Efir"
+          git push
