@@ -32,6 +32,34 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
 
+      - name: Restore Soft Graphite palette
+        run: |
+          cd "$PROJECT_DIR"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("lib/main.dart")
+          s = p.read_text()
+          palette = {
+              '0xFF171D1E': '0xFF191D22',
+              '0xFF3A4544': '0xFF41474F',
+              '0xFF789B95': '0xFF789F9D',
+              '0xFF9AA7A5': '0xFFA0A7AE',
+              '0xFF202829': '0xFF22282E',
+              '0xFF303A39': '0xFF292F36',
+              '0xFF2B3534': '0xFF252B32',
+              '0xFF2A3434': '0xFF2C333A',
+              '0xFF283232': '0xFF292F36',
+              '0xFF273131': '0xFF292F36',
+              '0xFF111819': '0xFF11151A',
+              '0xFF252E2E': '0xFF252B32',
+              '0xFFB8C6C3': '0xFFB9C1C9',
+          }
+          for before, after in palette.items():
+              s = s.replace(before, after)
+          p.write_text(s)
+          print("Applied cool Soft Graphite palette with restrained teal accents.")
+          PY
+
       - name: Fix startup initialization
         run: |
           cd "$PROJECT_DIR"
