@@ -214,8 +214,8 @@ class _EfirHomeState extends State<EfirHome>{
    loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
    if(tracks.isNotEmpty){
     current=(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
-    final source=ConcatenatingAudioSource(children:tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList());
-    await audio.setAudioSource(source,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
+    final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
+    await audio.setAudioSources(sources,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
     await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop); await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
     if(p.getBool('efir_was_playing')??false){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
    }
@@ -284,8 +284,8 @@ class _EfirHomeState extends State<EfirHome>{
  Future<void> play(int i) async {
   if(tracks.isEmpty)return; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
   try {
-   final source=ConcatenatingAudioSource(children:tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList());
-   await audio.setAudioSource(source,initialIndex:current); await audio.setShuffleModeEnabled(shuffle); await audio.setLoopMode(loop); await audio.play(); _schedulePlaybackSave();
+   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
+   await audio.setAudioSources(sources,initialIndex:current); await audio.setShuffleModeEnabled(shuffle); await audio.setLoopMode(loop); await audio.play(); _schedulePlaybackSave();
   } catch(e){debugPrint('Playback error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ошибка воспроизведения: $e')));}
   if(mounted)setState((){});
  }
