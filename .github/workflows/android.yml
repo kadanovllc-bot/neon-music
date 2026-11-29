@@ -74,6 +74,11 @@ jobs:
           manifest.write_text(m)
           PY
 
+      - name: Install Efir smoke tests
+        run: |
+          mkdir -p "$PROJECT_DIR/test"
+          cp test/widget_test.dart "$PROJECT_DIR/test/widget_test.dart"
+
       - name: Configure background audio and Android back handling
         run: |
           cd "$PROJECT_DIR"
