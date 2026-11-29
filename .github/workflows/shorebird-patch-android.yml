@@ -122,4 +122,4 @@ jobs:
           set -e
           cd "$PROJECT_DIR"
           shorebird --version
-          shorebird patch android --release-version=1.2.2+5 --track=stable
+          shorebird patch android --release-version=1.2.3+6 --track=stable
