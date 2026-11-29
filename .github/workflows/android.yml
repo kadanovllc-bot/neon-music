@@ -31,6 +31,9 @@ jobs:
           test -n "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
+          echo "===== MAIN.DART SOURCE ====="
+          sed -n '1,260p' "$PROJECT_DIR/lib/main.dart"
+          echo "===== END MAIN.DART SOURCE ====="
 
       - name: Prepare Android project
         run: |
