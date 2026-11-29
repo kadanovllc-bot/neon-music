@@ -28,26 +28,6 @@ type errorResponse struct {
 	RequestID string `json:"request_id"`
 }
 
-type statusWriter struct {
-	http.ResponseWriter
-	status int
-}
-
-func (w *statusWriter) WriteHeader(code int) {
-	if w.status != 0 {
-		return
-	}
-	w.status = code
-	w.ResponseWriter.WriteHeader(code)
-}
-
-func (w *statusWriter) Write(body []byte) (int, error) {
-	if w.status == 0 {
-		w.WriteHeader(http.StatusOK)
-	}
-	return w.ResponseWriter.Write(body)
-}
-
 func newRouter(version string) http.Handler {
 	mux := http.NewServeMux()
 
@@ -73,10 +53,25 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	}
 }
 
+func validRequestID(value string) bool {
+	if value == "" || len(value) > 64 {
+		return false
+	}
+	for _, char := range value {
+		if !(char >= 'a' && char <= 'z') &&
+			!(char >= 'A' && char <= 'Z') &&
+			!(char >= '0' && char <= '9') &&
+			char != '-' && char != '_' && char != '.' {
+			return false
+		}
+	}
+	return true
+}
+
 func requestIDMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestID := strings.TrimSpace(r.Header.Get("X-Request-ID"))
-		if requestID == "" || len(requestID) > 64 || strings.ContainsAny(requestID, "\r\n") {
+		if !validRequestID(requestID) {
 			var raw [16]byte
 			if _, err := rand.Read(raw[:]); err != nil {
 				http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -118,17 +113,11 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
-		sw := &statusWriter{ResponseWriter: w}
-		next.ServeHTTP(sw, r)
-		status := sw.status
-		if status == 0 {
-			status = http.StatusOK
-		}
+		next.ServeHTTP(w, r)
 		slog.Info("http request",
 			"request_id", requestIDFromContext(r.Context()),
 			"method", r.Method,
 			"path", r.URL.Path,
-			"status", status,
 			"duration_ms", time.Since(started).Milliseconds(),
 		)
 	})
