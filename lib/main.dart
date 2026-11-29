@@ -546,10 +546,10 @@ class _ShortsPageState extends State<ShortsPage>{
   final controller=_video;
   if(controller!=null&&controller.value.isInitialized)await controller.setVolume(muted?0:1);
  }
- void _startSeeking(LongPressStartDetails details,BuildContext area){
+ void _startSeeking(LongPressStartDetails details,Size areaSize){
   final controller=_video;
   if(controller==null||!controller.value.isInitialized)return;
-  final width=area.size.width;
+  final width=areaSize.width;
   final x=details.localPosition.dx;
   final forward=x>=width/2;
   setState(()=>{seekingForward=forward,seekingBackward=!forward});
@@ -595,7 +595,7 @@ class _ShortsPageState extends State<ShortsPage>{
   else if(_isVideo)Container(color:Color(0xFF18252B),child:Center(child:CircularProgressIndicator(color:teal)))
   else Image.asset(images[index],fit:BoxFit.cover),
   DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x660D2833),Colors.transparent,Color(0xCC0D2833)]))),
-  Positioned.fill(child:LayoutBuilder(builder:(context,box)=>GestureDetector(behavior:HitTestBehavior.translucent,onLongPressStart:(d)=>_startSeeking(d,context),onLongPressEnd:(_)=>_stopSeeking(),child:const SizedBox.expand()))),
+  Positioned.fill(child:LayoutBuilder(builder:(context,box)=>GestureDetector(behavior:HitTestBehavior.translucent,onLongPressStart:(d)=>_startSeeking(d,box.biggest),onLongPressEnd:(_)=>_stopSeeking(),child:const SizedBox.expand()))),
   if(_video!=null&&_video!.value.isInitialized)Center(child:GestureDetector(onTap:(){final v=_video!;setState(()=>v.value.isPlaying?v.pause():v.play());},child:Container(width:54,height:54,decoration:BoxDecoration(color:Color(0x55000000),shape:BoxShape.circle),child:Icon(_video!.value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:Colors.white,size:34)))),
   if(seekingForward||seekingBackward)Center(child:Container(padding:EdgeInsets.symmetric(horizontal:18,vertical:12),decoration:BoxDecoration(color:Color(0xAA000000),borderRadius:BorderRadius.circular(24)),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(seekingForward?Icons.fast_forward:Icons.fast_rewind,color:Colors.white),SizedBox(width:8),Text(seekingForward?'Перемотка вперёд':'Перемотка назад',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))]))),
   Positioned(left:18,top:16,child:Text('Shorts',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700))),
