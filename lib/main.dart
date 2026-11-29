@@ -1251,7 +1251,7 @@ class _EfirStudioPageState extends State<EfirStudioPage>{
  Widget _tile(String icon,String title,String subtitle,VoidCallback onTap)=>Padding(padding:EdgeInsets.only(bottom:8),child:CardSurface(child:InkWell(onTap:onTap,child:Row(children:[
   Container(width:40,height:40,decoration:BoxDecoration(color:teal.withOpacity(.12),borderRadius:BorderRadius.circular(10)),child:Center(child:Glyph(icon,color:teal,size:19))),
   SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),SizedBox(height:3),Text(subtitle,style:TextStyle(color:muted,fontSize:9))])),Glyph('chevron',color:muted,size:14),
- ])))));
+ ]))));
  void _showDrafts()=>showModalBottomSheet(context:context,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(_)=>SafeArea(child:ListView(padding:EdgeInsets.all(18),shrinkWrap:true,children:[
   Text('Мои материалы',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
   if(drafts.isEmpty)Padding(padding:EdgeInsets.only(top:20),child:Text('Пока нет сохранённых черновиков.',style:TextStyle(color:muted,fontSize:10))),
