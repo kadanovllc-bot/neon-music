@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shorebird_updater/shorebird_updater.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:share_plus/share_plus.dart';
+import 'podcasts.dart';
 
 final GlobalKey<NavigatorState> efirNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -441,124 +442,6 @@ class PlayerPage extends StatelessWidget{
    })),
   ])));
  }
-}
-
-class PodcastsPage extends StatefulWidget {
-  final VoidCallback onEpisode;
-  final ValueChanged<int> onTabChanged;
-  PodcastsPage({super.key, required this.onEpisode, required this.onTabChanged});
-  @override
-  State<PodcastsPage> createState() => _PodcastsPageState();
-}
-
-class _PodcastsPageState extends State<PodcastsPage> {
-  int selected = 0;
-  static const names = [
-    'Здоровье\nи баланс',
-    'Технологии\nбудущего',
-    'Психология\nсегодня',
-    'Путешествия\nи мир',
-    'Бизнес идеи',
-  ];
-  static const images = [
-    'assets/chill_morning.jpg',
-    'assets/electronic.jpg',
-    'assets/deep_vibes.jpg',
-    'assets/mountain_cover.jpg',
-    'assets/electronic.jpg',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        Header('Подкаст', search: widget.onEpisode),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 17),
-          child: Row(
-            children: List.generate(3, (i) {
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => selected = i),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: selected == i ? Color(0xFFD4DDE0) : Colors.transparent,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Center(
-                      child: Text(
-                        ['Популярные', 'Новинки', 'Категории'][i],
-                        style: TextStyle(
-                          fontSize: 9,
-                          color: ink,
-                          fontWeight: selected == i ? FontWeight.w700 : FontWeight.w400,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-        ...List.generate(5, (i) {
-          return InkWell(
-            onTap: widget.onEpisode,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(18, 8, 18, 8),
-              child: Row(
-                children: [
-                  Cover(images[i], size: 47, radius: 9),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          names[i],
-                          style: TextStyle(
-                            color: ink, fontSize: 11, height: 1.12, fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          (12 + i * 2).toString() + ' выпусков',
-                          style: TextStyle(color: muted, fontSize: 9),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Glyph('play', color: teal, size: 17),
-                ],
-              ),
-            ),
-          );
-        }),
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 10),
-          child: CardSurface(
-            child: Row(
-              children: [
-                Cover('assets/chill_morning.jpg', size: 34, radius: 6),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Здоровье и баланс', style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w700)),
-                      Text('Выпуск 12', style: TextStyle(color: muted, fontSize: 8)),
-                    ],
-                  ),
-                ),
-                Glyph('pause', color: teal, size: 14),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class ShortsPage extends StatefulWidget{ShortsPage({super.key});@override State<ShortsPage> createState()=>_ShortsPageState();}
