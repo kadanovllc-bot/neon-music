@@ -8,6 +8,9 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shorebird_updater/shorebird_updater.dart';
+
+final GlobalKey<NavigatorState> efirNavigatorKey = GlobalKey<NavigatorState>();
 
 Color bg=Color(0xFFD8DADB), surface=Color(0xFFF0F2F3), tile=Color(0xFFE8ECEE);
 Color ink=Color(0xFF203643), muted=Color(0xFF788991), teal=Color(0xFF5B858B), line=Color(0xFFD0D6D9);
@@ -56,6 +59,19 @@ Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
  try { final prefs=await SharedPreferences.getInstance(); applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
  try { await JustAudioBackground.init(androidNotificationChannelId:'ru.efir.music.playback',androidNotificationChannelName:'Эфир',androidNotificationChannelDescription:'Музыка и подкасты',androidNotificationOngoing:true,androidStopForegroundOnPause:true).timeout(Duration(seconds:6)); } catch(e){debugPrint('Audio init: $e');}
+ await ShorebirdUpdater.initialize(
+  navigatorKey: efirNavigatorKey,
+  config: const UpdaterConfig(
+   autoCheckOnLaunch: false,
+   forceUpdate: false,
+   updateMessage: 'Доступно обновление Эфира.',
+   downloadingMessage: 'Загружаем обновление. Музыка продолжит играть.',
+   restartMessage: 'Обновление загружено. Перезапустите Эфир, чтобы применить его.',
+   updateButtonText: 'Загрузить',
+   laterButtonText: 'Позже',
+   restartButtonText: 'Перезапустить',
+  ),
+ );
  runApp(EfirApp());
  unawaited(loadEfirRemoteConfig());
 }
@@ -92,7 +108,7 @@ class Track { final String title,path; Track(this.title,this.path); }
 class EfirApp extends StatelessWidget {
  EfirApp({super.key});
  @override Widget build(BuildContext c)=>AnimatedBuilder(animation:themeRevision,builder:(context,_)=>
-  MaterialApp(title:'Эфир',debugShowCheckedModeBanner:false,
+  MaterialApp(navigatorKey:efirNavigatorKey,title:'Эфир',debugShowCheckedModeBanner:false,
    theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:Colors.transparent,colorScheme:ColorScheme.fromSeed(seedColor:teal,brightness:selectedTheme==1?Brightness.dark:Brightness.light),visualDensity:VisualDensity(horizontal:.4,vertical:.4),fontFamily:'Roboto'),
    builder:(context,child){final media=MediaQuery.of(context);return Stack(fit:StackFit.expand,children:[ColoredBox(color:bg),if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())Image.file(File(wallpaperPath!),fit:BoxFit.cover),if(wallpaperPath!=null)ColoredBox(color:bg.withOpacity(wallpaperDim)),MediaQuery(data:media.copyWith(textScaler:TextScaler.linear(interfaceTextScale)),child:child??SizedBox.shrink())]);},
    home:SplashGate()));
@@ -718,6 +734,21 @@ class SettingsPage extends StatefulWidget{
  @override State<SettingsPage> createState()=>_SettingsPageState();
 }
 class _SettingsPageState extends State<SettingsPage>{
+  bool _checkingUpdates=false;
+  Future<void> _checkUpdates() async {
+    if(_checkingUpdates)return;
+    setState(()=>_checkingUpdates=true);
+    try {
+      await ShorebirdUpdater.checkForUpdates();
+    } catch(e) {
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('Не удалось проверить обновления. Проверьте интернет и попробуйте ещё раз.')),
+      );
+      debugPrint('Эфир update check: $e');
+    } finally {
+      if(mounted)setState(()=>_checkingUpdates=false);
+    }
+  }
   Future<void> chooseTheme(int i) async {applyPalette(i,selectedAccent);await savePalette();if(mounted)setState((){});}
   Future<void> chooseAccent(int i) async {applyPalette(selectedTheme,i);await savePalette();if(mounted)setState((){});}
   Future<void> chooseWallpaper() async {
@@ -753,6 +784,15 @@ class _SettingsPageState extends State<SettingsPage>{
   @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки и оформление',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
   body:ListView(padding:EdgeInsets.fromLTRB(18,8,18,24),children:[
    CardSurface(child:Row(children:[CircleAvatar(radius:22,backgroundColor:tile,child:Glyph('user',color:teal,size:19)),SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Эфир',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),Text('Настрой приложение под себя',style:TextStyle(color:muted,fontSize:9))])),Glyph('settings',color:teal,size:18)])),
+   Section('ОБНОВЛЕНИЕ ПРИЛОЖЕНИЯ'),
+   CardSurface(child:ListTile(
+    contentPadding:EdgeInsets.zero,
+    leading:Glyph('download',color:teal,size:19),
+    title:Text('Проверить обновления',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
+    subtitle:Text('Загрузка без прерывания музыки',style:TextStyle(color:muted,fontSize:9)),
+    trailing:_checkingUpdates?SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2,color:teal)):Icon(Icons.system_update_alt_rounded,color:teal,size:19),
+    onTap:_checkingUpdates?null:_checkUpdates,
+   )),
    Section('ТЕМА ПРИЛОЖЕНИЯ'),
    ...List.generate(themeNames.length,(i)=>GestureDetector(onTap:()=>chooseTheme(i),child:Container(margin:EdgeInsets.only(bottom:8),padding:EdgeInsets.all(11),decoration:BoxDecoration(color:themePalettes[i][1],borderRadius:BorderRadius.circular(12),border:Border.all(color:selectedTheme==i?teal:themePalettes[i][5],width:selectedTheme==i?2:1)),child:Row(children:[
     Container(width:48,height:34,decoration:BoxDecoration(color:themePalettes[i][0],borderRadius:BorderRadius.circular(7)),child:Center(child:Container(width:29,height:5,decoration:BoxDecoration(color:accentColors[selectedAccent],borderRadius:BorderRadius.circular(4))))),
