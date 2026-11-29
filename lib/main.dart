@@ -2004,11 +2004,41 @@ class EfirAccountSecurityHubPage extends StatelessWidget {
  ]));
 }
 
-class EfirPlaybackSettingsPage extends StatelessWidget {
- const EfirPlaybackSettingsPage({super.key});
- @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Музыка и подкасты',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[Section('ВОСПРОИЗВЕДЕНИЕ'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Громкость, эквалайзер и таймер сна доступны в общих настройках сервисов. Здесь будет отдельная конфигурация музыкального и подкаст-сервисов.',style:TextStyle(color:muted,fontSize:10,height:1.5))))]));
+class EfirPlaybackSettingsPage extends StatefulWidget {
+ final AudioPlayer audio;
+ const EfirPlaybackSettingsPage({super.key,required this.audio});
+ @override State<EfirPlaybackSettingsPage> createState()=>_EfirPlaybackSettingsPageState();
 }
-
+class _EfirPlaybackSettingsPageState extends State<EfirPlaybackSettingsPage>{
+ double speed=1.0;
+ @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>speed=p.getDouble('efir_playback_speed')??1.0);});}
+ Future<void> _setSpeed(double value)async{await widget.audio.setSpeed(value);final p=await SharedPreferences.getInstance();await p.setDouble('efir_playback_speed',value);if(mounted)setState(()=>speed=value);}
+ Future<void> _sleep()async{
+  final minutes=await showModalBottomSheet<int>(context:context,backgroundColor:surface,builder:(c)=>SafeArea(child:Wrap(children:[Padding(padding:EdgeInsets.all(16),child:Text('Таймер остановки',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),...([15,30,45,60,90].map((m)=>ListTile(title:Text('Через $m минут',style:TextStyle(color:ink,fontSize:11)),onTap:()=>Navigator.pop(c,m))),ListTile(title:Text('Выключить таймер',style:TextStyle(color:teal,fontSize:11)),onTap:()=>Navigator.pop(c,0))])));
+  if(minutes==null)return;
+  efirSleepTimer?.cancel();
+  if(minutes==0){efirSleepLabel='Выключен';}
+  else{efirSleepLabel='Через $minutes мин.';efirSleepTimer=Timer(Duration(minutes:minutes),()async{await widget.audio.pause();efirSleepTimer=null;efirSleepLabel='Выключен';});}
+  if(mounted)setState((){});
+ }
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Музыка и подкасты',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:EdgeInsets.all(18),children:[
+   Section('ГРОМКОСТЬ'),
+   CardSurface(child:Padding(padding:EdgeInsets.fromLTRB(12,10,12,8),child:StreamBuilder<double>(stream:widget.audio.volumeStream,builder:(context,snapshot){final v=(snapshot.data??1.0).clamp(0.0,1.0).toDouble();return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text('Уровень громкости',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),Text('${(v*100).round()}%',style:TextStyle(color:teal,fontSize:10,fontWeight:FontWeight.w700))]),Slider(value:v,min:0,max:1,activeColor:teal,inactiveColor:line,onChanged:(value)=>widget.audio.setVolume(value))]);}))),
+   Section('СКОРОСТЬ ВОСПРОИЗВЕДЕНИЯ'),
+   CardSurface(child:Padding(padding:EdgeInsets.all(12),child:Wrap(spacing:7,runSpacing:7,children:[0.75,1.0,1.25,1.5,1.75,2.0].map((v)=>ChoiceChip(label:Text('${v}x',style:TextStyle(color:speed==v?Colors.white:ink,fontSize:10)),selected:speed==v,selectedColor:teal,backgroundColor:tile,side:BorderSide.none,onSelected:(_)=>_setSpeed(v))).toList()))),
+   Section('ТАЙМЕР СНА'),
+   CardSurface(child:ListTile(leading:Glyph('clock',color:teal,size:18),title:Text('Остановить воспроизведение',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text(efirSleepLabel,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:_sleep)),
+   Section('ПОВЕДЕНИЕ ПЛЕЕРА'),
+   CardSurface(child:Column(children:[
+    StreamBuilder<LoopMode>(stream:widget.audio.loopModeStream,builder:(context,snapshot){final mode=snapshot.data??LoopMode.off;return ListTile(dense:true,leading:Glyph('repeat',color:teal,size:17),title:Text('Повтор воспроизведения',style:TextStyle(color:ink,fontSize:11)),subtitle:Text(mode==LoopMode.off?'Выключен':mode==LoopMode.one?'Повтор одного трека':'Повтор очереди',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()async{final next=mode==LoopMode.off?LoopMode.all:mode==LoopMode.all?LoopMode.one:LoopMode.off;await widget.audio.setLoopMode(next);if(mounted)setState((){});});}),
+    Divider(color:line,height:1),
+    ListTile(dense:true,leading:Glyph('eq',color:teal,size:17),title:Text('Эквалайзер',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Открой управление звуковыми эффектами в плеере',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:(){Navigator.pop(c);ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Эквалайзер доступен на экране плеера')));}),
+   ])),
+   Padding(padding:EdgeInsets.only(top:12),child:Text('Громкость, скорость, повтор и таймер управляют текущим аудиоплеером. Параметры скорости сохраняются на устройстве.',style:TextStyle(color:muted,fontSize:9,height:1.45)))
+  ]));
+}
 class EfirChatServiceSettingsPage extends StatefulWidget {
  const EfirChatServiceSettingsPage({super.key});
  @override State<EfirChatServiceSettingsPage> createState()=>_EfirChatServiceSettingsPageState();
