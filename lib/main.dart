@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -426,31 +427,55 @@ class _PodcastsPageState extends State<PodcastsPage> {
 
 class ShortsPage extends StatefulWidget{ShortsPage({super.key});@override State<ShortsPage> createState()=>_ShortsPageState();}
 class _ShortsPageState extends State<ShortsPage>{
- int index=0;final liked=<int>{};static const images=['assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/chill_morning.jpg'];static const captions=['В каждом мгновении\nсвоя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
+ int index=0;
+ final liked=<int>{},saved=<int>{};
+ final comments=<int,List<String>>{};
+ static const images=['assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/chill_morning.jpg'];
+ static const captions=['В каждом мгновении\\nсвоя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
+ void _showComments(){
+  final input=TextEditingController();
+  showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>StatefulBuilder(builder:(context,refresh)=>Padding(padding:EdgeInsets.fromLTRB(16,14,16,MediaQuery.of(context).viewInsets.bottom+14),child:Column(mainAxisSize:MainAxisSize.min,children:[
+   Text('Комментарии',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
+   SizedBox(height:10),
+   ...((comments[index]??['Пока нет комментариев. Будь первым!']).map((v)=>ListTile(dense:true,leading:CircleAvatar(radius:14,backgroundColor:tile,child:Glyph('user',color:teal,size:13)),title:Text(v,style:TextStyle(color:ink,fontSize:10))))),
+   Row(children:[Expanded(child:TextField(controller:input,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:'Написать комментарий...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,isDense:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(20),borderSide:BorderSide.none)))),IconButton(onPressed:(){final v=input.text.trim();if(v.isNotEmpty){setState(()=>comments.putIfAbsent(index,()=>[]).add(v));input.clear();refresh((){});}},icon:Glyph('send',color:teal,size:17))])
+  ]))));
+  input.dispose();
+ }
+ Future<void> _share() async {
+  await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: ${captions[index].replaceAll('\\n',' ')}'));
+  if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Текст публикации скопирован')));
+ }
+ void _save(){
+  setState(()=>saved.contains(index)?saved.remove(index):saved.add(index));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(saved.contains(index)?'Добавлено в сохранённое':'Удалено из сохранённого')));
+ }
  @override Widget build(BuildContext c)=>GestureDetector(onVerticalDragEnd:(d)=>setState(()=>index=(index+((d.primaryVelocity??0)<0?1:2))%3),child:Stack(fit:StackFit.expand,children:[
   Image.asset(images[index],fit:BoxFit.cover),DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x330D2833),Colors.transparent,Color(0xCC0D2833)]))),
-  Positioned(left:18,top:16,child:Text('Shorts',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700))),Positioned(right:18,top:18,child:Glyph('search',color:Colors.white,size:18)),
+  Positioned(left:18,top:16,child:Text('Shorts',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700))),
   Positioned(right:12,bottom:105,child:Column(children:[
-   _social('heart','125K',()=>setState(()=>liked.contains(index)?liked.remove(index):liked.add(index)),liked.contains(index)),
-   _social('chat','342',(){},false),_social('share','12K',(){},false),_social('download','12K',(){},false),
+   _social('heart',liked.contains(index)?'Нравится':'Лайк',()=>setState(()=>liked.contains(index)?liked.remove(index):liked.add(index)),liked.contains(index)),
+   _social('chat',(comments[index]?.length??0).toString()+' комм.',_showComments,false),
+   _social('share','Поделиться',_share,false),
+   _social('download',saved.contains(index)?'Сохранено':'Сохранить',_save,saved.contains(index)),
   ])),
   Positioned(left:18,bottom:23,right:68,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   Text('@neon_music  ✓',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),SizedBox(height:6),
+   Text('@efir_music  ✓',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),SizedBox(height:6),
    Text(captions[index],style:TextStyle(color:Colors.white,fontSize:12,height:1.3)),SizedBox(height:7),
-   Text('♫  Imagine Dragons - Believer',style:TextStyle(color:Colors.white,fontSize:9)),
+   Text('♫  Подборка Эфир',style:TextStyle(color:Colors.white,fontSize:9)),
   ])),
  ]));
- Widget _social(String icon,String count,VoidCallback tap,bool on)=>Padding(padding:EdgeInsets.only(bottom:15),child:GestureDetector(onTap:tap,child:Column(children:[Glyph(icon,color:on?Color(0xFFFFE3E3):Colors.white,size:20),SizedBox(height:3),Text(count,style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w600))])));
+ Widget _social(String icon,String label,VoidCallback tap,bool on)=>Padding(padding:EdgeInsets.only(bottom:15),child:GestureDetector(onTap:tap,child:Column(children:[Glyph(icon,color:on?Color(0xFFFFE3E3):Colors.white,size:20),SizedBox(height:3),Text(label,style:TextStyle(color:Colors.white,fontSize:8,fontWeight:FontWeight.w600))])));
 }
-
 class ChatsPage extends StatefulWidget{ChatsPage({super.key});@override State<ChatsPage> createState()=>_ChatsPageState();}
 class _ChatsPageState extends State<ChatsPage>{
  int filter=0;final chats=<String,List<String>>{'Анна Смирнова':['Отличная песня! ♫'],'Музыкальный чат':['Давайте обсудим новинки! 🔊'],'Друзья':['Фото'],'Иван Петров':['Хорошо, увидимся!'],'Relax Music':['Отправил трек ♫']};
  final times=['19:32','18:46','17:20','16:50','15:23'];
  void openChat(String n)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatPage(name:n,messages:chats[n]!,onSend:(v)=>setState(()=>chats[n]!.add(v)))));
+  Future<void> _newChat() async {final input=TextEditingController();final name=await showDialog<String>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Новый чат',style:TextStyle(color:ink,fontSize:14)),content:TextField(controller:input,autofocus:true,style:TextStyle(color:ink,fontSize:12),decoration:InputDecoration(hintText:'Имя собеседника или группы',hintStyle:TextStyle(color:muted,fontSize:10))),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,input.text.trim()),child:Text('Создать',style:TextStyle(color:teal)))]));input.dispose();if(name!=null&&name.isNotEmpty&&!chats.containsKey(name)){setState(()=>chats[name]=['Чат создан. Отправьте первое сообщение.']);openChat(name);}}
  @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.zero,children:[
-  Header('Чаты',search:()=>{}),
-  Padding(padding:EdgeInsets.fromLTRB(18,0,18,8),child:Row(children:[_filter('Все',0),_filter('Личные',1),_filter('Группы',2),Spacer(),Glyph('compose',color:teal,size:18)])),
+  Header('Чаты',search:()=>{},action:GestureDetector(onTap:_newChat,child:Glyph('compose',color:teal,size:18))),
+  Padding(padding:EdgeInsets.fromLTRB(18,0,18,8),child:Row(children:[_filter('Все',0),_filter('Личные',1),_filter('Группы',2),Spacer(),GestureDetector(onTap:_newChat,child:Glyph('compose',color:teal,size:18))])),
   ...chats.keys.toList().asMap().entries.map((e){
    final i=e.key,n=e.value;if(filter==1&&n=='Музыкальный чат')return SizedBox.shrink();if(filter==2&&n!='Музыкальный чат'&&n!='Relax Music')return SizedBox.shrink();
    return InkWell(onTap:()=>openChat(n),child:Padding(padding:EdgeInsets.symmetric(horizontal:17,vertical:8),child:Row(children:[
