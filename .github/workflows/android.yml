@@ -57,6 +57,44 @@ jobs:
           }
           for old,new in replacements.items(): s=s.replace(old,new)
           for old,new in {"0xFF283232":"0xFFDCE5EA","0xFF273131":"0xFFE0E8ED","0xFF202829":"0xFFE0E8ED","0xFF252E2E":"0xFFDCE5EA","0xFF111819":"0xFFB9C8D0","0xFFB8C6C3":"0xFF527985"}.items(): s=s.replace(old,new)
+          # Refine the approved reference palette: six steps more neutral gray, not blue.
+          for old,new in {
+            "0xFFE8EEF2":"0xFFDFE1E2",
+            "0xFFD2DCE3":"0xFFCFD3D5",
+            "0xFFDCE5EA":"0xFFE5E7E8",
+            "0xFFE0E8ED":"0xFFE4E6E7",
+            "0xFFD6E1E8":"0xFFD5D8DA",
+            "0xFFDDE7EC":"0xFFD9DCDE",
+            "0xFFB7D2D7":"0xFFB8C5C8",
+            "0xFFD5E3E8":"0xFFD2D7D9",
+            "0xFF397E88":"0xFF477780",
+            "0xFF527985":"0xFF64777C",
+            "0xFF647985":"0xFF6D777B",
+          }.items(): s=s.replace(old,new)
+          # Shrink all explicit icon glyphs by 40%, preserving album artwork and text.
+          import re
+          s=re.sub(r'size:(\\d+)', lambda m: 'size:'+str(max(10,round(int(m.group(1))*0.6))), s)
+          s=s.replace('SizedBox(width:42,height:42,child:Icon(icon,color:ink,size:19))',
+                      'SizedBox(width:32,height:32,child:Icon(icon,color:ink,size:12))')
+          s=s.replace('height: 58, backgroundColor:', 'height: 50, backgroundColor:')
+          s=s.replace('Container(width:104,height:104', 'Container(width:62,height:62')
+          s=s.replace('enabledThumbRadius:9', 'enabledThumbRadius:5')
+          s=s.replace('overlayRadius:16', 'overlayRadius:10')
+          s=s.replace('padding: const EdgeInsets.symmetric(horizontal: 14)', 'padding: const EdgeInsets.symmetric(horizontal: 8)')
+          s=s.replace('padding: const EdgeInsets.symmetric(horizontal:14)', 'padding: const EdgeInsets.symmetric(horizontal:8)')
+          # Compact tap-control visuals and density across Material controls.
+          s=s.replace('theme: ThemeData(useMaterial3: true, fontFamily: \'Roboto\',',
+                      'theme: ThemeData(useMaterial3: true, visualDensity: VisualDensity.compact, fontFamily: \'Roboto\',')
+          s=s.replace('scaffoldBackgroundColor: bg, colorScheme:', 
+                      'scaffoldBackgroundColor: bg, iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size(30,30), tapTargetSize: MaterialTapTargetSize.shrinkWrap)), colorScheme:')
+          # Neutralize residual dark surfaces in the player and mini-player.
+          for old,new in {
+            "Color(0xFF171D1E)":"Color(0xFFDFE1E2)",
+            "Color(0xFF202829)":"Color(0xFFE5E7E8)",
+            "Color(0xFF252E2E)":"Color(0xFFE1E3E4)",
+            "Color(0xFF283232)":"Color(0xFFE5E7E8)",
+            "Color(0xFF273131)":"Color(0xFFE5E7E8)",
+          }.items(): s=s.replace(old,new)
           marker="class ProfilePage extends StatelessWidget {"
           demos=r'''
           class PodcastsPage extends StatefulWidget {
