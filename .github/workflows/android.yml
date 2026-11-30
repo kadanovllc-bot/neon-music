@@ -164,7 +164,7 @@ jobs:
           for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO"):
               value = f'android.permission.{permission}'
               if value not in m:
-                  m = re.sub(r'(<manifest\\b[^>]*>)', r'\\1\\n    <uses-permission android:name="' + value + '"/>', m, count=1)
+                  m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="' + value + '"/>', m, count=1)
           m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
           manifest.write_text(m)
           PY
@@ -229,9 +229,9 @@ jobs:
           if not p.exists():
               raise SystemExit("Android Gradle file not found")
           s = p.read_text()
-          s, n = re.subn(r'compileSdk\\s*=\\s*[^\\s]+', 'compileSdk = 36', s, count=1)
+          s, n = re.subn(r'compileSdk\s*=\s*[^\s]+', 'compileSdk = 36', s, count=1)
           if n == 0:
-              s, n = re.subn(r'compileSdkVersion\\s+[^\\s]+', 'compileSdkVersion 36', s, count=1)
+              s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
           if n == 0:
               raise SystemExit("compileSdk setting not found")
           p.write_text(s)
@@ -240,7 +240,7 @@ jobs:
           for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO"):
               value = f'android.permission.{permission}'
               if value not in m:
-                  m = re.sub(r'(<manifest\\b[^>]*>)', r'\\1\\n    <uses-permission android:name="' + value + '"/>', m, count=1)
+                  m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="' + value + '"/>', m, count=1)
           m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
           manifest.write_text(m)
           PY
