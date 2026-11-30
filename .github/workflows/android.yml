@@ -1,10 +1,12 @@
-name: Build Эфир APK
+name: Build Эфир and publish Shorebird updates
 
 on:
   push:
     branches: [main, feature/telegram-stories-camera-avatars]
-    paths-ignore:
-      - '.github/workflows/android.yml'
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - '!**/*.md'
   workflow_dispatch:
     inputs:
       operation:
@@ -12,8 +14,8 @@ on:
         required: true
         type: choice
         options:
-          - release
           - patch
+          - release
         default: patch
 
 permissions:
@@ -23,29 +25,27 @@ env:
   SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
 
 jobs:
-  build:
+  prepare:
     runs-on: ubuntu-latest
+    outputs:
+      project_dir: project
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-
       - name: Setup Shorebird
         uses: shorebirdtech/setup-shorebird@v1
         with:
           cache: true
-
-      - name: Restore project assets and use the single source of truth
+      - name: Restore project source and assets
         run: |
           set -e
           test -f EFIR_restored_source.zip
@@ -57,16 +57,11 @@ jobs:
           cp shorebird.yaml project/shorebird.yaml
           test -f project/lib/main.dart
           test -f project/assets/mountain_cover.jpg
-          test -f project/assets/deep_vibes.jpg
-          test -f project/assets/chill_morning.jpg
-          test -f project/assets/electronic.jpg
           echo "PROJECT_DIR=project" >> "$GITHUB_ENV"
-          echo "Using checked-in lib/main.dart as the only app source."
           sha256sum project/lib/main.dart
-
       - name: Generate Android project
         run: |
-          cd "$PROJECT_DIR"
+          cd project
           flutter create --platforms=android --project-name neon_music .
           python3 - <<'PY'
           from pathlib import Path
@@ -77,46 +72,24 @@ jobs:
           if not p.exists():
               raise SystemExit("Android Gradle file not found")
           s = p.read_text()
-          s, n = re.subn(r'compileSdk\s*=\s*[^\s]+', 'compileSdk = 36', s, count=1)
+          s, n = re.subn(r'compileSdk\\s*=\\s*[^\\s]+', 'compileSdk = 36', s, count=1)
           if n == 0:
-              s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
+              s, n = re.subn(r'compileSdkVersion\\s+[^\\s]+', 'compileSdkVersion 36', s, count=1)
           if n == 0:
               raise SystemExit("compileSdk setting not found")
           p.write_text(s)
-
-          # Disable the broken release lint analysis task in Android library subprojects.
-          # The current lint engine crashes inside camera_android_camerax before APK packaging.
-          root_gradle = Path("android/build.gradle.kts")
-          if not root_gradle.exists():
-              raise SystemExit("Root Android Gradle Kotlin file not found")
-          root_text = root_gradle.read_text()
-          lint_guard = '''
-          subprojects {
-              tasks.configureEach {
-                  if (name == "lintVitalAnalyzeRelease") {
-                      enabled = false
-                  }
-              }
-          }
-          '''
-          if 'name == "lintVitalAnalyzeRelease"' not in root_text:
-              root_gradle.write_text(root_text.rstrip() + "\n\n" + lint_guard)
-
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
-          if 'android.permission.INTERNET' not in m:
-              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>', m, count=1)
-          if 'android.permission.CAMERA' not in m:
-              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.CAMERA"/>', m, count=1)
-          if 'android.permission.RECORD_AUDIO' not in m:
-              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>', m, count=1)
+          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO"):
+              value = f'android.permission.{permission}'
+              if value not in m:
+                  m = re.sub(r'(<manifest\\b[^>]*>)', r'\\1\\n    <uses-permission android:name="' + value + '"/>', m, count=1)
           m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
           manifest.write_text(m)
           PY
-
       - name: Resolve dependencies and normalize plugin SDK
         run: |
-          cd "$PROJECT_DIR"
+          cd project
           flutter pub get
           python3 - <<'PY'
           from pathlib import Path
@@ -127,49 +100,116 @@ jobs:
                   s = p.read_text()
               except UnicodeDecodeError:
                   continue
-              n = re.sub(r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)[^\s;]+', r'\g<1>36', s)
+              n = re.sub(r'(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?)[^\\s;]+', r'\\g<1>36', s)
               if n != s:
                   p.write_text(n)
           PY
-
       - name: Analyze Dart source
         run: |
-          cd "$PROJECT_DIR"
+          cd project
           set +e
           flutter analyze lib/main.dart --no-pub 2>&1 | tee "$RUNNER_TEMP/efir-analysis.log"
           set -e
           if grep -Eq ' error • | warning • ' "$RUNNER_TEMP/efir-analysis.log"; then
-            echo "Dart analyzer found errors or warnings."
+            cat "$RUNNER_TEMP/efir-analysis.log"
             exit 1
           fi
-          echo "No Dart errors or warnings. Informational lints do not block the build."
 
-      # Run this once manually with operation=release to create the Shorebird
-      # baseline APK. Do not distribute APKs from a regular Flutter build.
-      - name: Create Shorebird baseline release
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'release')
+  patch:
+    needs: prepare
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'patch')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+      - name: Restore patch source
+        run: |
+          set -e
+          unzip -q EFIR_restored_source.zip -d project
+          cp lib/main.dart project/lib/main.dart
+          cp lib/podcasts.dart project/lib/podcasts.dart
+          cp lib/music_catalog.dart project/lib/music_catalog.dart
+          cp pubspec.yaml project/pubspec.yaml
+          cp shorebird.yaml project/shorebird.yaml
+          cd project
+          flutter create --platforms=android --project-name neon_music .
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle.kts")
+          if not p.exists():
+              p = Path("android/app/build.gradle")
+          s = p.read_text()
+          s, n = re.subn(r'compileSdk\\s*=\\s*[^\\s]+', 'compileSdk = 36', s, count=1)
+          if n == 0:
+              s, n = re.subn(r'compileSdkVersion\\s+[^\\s]+', 'compileSdkVersion 36', s, count=1)
+          if n == 0:
+              raise SystemExit("compileSdk setting not found")
+          p.write_text(s)
+          PY
+          flutter pub get
+      - name: Publish patch to installed baseline 1.2.13+16
+        uses: shorebirdtech/shorebird-patch@v1
+        with:
+          platform: android
+          release-version: 1.2.13+16
+          track: stable
+          working-directory: project
+
+  release:
+    needs: prepare
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+      - name: Restore release source
+        run: |
+          unzip -q EFIR_restored_source.zip -d project
+          cp lib/main.dart project/lib/main.dart
+          cp lib/podcasts.dart project/lib/podcasts.dart
+          cp lib/music_catalog.dart project/lib/music_catalog.dart
+          cp pubspec.yaml project/pubspec.yaml
+          cp shorebird.yaml project/shorebird.yaml
+          cd project
+          flutter create --platforms=android --project-name neon_music .
+          flutter pub get
+      - name: Create a new Shorebird baseline release
         uses: shorebirdtech/shorebird-release@v1
         with:
           flutter-version: latest
           platform: android
-          working-directory: ${{ env.PROJECT_DIR }}
+          working-directory: project
           args: --artifact=apk
-
-      - name: Upload Shorebird APK
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'release')
+      - name: Upload APK only for a new baseline
         uses: actions/upload-artifact@v4
         with:
-          name: Efir-Shorebird-Transition-APK
-          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          name: Efir-Shorebird-Baseline-APK
+          path: project/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-
-      # After the baseline release is installed, source pushes publish Dart
-      # changes as background patches instead of producing another APK.
-      - name: Publish Shorebird patch
-        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'patch'
-        uses: shorebirdtech/shorebird-patch@v1
-        with:
-          platform: android
-          release-version: latest
-          track: stable
-          working-directory: ${{ env.PROJECT_DIR }}
