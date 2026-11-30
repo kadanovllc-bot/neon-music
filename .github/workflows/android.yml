@@ -250,6 +250,22 @@ jobs:
           manifest.write_text(m)
           PY
           flutter pub get
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          cache = Path.home() / ".pub-cache" / "hosted"
+          changed = []
+          for p in cache.glob("**/android/build.gradle*"):
+              try:
+                  s = p.read_text()
+              except UnicodeDecodeError:
+                  continue
+              n = re.sub(r'(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?)[^\\s;]+', r'\\g<1>36', s)
+              if n != s:
+                  p.write_text(n)
+                  changed.append(str(p))
+          print("Normalized plugin compileSdk to 36:", changed)
+          PY
       - name: Create a new Shorebird baseline release
         uses: shorebirdtech/shorebird-release@v1
         with:
