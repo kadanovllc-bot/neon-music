@@ -2012,6 +2012,7 @@ class _SettingsPageState extends State<SettingsPage>{
    Section('АККАУНТ И ДАННЫЕ'),
    _settingsLink(c,'user','Аккаунт','Профиль и личные данные',const EfirAccountSettingsPage()),
    _settingsLink(c,'lock','Безопасность','Приватность и защита приложения',const EfirSecuritySettingsPage()),
+   _settingsLink(c,'chat','Настройки чатов','Список чатов, медиафайлы, звук и оформление переписки',const EfirChatSettingsPage()),
    _settingsLink(c,'bell','Уведомления','Звуки и события приложения',const EfirNotificationSettingsPage()),
    _settingsLink(c,'download','Данные и память','Хранилище, кэш и загрузки',const EfirStorageSettingsPage()),
    Section('ОБНОВЛЕНИЕ ПРИЛОЖЕНИЯ'),
@@ -2063,6 +2064,139 @@ Widget _settingsLink(BuildContext context,String icon,String title,String subtit
   subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),
   onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page)))),
 );
+
+
+class EfirChatSettingsPage extends StatefulWidget {
+ const EfirChatSettingsPage({super.key});
+ @override State<EfirChatSettingsPage> createState()=>_EfirChatSettingsPageState();
+}
+
+class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
+ final Map<String,bool> switches = {
+  'night_theme': false,
+  'in_app_browser': true,
+  'animations': true,
+  'stickers_emoji': true,
+  'media_swipe': true,
+  'proximity_listen': false,
+  'proximity_record': false,
+  'pause_recording': true,
+  'pause_media': false,
+  'microphone': true,
+  'direct_share': true,
+  'adult_content': false,
+  'send_enter': false,
+  'message_preview': true,
+ };
+ String chatRows='Двухстрочный';
+ String swipeAction='Архивировать';
+ String distance='Километры';
+ double messageTextSize=1.0;
+ String wallpaperMode='По умолчанию';
+ bool loading=true;
+
+ @override void initState(){super.initState();_load();}
+ Future<void> _load() async {
+  final p=await SharedPreferences.getInstance();
+  for(final k in switches.keys){switches[k]=p.getBool('efir_chat_global_'+k)??switches[k]!;}
+  chatRows=p.getString('efir_chat_global_rows')??chatRows;
+  swipeAction=p.getString('efir_chat_global_swipe')??swipeAction;
+  distance=p.getString('efir_chat_global_distance')??distance;
+  messageTextSize=p.getDouble('efir_chat_global_text_size')??messageTextSize;
+  wallpaperMode=p.getString('efir_chat_global_wallpaper')??wallpaperMode;
+  if(mounted)setState(()=>loading=false);
+ }
+ Future<void> _toggle(String k,bool v) async {
+  setState(()=>switches[k]=v);
+  final p=await SharedPreferences.getInstance();
+  await p.setBool('efir_chat_global_'+k,v);
+ }
+ Future<void> _saveString(String k,String v) async {
+  setState((){
+   if(k=='rows')chatRows=v;
+   if(k=='swipe')swipeAction=v;
+   if(k=='distance')distance=v;
+   if(k=='wallpaper')wallpaperMode=v;
+  });
+  final p=await SharedPreferences.getInstance();
+  await p.setString('efir_chat_global_'+k,v);
+ }
+ Future<void> _saveTextSize(double v) async {
+  setState(()=>messageTextSize=v);
+  final p=await SharedPreferences.getInstance();
+  await p.setDouble('efir_chat_global_text_size',v);
+ }
+ Widget _section(String title)=>Padding(
+  padding:const EdgeInsets.fromLTRB(2,18,2,7),
+  child:Text(title.toUpperCase(),style:TextStyle(color:muted,fontSize:9,fontWeight:FontWeight.w700,letterSpacing:.5)),
+ );
+ Widget _switch(String key,String title,{String? subtitle})=>SwitchListTile(
+  dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:8),
+  activeThumbColor:teal,value:switches[key]??false,onChanged:(v)=>_toggle(key,v),
+  title:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w500)),
+  subtitle:subtitle==null?null:Text(subtitle,style:TextStyle(color:muted,fontSize:9)),
+ );
+ Widget _choice(String title,String value,List<String> options,String key)=>ListTile(
+  dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),
+  title:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w500)),
+  subtitle:Text(value,style:TextStyle(color:muted,fontSize:9)),
+  trailing:Glyph('chevron',color:muted,size:14),
+  onTap:()=>showModalBottomSheet(context:context,backgroundColor:surface,
+   shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(16))),
+   builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Padding(padding:const EdgeInsets.all(14),child:Text(title,style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),
+    ...options.map((v)=>ListTile(dense:true,title:Text(v,style:TextStyle(color:ink,fontSize:11)),trailing:value==v?Glyph('check',color:teal,size:16):null,onTap:(){_saveString(key,v);Navigator.pop(ctx);})),
+   ]))),
+ );
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,
+   leading:IconButton(onPressed:()=>Navigator.pop(context),icon:Glyph('back',size:18)),
+   title:Text('Настройки чатов',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:loading?Center(child:CircularProgressIndicator(color:teal)):ListView(
+   padding:const EdgeInsets.fromLTRB(16,6,16,24),
+   children:[
+    _section('Список чатов'),
+    CardSurface(child:Column(children:[
+     _choice('Количество строк в чате',chatRows,['Двухстрочный','Трёхстрочный'],'rows'),
+     Divider(height:1,color:line),
+     _choice('Смахивание влево',swipeAction,['Архивировать','Удалить','Закрепить','Отключить уведомления'],'swipe'),
+     Divider(height:1,color:line),
+     _switch('night_theme','Смена темы ночью'),
+     _switch('in_app_browser','Встроенный браузер'),
+     _switch('animations','Анимации'),
+     _switch('stickers_emoji','Стикеры и эмодзи'),
+    ])),
+    _section('Медиафайлы и звук'),
+    CardSurface(child:Column(children:[
+     _switch('media_swipe','Листать медиафайлы по нажатию'),
+     _switch('proximity_listen','Поднести и слушать'),
+     _switch('proximity_record','Поднести и говорить'),
+     _switch('pause_recording','Пауза музыки при записи'),
+     _switch('pause_media','Пауза музыки при запуске медиа'),
+     _switch('microphone','Микрофон'),
+    ])),
+    _section('Прочие настройки'),
+    CardSurface(child:Column(children:[
+     _switch('direct_share','Direct Share'),
+     _switch('adult_content','Показ материалов 18+'),
+     _switch('send_enter','Отправка по Enter'),
+     _choice('Мера расстояния',distance,['Километры','Мили'],'distance'),
+    ])),
+    _section('Внешний вид переписки'),
+    CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Padding(padding:const EdgeInsets.fromLTRB(10,12,10,0),child:Row(children:[
+      Expanded(child:Text('Размер текста сообщений',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600))),
+      Text('${(messageTextSize*100).round()}%',style:TextStyle(color:muted,fontSize:9)),
+     ])),
+     Slider(value:messageTextSize.clamp(.8,1.5),min:.8,max:1.5,divisions:14,activeColor:teal,inactiveColor:line,onChanged:_saveTextSize),
+     _switch('message_preview','Предварительный просмотр сообщений'),
+     _choice('Обои чатов',wallpaperMode,['По умолчанию','Без обоев'],'wallpaper'),
+    ])),
+    Padding(padding:const EdgeInsets.only(top:12),child:Text('Выбранные параметры сохраняются на этом устройстве.',style:TextStyle(color:muted,fontSize:9))),
+   ],
+  ),
+ );
+}
 
 class EfirAccountSettingsPage extends StatefulWidget{const EfirAccountSettingsPage({super.key});@override State<EfirAccountSettingsPage> createState()=>_EfirAccountSettingsPageState();}
 class _EfirAccountSettingsPageState extends State<EfirAccountSettingsPage>{
