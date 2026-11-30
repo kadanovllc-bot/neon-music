@@ -1,0 +1,106 @@
+name: Efir functional Android build
+on:
+  push:
+    branches:
+      - feature/efir-functional-fixes
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate Android project
+        run: flutter create --platforms=android --project-name neon_music .
+      - name: Configure Android media playback service
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          if 'xmlns:tools=' not in text:
+              text = text.replace('xmlns:android="http://schemas.android.com/apk/res/android"', 'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"', 1)
+          permissions = [
+              '    <uses-permission android:name="android.permission.INTERNET"/>',
+              '    <uses-permission android:name="android.permission.WAKE_LOCK"/>',
+              '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>',
+              '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>',
+          ]
+          for permission in permissions:
+              name = permission.split('android:name="', 1)[1].split('"', 1)[0]
+              if name not in text:
+                  text = text.replace('<application', permission + chr(10) + '    <application', 1)
+          components = '''
+              <service android:name="com.ryanheise.audioservice.AudioService"
+                  android:foregroundServiceType="mediaPlayback"
+                  android:exported="true" tools:ignore="Instantiatable">
+                  <intent-filter>
+                      <action android:name="android.media.browse.MediaBrowserService" />
+                  </intent-filter>
+              </service>
+              <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+                  android:exported="true" tools:ignore="Instantiatable">
+                  <intent-filter>
+                      <action android:name="android.intent.action.MEDIA_BUTTON" />
+                  </intent-filter>
+              </receiver>
+          '''
+          if 'com.ryanheise.audioservice.AudioService"' not in text:
+              text = text.replace('</application>', components + chr(10) + '    </application>', 1)
+          manifest.write_text(text)
+          kotlin = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
+          kotlin.parent.mkdir(parents=True, exist_ok=True)
+          kotlin.write_text("""package com.example.neon_music
+
+import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : AudioServiceActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ru.efir/app")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "moveTaskToBack") {
+                    result.success(moveTaskToBack(true))
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+}
+""")
+          gradle = Path("android/app/build.gradle.kts")
+          if gradle.exists():
+              g = gradle.read_text().replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
+              gradle.write_text(g)
+          PY
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze Dart
+        run: flutter analyze
+      - name: Build release APK
+        run: flutter build apk --release
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Efir-functional-test-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
