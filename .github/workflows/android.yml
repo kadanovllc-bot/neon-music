@@ -3,10 +3,24 @@ name: Build Эфир APK
 on:
   push:
     branches: [main, feature/telegram-stories-camera-avatars]
+    paths-ignore:
+      - '.github/workflows/android.yml'
   workflow_dispatch:
+    inputs:
+      operation:
+        description: 'Shorebird operation'
+        required: true
+        type: choice
+        options:
+          - release
+          - patch
+        default: patch
 
 permissions:
   contents: read
+
+env:
+  SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
 
 jobs:
   build:
@@ -25,6 +39,11 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
 
       - name: Restore project assets and use the single source of truth
         run: |
@@ -125,14 +144,32 @@ jobs:
           fi
           echo "No Dart errors or warnings. Informational lints do not block the build."
 
-      - name: Build release APK
-        run: |
-          cd "$PROJECT_DIR"
-          flutter build apk --release
+      # Run this once manually with operation=release to create the Shorebird
+      # baseline APK. Do not distribute APKs from a regular Flutter build.
+      - name: Create Shorebird baseline release
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release'
+        uses: shorebirdtech/shorebird-release@v1
+        with:
+          flutter-version: latest
+          platform: android
+          working-directory: ${{ env.PROJECT_DIR }}
+          args: --artifact=apk
 
-      - name: Upload APK
+      - name: Upload Shorebird APK
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release'
         uses: actions/upload-artifact@v4
         with:
-          name: Efir-Android-APK
+          name: Efir-Shorebird-Transition-APK
           path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+
+      # After the baseline release is installed, source pushes publish Dart
+      # changes as background patches instead of producing another APK.
+      - name: Publish Shorebird patch
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'patch')
+        uses: shorebirdtech/shorebird-patch@v1
+        with:
+          platform: android
+          release-version: latest
+          track: stable
+          working-directory: ${{ env.PROJECT_DIR }}
