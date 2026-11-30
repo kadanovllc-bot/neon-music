@@ -194,6 +194,50 @@ class _CameraStoryPageState extends State<CameraStoryPage> {
   Widget _modeButton(String label,String mode)=>GestureDetector(onTap:()=>setState(()=>_mode=mode),child:Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:8),decoration:BoxDecoration(color:_mode==mode?Colors.white.withOpacity(.24):Colors.transparent,borderRadius:BorderRadius.circular(20)),child:Text(label,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:_mode==mode?FontWeight.w700:FontWeight.w400))));
 }
 
+class StoryRingPainter extends CustomPainter {
+  final int segments; StoryRingPainter({required this.segments});
+  @override void paint(Canvas canvas,Size size){
+    final count=segments<=0?1:segments;final rect=Offset.zero&size;final paint=Paint()..style=PaintingStyle.stroke..strokeWidth=2.2..strokeCap=StrokeCap.round..color=teal;
+    const gap=.10;final sweep=(2*3.141592653589793/count)-gap;
+    for(int i=0;i<count;i++){final start=-3.141592653589793/2+i*(sweep+gap);canvas.drawArc(rect.deflate(1.5),start,sweep,false,paint);}
+  }
+  @override bool shouldRepaint(covariant StoryRingPainter old)=>old.segments!=segments;
+}
+class StoryViewerPage extends StatefulWidget {
+  final List<String> paths; const StoryViewerPage({super.key,required this.paths});
+  @override State<StoryViewerPage> createState()=>_StoryViewerPageState();
+}
+class _StoryViewerPageState extends State<StoryViewerPage> {
+  int index=0;Timer? timer;VideoPlayerController? video;
+  @override void initState(){super.initState();_load();}
+  Future<void> _load() async {
+    timer?.cancel();await video?.dispose();video=null;
+    if(index>=widget.paths.length){if(mounted)Navigator.pop(context);return;}
+    final path=widget.paths[index];
+    if(path.toLowerCase().endsWith('.mp4')){
+      final v=VideoPlayerController.file(File(path));video=v;
+      try{await v.initialize();await v.play();v.addListener(_videoTick);if(mounted)setState((){});}catch(e){_next();}
+    }else{
+      if(mounted)setState((){});
+      timer=Timer(const Duration(seconds:5),_next);
+    }
+  }
+  void _videoTick(){final v=video;if(v!=null&&v.value.isInitialized&&v.value.position>=v.value.duration&&!v.value.isPlaying)_next();}
+  void _next(){if(!mounted)return;setState(()=>index++);_load();}
+  void _previous(){if(index<=0)return;setState(()=>index--);_load();}
+  @override void dispose(){timer?.cancel();video?.removeListener(_videoTick);video?.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final path=widget.paths[index.clamp(0,widget.paths.length-1)];
+    return Scaffold(backgroundColor:Colors.black,body:GestureDetector(onTapDown:(d){if(d.localPosition.dx<MediaQuery.of(context).size.width*.35)_previous();else _next();},child:Stack(fit:StackFit.expand,children:[
+      if(path.toLowerCase().endsWith('.mp4')&&video!=null&&video!.value.isInitialized)Center(child:AspectRatio(aspectRatio:video!.value.aspectRatio,child:VideoPlayer(video!)))
+      else Center(child:Image.file(File(path),fit:BoxFit.contain)),
+      Positioned(top:MediaQuery.of(context).padding.top+10,left:12,right:12,child:Row(children:List.generate(widget.paths.length,(i)=>Expanded(child:Container(height:3,margin:const EdgeInsets.symmetric(horizontal:2),decoration:BoxDecoration(color:i<=index?Colors.white:Colors.white24,borderRadius:BorderRadius.circular(3)))))),
+      Positioned(top:MediaQuery.of(context).padding.top+22,right:8,child:IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close,color:Colors.white))),
+      Positioned(bottom:28,left:16,child:const Text('Моя история',style:TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w600))),
+    ])));
+  }
+}
+
 class Track { final String title,path; Track(this.title,this.path); }
 
 late final AndroidEqualizer efirEqualizer;
@@ -1180,9 +1224,10 @@ class _ChatsPageState extends State<ChatsPage> {
               IconButton(tooltip:'Создать группу',onPressed:_createGroup,icon:Icon(Icons.group_add_outlined,color:teal,size:22)),
             ])),
             SizedBox(height:92,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
-              GestureDetector(onTap:_shareStory,child:Padding(padding:const EdgeInsets.only(right:14),child:Column(children:[
-                Stack(children:[Container(width:58,height:58,padding:const EdgeInsets.all(3),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:_stories.isEmpty?muted:teal,width:2)),child:ClipOval(child:ValueListenableBuilder<String?>(valueListenable:efirProfileAvatar,builder:(c,path,_)=>path!=null&&File(path).existsSync()?Image.file(File(path),fit:BoxFit.cover):Container(color:tile,child:Icon(Icons.person_outline,color:teal,size:26)))),),Positioned(right:0,bottom:0,child:Container(width:21,height:21,decoration:BoxDecoration(color:teal,shape:BoxShape.circle,border:Border.all(color:bg,width:2)),child:const Icon(Icons.add,color:Colors.white,size:14)))]),const SizedBox(height:5),Text(_stories.isEmpty?'Моя история':'Моя история · ${_stories.length}',style:TextStyle(color:ink,fontSize:9,fontWeight:FontWeight.w600))
-              ]))),
+              Padding(padding:const EdgeInsets.only(right:14),child:Column(children:[
+                GestureDetector(onTap:()=>_stories.isEmpty?_shareStory():Navigator.push(context,MaterialPageRoute(builder:(_)=>StoryViewerPage(paths:_stories))),child:CustomPaint(painter:StoryRingPainter(segments:_stories.length),child:Container(width:58,height:58,padding:const EdgeInsets.all(4),child:ClipOval(child:ValueListenableBuilder<String?>(valueListenable:efirProfileAvatar,builder:(c,path,_)=>path!=null&&File(path).existsSync()?Image.file(File(path),fit:BoxFit.cover):Container(color:tile,child:Icon(Icons.person_outline,color:teal,size:26))))))),
+                const SizedBox(height:5),Text(_stories.isEmpty?'Моя история':'Моя история · ${_stories.length}',style:TextStyle(color:ink,fontSize:9,fontWeight:FontWeight.w600))
+              ])),
             ])),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
@@ -1593,15 +1638,19 @@ class _ChatPageState2 extends State<ChatPage> {
               onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index):null,
               child:Align(
                 alignment:message.startsWith('Вы: ')?Alignment.centerRight:Alignment.centerLeft,
-                child:Container(
-                  constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.78),
-                  margin:EdgeInsets.only(bottom:compactMode?4:8),padding:EdgeInsets.all(compactMode?8:11),
-                  decoration:BoxDecoration(color:selected?teal.withOpacity(.22):tile,borderRadius:BorderRadius.circular(13),border:selected?Border.all(color:teal,width:1.2):(pinnedIndex==index?Border.all(color:teal,width:1.2):null)),
-                  child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
-                    Align(alignment:Alignment.centerLeft,child:Text(message,style:TextStyle(color:ink,fontSize:compactMode?10:11))),
-                    if(reactions.containsKey(index))Padding(padding:const EdgeInsets.only(top:4),child:Text(reactions[index]!,style:const TextStyle(fontSize:15))),
-                  ]),
-                ),
+                child:Row(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.end,children:[
+                  if(!message.startsWith('Вы: '))Padding(padding:const EdgeInsets.only(right:6,bottom:8),child:UserAvatar(label:widget.name,radius:13)),
+                  Container(
+                    constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.70),
+                    margin:EdgeInsets.only(bottom:compactMode?4:8),padding:EdgeInsets.all(compactMode?8:11),
+                    decoration:BoxDecoration(color:selected?teal.withOpacity(.22):tile,borderRadius:BorderRadius.circular(13),border:selected?Border.all(color:teal,width:1.2):(pinnedIndex==index?Border.all(color:teal,width:1.2):null)),
+                    child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
+                      Align(alignment:Alignment.centerLeft,child:Text(message,style:TextStyle(color:ink,fontSize:compactMode?10:11))),
+                      if(reactions.containsKey(index))Padding(padding:const EdgeInsets.only(top:4),child:Text(reactions[index]!,style:const TextStyle(fontSize:15))),
+                    ]),
+                  ),
+                  if(message.startsWith('Вы: '))Padding(padding:const EdgeInsets.only(left:6,bottom:8),child:UserAvatar(label:'Вы',radius:13,own:true)),
+                ]),
               ),
             ),
           );
