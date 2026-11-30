@@ -147,7 +147,7 @@ jobs:
       # Run this once manually with operation=release to create the Shorebird
       # baseline APK. Do not distribute APKs from a regular Flutter build.
       - name: Create Shorebird baseline release
-        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'release')
         uses: shorebirdtech/shorebird-release@v1
         with:
           flutter-version: latest
@@ -166,7 +166,7 @@ jobs:
       # After the baseline release is installed, source pushes publish Dart
       # changes as background patches instead of producing another APK.
       - name: Publish Shorebird patch
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'patch')
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'patch'
         uses: shorebirdtech/shorebird-patch@v1
         with:
           platform: android
