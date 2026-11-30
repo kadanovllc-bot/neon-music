@@ -271,40 +271,64 @@ class _SplashGateState extends State<SplashGate> {
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => EfirHome()));
   }
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: bg,
-    body: Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned(left: -125, top: -135, child: Container(
-          width: 360, height: 360,
-          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Color(0x66FFFFFF), width: 28)),
-        )),
-        Positioned(right: -150, bottom: -180, child: Container(
-          width: 410, height: 410,
-          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Color(0x55FFFFFF), width: 34)),
-        )),
-        SafeArea(child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+  @override
+  Widget build(BuildContext context) {
+    final path = widget.paths[index.clamp(0, widget.paths.length - 1).toInt()];
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: GestureDetector(
+        onTapDown: (d) {
+          if (d.localPosition.dx < MediaQuery.of(context).size.width * .35) {
+            _previous();
+          } else {
+            _next();
+          }
+        },
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            Spacer(),
-            Glyph('eq', color: teal, size: 43),
-            SizedBox(height: 17),
-            Text('Э Ф И Р', style: TextStyle(color: ink, fontSize: 27, letterSpacing: 7, fontWeight: FontWeight.w400)),
-            SizedBox(height: 10),
-            Text(
-              phase == 0 ? 'Музыка. Подкасты. Shorts.' : 'СЛУШАЙ. ДУМАЙ. ЖИВИ.',
-              style: TextStyle(color: muted, fontSize: 10, letterSpacing: 1.1),
+            if (path.toLowerCase().endsWith('.mp4') && video != null && video!.value.isInitialized)
+              Center(child: AspectRatio(aspectRatio: video!.value.aspectRatio, child: VideoPlayer(video!)))
+            else
+              Center(child: Image.file(File(path), fit: BoxFit.contain)),
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 10,
+              left: 12,
+              right: 12,
+              child: Row(
+                children: List.generate(
+                  widget.paths.length,
+                  (i) => Expanded(
+                    child: Container(
+                      height: 3,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        color: i <= index ? Colors.white : Colors.white24,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-            Spacer(),
-            Container(width: 56, height: 2, decoration: BoxDecoration(color: teal.withOpacity(.55), borderRadius: BorderRadius.circular(2))),
-            SizedBox(height: 38),
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 22,
+              right: 8,
+              child: IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, color: Colors.white),
+              ),
+            ),
+            const Positioned(
+              bottom: 28,
+              left: 16,
+              child: Text('Моя история', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
           ],
-        )),
-      ],
-    ),
-  );
-}
+        ),
+      ),
+    );
+  }
 
 class EfirHome extends StatefulWidget { EfirHome({super.key}); @override State<EfirHome> createState()=>_EfirHomeState(); }
 class _EfirHomeState extends State<EfirHome>{
@@ -1225,7 +1249,48 @@ class _ChatsPageState extends State<ChatsPage> {
             ])),
             SizedBox(height:92,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
               Padding(padding:const EdgeInsets.only(right:14),child:Column(children:[
-                Stack(children:[GestureDetector(onTap:()=>_stories.isEmpty?_shareStory():Navigator.push(context,MaterialPageRoute(builder:(_)=>StoryViewerPage(paths:_stories))),child:CustomPaint(painter:StoryRingPainter(segments:_stories.length),child:Container(width:58,height:58,padding:const EdgeInsets.all(4),child:ClipOval(child:ValueListenableBuilder<String?>(valueListenable:efirProfileAvatar,builder:(c,path,_)=>path!=null&&File(path).existsSync()?Image.file(File(path),fit:BoxFit.cover):Container(color:tile,child:Icon(Icons.person_outline,color:teal,size:26)))))),Positioned(right:0,bottom:0,child:GestureDetector(onTap:_shareStory,child:Container(width:21,height:21,decoration:BoxDecoration(color:teal,shape:BoxShape.circle,border:Border.all(color:bg,width:2)),child:const Icon(Icons.add,color:Colors.white,size:14))))]),
+                Stack(
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        if (_stories.isEmpty) {
+                          _shareStory();
+                        } else {
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => StoryViewerPage(paths: _stories)));
+                        }
+                      },
+                      child: CustomPaint(
+                        painter: StoryRingPainter(segments: _stories.length),
+                        child: Container(
+                          width: 58,
+                          height: 58,
+                          padding: const EdgeInsets.all(4),
+                          child: ClipOval(
+                            child: ValueListenableBuilder<String?>(
+                              valueListenable: efirProfileAvatar,
+                              builder: (c, path, _) => path != null && File(path).existsSync()
+                                  ? Image.file(File(path), fit: BoxFit.cover)
+                                  : Container(color: tile, child: Icon(Icons.person_outline, color: teal, size: 26)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: GestureDetector(
+                        onTap: _shareStory,
+                        child: Container(
+                          width: 21,
+                          height: 21,
+                          decoration: BoxDecoration(color: teal, shape: BoxShape.circle, border: Border.all(color: bg, width: 2)),
+                          child: const Icon(Icons.add, color: Colors.white, size: 14),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height:5),Text(_stories.isEmpty?'Моя история':'Моя история · ${_stories.length}',style:TextStyle(color:ink,fontSize:9,fontWeight:FontWeight.w600))
               ])),
             ])),
@@ -1682,7 +1747,33 @@ class ProfilePage extends StatelessWidget{
  final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio;
  ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio});
  @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.fromLTRB(18,12,18,24),children:[
-  Center(child:GestureDetector(onTap:()async{final path=await Navigator.push<String>(c,MaterialPageRoute(builder:(_)=>const CameraStoryPage(avatarMode:true)));if(path!=null){efirProfileAvatar.value=path;final prefs=await SharedPreferences.getInstance();await prefs.setString('efir_profile_avatar_path',path);}},child:ValueListenableBuilder<String?>(valueListenable:efirProfileAvatar,builder:(context,path,_)=>Container(width:82,height:82,padding:const EdgeInsets.all(2),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:teal,width:2)),child:ClipOval(child:path!=null&&File(path).existsSync()?Image.file(File(path),fit:BoxFit.cover):Image.asset('assets/mountain_cover.jpg',fit:BoxFit.cover))))),SizedBox(height:8),
+  Center(
+   child: GestureDetector(
+    onTap: () async {
+     final path = await Navigator.push<String>(c, MaterialPageRoute(builder: (_) => const CameraStoryPage(avatarMode: true)));
+     if (path != null) {
+      efirProfileAvatar.value = path;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('efir_profile_avatar_path', path);
+     }
+    },
+    child: ValueListenableBuilder<String?>(
+     valueListenable: efirProfileAvatar,
+     builder: (context, path, _) => Container(
+      width: 82,
+      height: 82,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: teal, width: 2)),
+      child: ClipOval(
+       child: path != null && File(path).existsSync()
+        ? Image.file(File(path), fit: BoxFit.cover)
+        : Image.asset('assets/mountain_cover.jpg', fit: BoxFit.cover),
+      ),
+     ),
+    ),
+   ),
+  ),
+  SizedBox(height:8),
   Center(child:Text('Eugeni Che',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),Center(child:Text('● В сети',style:TextStyle(color:teal,fontSize:9))),
   SizedBox(height:20),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[_stat(trackCount.toString(),'Треков'),_stat(favoriteCount.toString(),'Избранное'),_stat('12','Друзей')]),
   Section('МОЯ БИБЛИОТЕКА'),
