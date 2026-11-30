@@ -2093,6 +2093,9 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
  String distance='Километры';
  double messageTextSize=1.0;
  String wallpaperMode='По умолчанию';
+ int chatNameColor=0;
+ int chatThemeColor=0;
+ double bubbleRadius=12;
  bool loading=true;
 
  @override void initState(){super.initState();_load();}
@@ -2104,6 +2107,9 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
   distance=p.getString('efir_chat_global_distance')??distance;
   messageTextSize=p.getDouble('efir_chat_global_text_size')??messageTextSize;
   wallpaperMode=p.getString('efir_chat_global_wallpaper')??wallpaperMode;
+  chatNameColor=p.getInt('efir_chat_global_name_color')??chatNameColor;
+  chatThemeColor=p.getInt('efir_chat_global_theme_color')??chatThemeColor;
+  bubbleRadius=p.getDouble('efir_chat_global_bubble_radius')??bubbleRadius;
   if(mounted)setState(()=>loading=false);
  }
  Future<void> _toggle(String k,bool v) async {
@@ -2126,6 +2132,28 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
   final p=await SharedPreferences.getInstance();
   await p.setDouble('efir_chat_global_text_size',v);
  }
+ Future<void> _saveChatColor(String key,int v) async {
+  setState((){if(key=='name_color')chatNameColor=v;else chatThemeColor=v;});
+  final p=await SharedPreferences.getInstance();
+  await p.setInt('efir_chat_global_'+key,v);
+ }
+ Future<void> _saveBubbleRadius(double v) async {
+  setState(()=>bubbleRadius=v);
+  final p=await SharedPreferences.getInstance();
+  await p.setDouble('efir_chat_global_bubble_radius',v);
+ }
+ Widget _colorChoices(String title,int selected,String key)=>Padding(
+  padding:const EdgeInsets.fromLTRB(10,10,10,12),
+  child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w500)),
+   const SizedBox(height:10),
+   Wrap(spacing:12,runSpacing:10,children:List.generate(accentColors.length,(i)=>GestureDetector(
+    onTap:()=>_saveChatColor(key,i),
+    child:Container(width:27,height:27,decoration:BoxDecoration(color:accentColors[i],shape:BoxShape.circle,border:Border.all(color:selected==i?ink:line,width:selected==i?2.5:1)),
+     child:selected==i?const Icon(Icons.check,color:Colors.white,size:14):null),
+   ))),
+  ]),
+ );
  Widget _section(String title)=>Padding(
   padding:const EdgeInsets.fromLTRB(2,18,2,7),
   child:Text(title.toUpperCase(),style:TextStyle(color:muted,fontSize:9,fontWeight:FontWeight.w700,letterSpacing:.5)),
@@ -2191,6 +2219,14 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
      Slider(value:messageTextSize.clamp(.8,1.5),min:.8,max:1.5,divisions:14,activeColor:teal,inactiveColor:line,onChanged:_saveTextSize),
      _switch('message_preview','Предварительный просмотр сообщений'),
      _choice('Обои чатов',wallpaperMode,['По умолчанию','Без обоев'],'wallpaper'),
+     Divider(height:1,color:line),
+     _colorChoices('Цвет имени',chatNameColor,'name_color'),
+     Divider(height:1,color:line),
+     _colorChoices('Цветовая тема',chatThemeColor,'theme_color'),
+     _switch('night_theme','Переключение на дневную тему'),
+     ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),title:Text('Настройки темы',style:TextStyle(color:ink,fontSize:11)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>showModalBottomSheet(context:context,backgroundColor:surface,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[Text('Настройки темы',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700)),const SizedBox(height:12),Text('Цветовая тема и цвет имени задаются выше.',style:TextStyle(color:muted,fontSize:10)),const SizedBox(height:8),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text('Готово',style:TextStyle(color:teal)))])))),
+     Padding(padding:const EdgeInsets.fromLTRB(10,10,10,0),child:Row(children:[Expanded(child:Text('Углы блоков сообщений',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600))),Text('${bubbleRadius.round()} px',style:TextStyle(color:muted,fontSize:9))])),
+     Slider(value:bubbleRadius.clamp(4,24),min:4,max:24,divisions:20,activeColor:teal,inactiveColor:line,onChanged:_saveBubbleRadius),
     ])),
     Padding(padding:const EdgeInsets.only(top:12),child:Text('Выбранные параметры сохраняются на этом устройстве.',style:TextStyle(color:muted,fontSize:9))),
    ],
