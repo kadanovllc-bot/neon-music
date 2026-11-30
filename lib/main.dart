@@ -1058,14 +1058,13 @@ class _ChatsPageState extends State<ChatsPage> {
   Future<bool> _handleChatSwipe(String name) async {
     switch(_swipeAction){
       case 'Архивировать':
-        setState(()=>_archivedChats.add(name)); await _saveChats(); return true;
+        return true;
       case 'Удалить':
         final confirmed=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(
           backgroundColor:surface,title:Text('Удалить чат?',style:TextStyle(color:ink,fontSize:14)),
           content:Text('Переписка «$name» будет удалена с этого устройства.',style:TextStyle(color:muted,fontSize:11)),
           actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))],
         ))??false;
-        if(confirmed){setState((){chats.remove(name);unreadCounts.remove(name);groupMembers.remove(name);_archivedChats.remove(name);_pinnedChats.remove(name);_mutedChats.remove(name);});await _saveChats();}
         return confirmed;
       case 'Закрепить':
         setState(()=>_pinnedChats.add(name)); await _saveChats();
@@ -1416,6 +1415,7 @@ class _ChatsPageState extends State<ChatsPage> {
                   key:ValueKey('efir-chat-'+name),direction:DismissDirection.endToStart,
                   background:Container(alignment:Alignment.centerRight,padding:const EdgeInsets.only(right:18),margin:const EdgeInsets.symmetric(horizontal:14,vertical:4),decoration:BoxDecoration(color:teal,borderRadius:BorderRadius.circular(12)),child:Row(mainAxisAlignment:MainAxisAlignment.end,children:[Text(_swipeAction,style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),const SizedBox(width:7),Icon(_swipeAction=='Удалить'?Icons.delete_outline:_swipeAction=='Закрепить'?Icons.push_pin_outlined:_swipeAction=='Отключить уведомления'?Icons.notifications_off_outlined:Icons.archive_outlined,color:Colors.white,size:17)])),
                   confirmDismiss:(_)=>_handleChatSwipe(name),
+                  onDismissed:(_){setState((){if(_swipeAction=='Архивировать'){_archivedChats.add(name);}else if(_swipeAction=='Удалить'){chats.remove(name);unreadCounts.remove(name);groupMembers.remove(name);_archivedChats.remove(name);_pinnedChats.remove(name);_mutedChats.remove(name);}});_saveChats();},
                   child:InkWell(
                   onTap: () => openChat(name),
                   child: Padding(
