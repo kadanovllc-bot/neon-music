@@ -12,6 +12,7 @@ import 'package:shorebird_updater/shorebird_updater.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
+import 'package:camera/camera.dart';
 import 'podcasts.dart';
 import 'music_catalog.dart';
 
@@ -21,6 +22,7 @@ Color bg=Color(0xFFD8DADB), surface=Color(0xFFF0F2F3), tile=Color(0xFFE8ECEE);
 Color ink=Color(0xFF203643), muted=Color(0xFF788991), teal=Color(0xFF5B858B), line=Color(0xFFD0D6D9);
 final ValueNotifier<int> themeRevision=ValueNotifier<int>(0);
 String? wallpaperPath;
+final ValueNotifier<String?> efirProfileAvatar = ValueNotifier<String?>(null);
 double wallpaperDim=0.28;
 double interfaceTextScale=1.0;
 double cardCornerRadius=12.0;
@@ -64,7 +66,7 @@ Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
  efirEqualizer=AndroidEqualizer();
  efirAudioPlayer=AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
- try { final prefs=await SharedPreferences.getInstance(); applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
+ try { final prefs=await SharedPreferences.getInstance(); final savedAvatar=prefs.getString('efir_profile_avatar_path'); efirProfileAvatar.value=(savedAvatar==null||savedAvatar.isEmpty||!File(savedAvatar).existsSync())?null:savedAvatar; applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
  try { await JustAudioBackground.init(androidNotificationChannelId:'ru.efir.music.playback',androidNotificationChannelName:'Эфир',androidNotificationChannelDescription:'Музыка и подкасты',androidNotificationOngoing:true,androidStopForegroundOnPause:true).timeout(Duration(seconds:6)); } catch(e){debugPrint('Audio init: $e');}
  await ShorebirdUpdater.initialize(
   navigatorKey: efirNavigatorKey,
@@ -111,6 +113,87 @@ Future<void> saveEditorConfig() async {
  await p.setBool('editor_playlists',showCatalogPlaylists);
  await p.setBool('editor_local_music',showCatalogLocalMusic);
 }
+class UserAvatar extends StatelessWidget {
+  final String label; final double radius; final bool group; final bool own;
+  const UserAvatar({super.key,required this.label,this.radius=20,this.group=false,this.own=false});
+  @override Widget build(BuildContext context)=>own
+    ?ValueListenableBuilder<String?>(valueListenable:efirProfileAvatar,builder:(c,path,_)=>CircleAvatar(radius:radius,backgroundColor:tile,backgroundImage:path!=null&&File(path).existsSync()?FileImage(File(path)):null,child:path==null?Icon(Icons.person_outline,color:teal,size:radius):null))
+    :CircleAvatar(radius:radius,backgroundColor:tile,child:group?Icon(Icons.groups_outlined,color:teal,size:radius):Text(label.trim().isEmpty?'?':label.trim().characters.first.toUpperCase(),style:TextStyle(color:teal,fontSize:radius*.78,fontWeight:FontWeight.w700)));
+}
+
+class CameraStoryPage extends StatefulWidget {
+  final bool avatarMode;
+  const CameraStoryPage({super.key,this.avatarMode=false});
+  @override State<CameraStoryPage> createState()=>_CameraStoryPageState();
+}
+class _CameraStoryPageState extends State<CameraStoryPage> {
+  CameraController? _camera; bool _initializing=true,_recording=false,_saving=false;
+  String _mode='photo'; String? _error;
+  @override void initState(){super.initState();_initCamera();}
+  Future<void> _initCamera() async {
+    try {
+      final cameras=await availableCameras();
+      if(cameras.isEmpty)throw CameraException('NoCamera','Камера не найдена');
+      final selected=cameras.firstWhere((c)=>c.lensDirection==CameraLensDirection.back,orElse:()=>cameras.first);
+      final controller=CameraController(selected,ResolutionPreset.high,enableAudio:true);
+      await controller.initialize();
+      if(!mounted){await controller.dispose();return;}
+      setState(()=>_camera=controller);
+    } catch(e){_error='Не удалось открыть камеру. Проверьте разрешение камеры и микрофона.';debugPrint('Эфир camera: $e');}
+    finally{if(mounted)setState(()=>_initializing=false);}
+  }
+  Future<String> _saveMedia(String source,String ext) async {
+    final dir=await getApplicationDocumentsDirectory();
+    final targetDir=Directory('${dir.path}${Platform.pathSeparator}efir_media');
+    if(!await targetDir.exists())await targetDir.create(recursive:true);
+    final target='${targetDir.path}${Platform.pathSeparator}${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await File(source).copy(target);return target;
+  }
+  Future<void> _capture() async {
+    final camera=_camera;if(camera==null||!camera.value.isInitialized||_saving)return;
+    if(_mode=='live'){
+      await showDialog<void>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Прямой эфир',style:TextStyle(color:ink)),content:Text('Камера готова. Для подключения зрителей и запуска настоящей трансляции нужно подключить сервер прямых эфиров. Он пока не настроен.',style:TextStyle(color:muted,fontSize:12)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Понятно',style:TextStyle(color:teal)))]));
+      return;
+    }
+    if(_mode=='video'&&!_recording){
+      try{await camera.startVideoRecording();if(mounted)setState(()=>_recording=true);}catch(e){_showError('Не удалось начать запись видео.');}
+      return;
+    }
+    setState(()=>_saving=true);
+    try {
+      String path;
+      if(_mode=='photo'){final x=await camera.takePicture();path=await _saveMedia(x.path,'jpg');}
+      else {final x=await camera.stopVideoRecording();path=await _saveMedia(x.path,'mp4');}
+      if(!mounted)return;
+      if(_recording)setState(()=>_recording=false);
+      Navigator.pop(context,path);
+    } catch(e){_showError('Не удалось сохранить материал.');}
+    finally{if(mounted)setState(()=>_saving=false);}
+  }
+  void _showError(String message){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));}
+  @override void dispose(){_camera?.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final camera=_camera;
+    return Scaffold(backgroundColor:Colors.black,body:SafeArea(child:Stack(fit:StackFit.expand,children:[
+      if(camera!=null&&camera.value.isInitialized)CameraPreview(camera) else Center(child:Text(_error??'Открываем камеру…',style:const TextStyle(color:Colors.white,fontSize:13))),
+      Positioned(top:8,left:12,right:12,child:Row(children:[IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close,color:Colors.white)),const Spacer(),if(_mode=='photo'&&!widget.avatarMode)const Text('ИСТОРИЯ',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700))])),
+      Positioned(left:0,right:0,bottom:20,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        if(!widget.avatarMode)Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          _modeButton('Фото','photo'),const SizedBox(width:24),_modeButton('Видео','video'),const SizedBox(width:24),_modeButton('Эфир','live'),
+        ]),
+        const SizedBox(height:22),
+        Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          GestureDetector(onTap:_capture,child:Container(width:76,height:76,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:Colors.white,width:4)),child:Center(child:Container(width:58,height:58,decoration:BoxDecoration(color:_recording?Colors.red:Colors.white,shape:BoxShape.circle))))),
+        ]),
+        const SizedBox(height:12),
+        Text(widget.avatarMode?'Сделать фото профиля':_recording?'Нажмите, чтобы завершить запись':_mode=='live'?'Подготовить прямой эфир':_mode=='video'?'Начать запись видео':'Снять фото',style:const TextStyle(color:Colors.white,fontSize:11)),
+      ])),
+      if(_saving||_initializing)const Center(child:CircularProgressIndicator(color:Colors.white)),
+    ])));
+  }
+  Widget _modeButton(String label,String mode)=>GestureDetector(onTap:()=>setState(()=>_mode=mode),child:Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:8),decoration:BoxDecoration(color:_mode==mode?Colors.white.withOpacity(.24):Colors.transparent,borderRadius:BorderRadius.circular(20)),child:Text(label,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:_mode==mode?FontWeight.w700:FontWeight.w400))));
+}
+
 class Track { final String title,path; Track(this.title,this.path); }
 
 late final AndroidEqualizer efirEqualizer;
@@ -823,6 +906,7 @@ class _ChatsPageState extends State<ChatsPage> {
   void initState() {
     super.initState();
     _loadChats();
+    _loadStories();
   }
 
   Future<void> _loadChats() async {
@@ -925,62 +1009,20 @@ class _ChatsPageState extends State<ChatsPage> {
     setState((){chats[groupName]=['Группа создана на этом устройстве.'];groupMembers[groupName]=members;});
     await _saveChats();if(mounted)openChat(groupName);
   }
+  List<String> _stories = [];
+  Future<void> _loadStories() async {
+    final prefs=await SharedPreferences.getInstance();
+    final saved=prefs.getStringList('efir_story_paths_v1')??[];
+    if(!mounted)return;
+    setState(()=>_stories=saved.where((p)=>File(p).existsSync()).toList());
+  }
   Future<void> _shareStory() async {
-    final kind=await showModalBottomSheet<String>(
-      context:context,
-      backgroundColor:surface,
-      shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
-      builder:(sheet)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        Padding(padding:const EdgeInsets.all(14),child:Text('Добавить историю',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),
-        ListTile(
-          leading:Icon(Icons.photo_outlined,color:teal),
-          title:Text('Фото',style:TextStyle(color:ink,fontSize:11)),
-          onTap:()=>Navigator.pop(sheet,'photo'),
-        ),
-        ListTile(
-          leading:Icon(Icons.videocam_outlined,color:teal),
-          title:Text('Видео',style:TextStyle(color:ink,fontSize:11)),
-          onTap:()=>Navigator.pop(sheet,'video'),
-        ),
-        ListTile(
-          leading:Icon(Icons.wifi_tethering,color:teal),
-          title:Text('Прямая трансляция',style:TextStyle(color:ink,fontSize:11)),
-          onTap:()=>Navigator.pop(sheet,'live'),
-        ),
-      ])),
-    );
-    if(kind==null)return;
-    if(kind=='live'){
-      if(!mounted)return;
-      await showDialog<void>(
-        context:context,
-        builder:(dialog)=>AlertDialog(
-          backgroundColor:surface,
-          title:Text('Прямая трансляция',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),
-          content:Text(
-            'Раздел добавлен. Чтобы начать настоящий эфир и подключать зрителей, нужно настроить сервер видеотрансляций. Он пока не подключён.',
-            style:TextStyle(color:muted,fontSize:12,height:1.4),
-          ),
-          actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:Text('Понятно',style:TextStyle(color:teal)))],
-        ),
-      );
-      return;
-    }
-    try{
-      final type=kind=='video'?FileType.video:FileType.image;
-      final result=await FilePicker.platform.pickFiles(type:type,allowMultiple:false);
-      if(result==null||result.files.single.path==null)return;
-      await Share.shareXFiles(
-        [XFile(result.files.single.path!)],
-        text:'История из «Эфира»',
-        subject:'История Эфира',
-      );
-    }catch(e){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content:Text('Не удалось выбрать или отправить файл истории.')),
-      );
-      debugPrint('Story share: $e');
-    }
+    final path=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const CameraStoryPage()));
+    if(path==null||!mounted)return;
+    final prefs=await SharedPreferences.getInstance();
+    setState(()=>_stories=[..._stories,path]);
+    await prefs.setStringList('efir_story_paths_v1',_stories);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('История сохранена на устройстве. Для публикации другим пользователям потребуется сервер.')));
   }
 
   Future<void> _inviteFriend() async {
@@ -1099,6 +1141,7 @@ class _ChatsPageState extends State<ChatsPage> {
     switch (value) {
       case 'contact': _openPhoneContacts(); break;
       case 'invite': _inviteFriend(); break;
+      case 'group': _createGroup(); break;
       case 'new': _newChat(); break;
     }
   }
@@ -1132,10 +1175,14 @@ class _ChatsPageState extends State<ChatsPage> {
         ListView(
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 84),
           children: [
-            Padding(padding:const EdgeInsets.fromLTRB(18,10,14,12),child:Row(children:[
-              IconButton(tooltip:'Поделиться историей',onPressed:_shareStory,icon:Icon(Icons.add_circle_outline_rounded,color:teal,size:23)),
+            Padding(padding:const EdgeInsets.fromLTRB(18,10,14,8),child:Row(children:[
               Expanded(child:Text('Чаты',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
               IconButton(tooltip:'Создать группу',onPressed:_createGroup,icon:Icon(Icons.group_add_outlined,color:teal,size:22)),
+            ])),
+            SizedBox(height:92,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
+              GestureDetector(onTap:_shareStory,child:Padding(padding:const EdgeInsets.only(right:14),child:Column(children:[
+                Stack(children:[Container(width:58,height:58,padding:const EdgeInsets.all(3),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:_stories.isEmpty?muted:teal,width:2)),child:ClipOval(child:ValueListenableBuilder<String?>(valueListenable:efirProfileAvatar,builder:(c,path,_)=>path!=null&&File(path).existsSync()?Image.file(File(path),fit:BoxFit.cover):Container(color:tile,child:Icon(Icons.person_outline,color:teal,size:26)))),),Positioned(right:0,bottom:0,child:Container(width:21,height:21,decoration:BoxDecoration(color:teal,shape:BoxShape.circle,border:Border.all(color:bg,width:2)),child:const Icon(Icons.add,color:Colors.white,size:14)))]),const SizedBox(height:5),Text(_stories.isEmpty?'Моя история':'Моя история · ${_stories.length}',style:TextStyle(color:ink,fontSize:9,fontWeight:FontWeight.w600))
+              ]))),
             ])),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
@@ -1175,7 +1222,7 @@ class _ChatsPageState extends State<ChatsPage> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
                     child: Row(children: [
-                      CircleAvatar(radius: 21, backgroundColor: tile, child: Glyph((groupMembers.containsKey(name)||name == 'Музыкальный чат'||name == 'Relax Music') ? 'group' : 'user', color: teal, size: 19)),
+                      UserAvatar(label:name,radius:21,group:(groupMembers.containsKey(name)||name == 'Музыкальный чат'||name == 'Relax Music')),
                       const SizedBox(width: 11),
                       Expanded(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1211,7 +1258,7 @@ class _ChatsPageState extends State<ChatsPage> {
             itemBuilder: (context) => [
               PopupMenuItem(value: 'new', child: Row(children: [Icon(Icons.chat_bubble_outline, color: teal, size: 18), const SizedBox(width: 10), Text('Новый чат', style: TextStyle(color: ink, fontSize: 11))])),
               PopupMenuItem(value: 'contact', child: Row(children: [Icon(Icons.contacts_outlined, color: teal, size: 18), const SizedBox(width: 10), Text('Добавить контакт', style: TextStyle(color: ink, fontSize: 11))])),
-              PopupMenuItem(value: 'invite', child: Row(children: [Icon(Icons.person_add_alt_1_outlined, color: teal, size: 18), const SizedBox(width: 10), Text('Пригласить друга', style: TextStyle(color: ink, fontSize: 11))])),
+              PopupMenuItem(value: 'group', child: Row(children: [Icon(Icons.group_add_outlined, color: teal, size: 18), const SizedBox(width: 10), Text('Новая группа', style: TextStyle(color: ink, fontSize: 11))])),
             ],
             child: Container(
               width: 54, height: 54,
@@ -1499,10 +1546,10 @@ class _ChatPageState2 extends State<ChatPage> {
       backgroundColor: bg,
       appBar: AppBar(backgroundColor: bg, elevation: 0,
         leading: IconButton(onPressed: () => Navigator.pop(context), icon: Glyph('back', size: 18)),
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        title: Row(children:[UserAvatar(label:widget.name,radius:17),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(widget.name, style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700)),
           Text(mutedChat ? 'Уведомления отключены' : 'Локальный чат', style: TextStyle(color: muted, fontSize: 9)),
-        ]),
+        ]))]),
         actions: selectedMessages.isNotEmpty ? [
           Center(child:Text(selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),
           IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages.addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
@@ -1586,7 +1633,7 @@ class ProfilePage extends StatelessWidget{
  final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio;
  ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio});
  @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.fromLTRB(18,12,18,24),children:[
-  Center(child:ClipOval(child:Cover('assets/mountain_cover.jpg',size:76,radius:50))),SizedBox(height:8),
+  Center(child:GestureDetector(onTap:()async{final path=await Navigator.push<String>(c,MaterialPageRoute(builder:(_)=>const CameraStoryPage(avatarMode:true)));if(path!=null){efirProfileAvatar.value=path;final prefs=await SharedPreferences.getInstance();await prefs.setString('efir_profile_avatar_path',path);}},child:ValueListenableBuilder<String?>(valueListenable:efirProfileAvatar,builder:(context,path,_)=>Container(width:82,height:82,padding:const EdgeInsets.all(2),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:teal,width:2)),child:ClipOval(child:path!=null&&File(path).existsSync()?Image.file(File(path),fit:BoxFit.cover):Image.asset('assets/mountain_cover.jpg',fit:BoxFit.cover))))),SizedBox(height:8),
   Center(child:Text('Eugeni Che',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),Center(child:Text('● В сети',style:TextStyle(color:teal,fontSize:9))),
   SizedBox(height:20),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[_stat(trackCount.toString(),'Треков'),_stat(favoriteCount.toString(),'Избранное'),_stat('12','Друзей')]),
   Section('МОЯ БИБЛИОТЕКА'),
