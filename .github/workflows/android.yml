@@ -194,6 +194,7 @@ jobs:
           release-version: 1.2.13+16
           track: stable
           working-directory: project
+          args: --allow-asset-diffs
 
   release:
     needs: prepare
@@ -260,7 +261,7 @@ jobs:
                   s = p.read_text()
               except UnicodeDecodeError:
                   continue
-              n = re.sub(r'(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?)[^\\s;]+', r'\\g<1>36', s)
+              n = re.sub(r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)[^\s;]+', r'\g<1>36', s)
               if n != s:
                   p.write_text(n)
                   changed.append(str(p))
