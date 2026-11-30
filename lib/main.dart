@@ -2074,6 +2074,7 @@ class EfirChatSettingsPage extends StatefulWidget {
 class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
  final Map<String,bool> switches = {
   'night_theme': false,
+  'day_theme': false,
   'in_app_browser': true,
   'animations': true,
   'stickers_emoji': true,
@@ -2223,7 +2224,7 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
      _colorChoices('Цвет имени',chatNameColor,'name_color'),
      Divider(height:1,color:line),
      _colorChoices('Цветовая тема',chatThemeColor,'theme_color'),
-     _switch('night_theme','Переключение на дневную тему'),
+     _switch('day_theme','Переключение на дневную тему'),
      ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),title:Text('Настройки темы',style:TextStyle(color:ink,fontSize:11)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>showModalBottomSheet(context:context,backgroundColor:surface,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[Text('Настройки темы',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700)),const SizedBox(height:12),Text('Цветовая тема и цвет имени задаются выше.',style:TextStyle(color:muted,fontSize:10)),const SizedBox(height:8),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text('Готово',style:TextStyle(color:teal)))])))),
      Padding(padding:const EdgeInsets.fromLTRB(10,10,10,0),child:Row(children:[Expanded(child:Text('Углы блоков сообщений',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600))),Text('${bubbleRadius.round()} px',style:TextStyle(color:muted,fontSize:9))])),
      Slider(value:bubbleRadius.clamp(4,24),min:4,max:24,divisions:20,activeColor:teal,inactiveColor:line,onChanged:_saveBubbleRadius),
