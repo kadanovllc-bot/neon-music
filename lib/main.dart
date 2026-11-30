@@ -118,7 +118,7 @@ class UserAvatar extends StatelessWidget {
   const UserAvatar({super.key,required this.label,this.radius=20,this.group=false,this.own=false});
   @override Widget build(BuildContext context)=>own
     ?ValueListenableBuilder<String?>(valueListenable:efirProfileAvatar,builder:(c,path,_)=>CircleAvatar(radius:radius,backgroundColor:tile,backgroundImage:path!=null&&File(path).existsSync()?FileImage(File(path)):null,child:path==null?Icon(Icons.person_outline,color:teal,size:radius):null))
-    :CircleAvatar(radius:radius,backgroundColor:tile,child:group?Icon(Icons.groups_outlined,color:teal,size:radius):Text(label.trim().isEmpty?'?':label.trim().characters.first.toUpperCase(),style:TextStyle(color:teal,fontSize:radius*.78,fontWeight:FontWeight.w700)));
+    :CircleAvatar(radius:radius,backgroundColor:tile,child:group?Icon(Icons.groups_outlined,color:teal,size:radius):Text(label.trim().isEmpty?'?':label.trim().substring(0,1).toUpperCase(),style:TextStyle(color:teal,fontSize:radius*.78,fontWeight:FontWeight.w700)));
 }
 
 class CameraStoryPage extends StatefulWidget {
@@ -197,7 +197,7 @@ class _CameraStoryPageState extends State<CameraStoryPage> {
 class StoryRingPainter extends CustomPainter {
   final int segments; StoryRingPainter({required this.segments});
   @override void paint(Canvas canvas,Size size){
-    final count=segments<=0?1:segments;final rect=Offset.zero&size;final paint=Paint()..style=PaintingStyle.stroke..strokeWidth=2.2..strokeCap=StrokeCap.round..color=teal;
+    final count=segments<=0?1:segments;final rect=Offset.zero&size;final paint=Paint()..style=PaintingStyle.stroke..strokeWidth=2.2..strokeCap=StrokeCap.round..color=segments>0?teal:muted;
     const gap=.10;final sweep=(2*3.141592653589793/count)-gap;
     for(int i=0;i<count;i++){final start=-3.141592653589793/2+i*(sweep+gap);canvas.drawArc(rect.deflate(1.5),start,sweep,false,paint);}
   }
@@ -227,7 +227,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
   void _previous(){if(index<=0)return;setState(()=>index--);_load();}
   @override void dispose(){timer?.cancel();video?.removeListener(_videoTick);video?.dispose();super.dispose();}
   @override Widget build(BuildContext context){
-    final path=widget.paths[index.clamp(0,widget.paths.length-1)];
+    final path=widget.paths[index.clamp(0,widget.paths.length-1).toInt()];
     return Scaffold(backgroundColor:Colors.black,body:GestureDetector(onTapDown:(d){if(d.localPosition.dx<MediaQuery.of(context).size.width*.35)_previous();else _next();},child:Stack(fit:StackFit.expand,children:[
       if(path.toLowerCase().endsWith('.mp4')&&video!=null&&video!.value.isInitialized)Center(child:AspectRatio(aspectRatio:video!.value.aspectRatio,child:VideoPlayer(video!)))
       else Center(child:Image.file(File(path),fit:BoxFit.contain)),
