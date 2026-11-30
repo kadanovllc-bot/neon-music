@@ -2,7 +2,7 @@ name: Build Эфир APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/telegram-stories-camera-avatars]
   workflow_dispatch:
 
 permissions:
@@ -68,6 +68,10 @@ jobs:
           m = manifest.read_text()
           if 'android.permission.INTERNET' not in m:
               m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>', m, count=1)
+          if 'android.permission.CAMERA' not in m:
+              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.CAMERA"/>', m, count=1)
+          if 'android.permission.RECORD_AUDIO' not in m:
+              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>', m, count=1)
           m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
           manifest.write_text(m)
           PY
