@@ -6,6 +6,7 @@ on:
     paths:
       - 'lib/**'
       - 'assets/**'
+      - '.github/workflows/android.yml'
       - '!**/*.md'
   workflow_dispatch:
     inputs:
