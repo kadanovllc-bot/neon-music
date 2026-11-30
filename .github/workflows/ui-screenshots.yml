@@ -51,9 +51,9 @@ jobs:
           if not p.exists():
               p = Path("android/app/build.gradle")
           s = p.read_text()
-          s, n = re.subn(r'compileSdk\\s*=\\s*[^\\s]+', 'compileSdk = 36', s, count=1)
+          s, n = re.subn(r'compileSdk\s*=\s*[^\s]+', 'compileSdk = 36', s, count=1)
           if n == 0:
-              s, n = re.subn(r'compileSdkVersion\\s+[^\\s]+', 'compileSdkVersion 36', s, count=1)
+              s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
           if n == 0:
               raise SystemExit("compileSdk setting not found")
           p.write_text(s)
@@ -68,7 +68,7 @@ jobs:
                   s = p.read_text()
               except UnicodeDecodeError:
                   continue
-              n = re.sub(r'(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?)[^\\s;]+', r'\\g<1>36', s)
+              n = re.sub(r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)[^\s;]+', r'\g<1>36', s)
               if n != s:
                   p.write_text(n)
           PY
