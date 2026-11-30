@@ -1193,7 +1193,57 @@ class _ChatsPageState extends State<ChatsPage> {
       case 'contact': _openPhoneContacts(); break;
       case 'invite': _inviteFriend(); break;
       case 'new': _newChat(); break;
+      case 'story': _shareStory(); break;
+      case 'group': _createGroup(); break;
     }
+  }
+
+  Future<void> _openChatSearch() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            16, 16, 16, MediaQuery.of(sheet).viewInsets.bottom + 16,
+          ),
+          child: Row(children: [
+            Expanded(child: TextField(
+              controller: searchController,
+              autofocus: true,
+              onChanged: (value) => setState(() => query = value),
+              style: TextStyle(color: ink, fontSize: 12),
+              decoration: InputDecoration(
+                hintText: 'Поиск по чатам',
+                hintStyle: TextStyle(color: muted, fontSize: 11),
+                prefixIcon: Icon(Icons.search_rounded, color: teal, size: 19),
+                suffixIcon: query.isEmpty ? null : IconButton(
+                  icon: Icon(Icons.close, color: muted, size: 17),
+                  onPressed: () { searchController.clear(); setState(() => query = ''); },
+                ),
+                filled: true,
+                fillColor: tile,
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            )),
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Закрыть поиск',
+              onPressed: () => Navigator.pop(sheet),
+              icon: Icon(Icons.close, color: muted),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   Widget _filter(String label, int value) => GestureDetector(
@@ -1226,46 +1276,29 @@ class _ChatsPageState extends State<ChatsPage> {
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 84),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 10, 14, 12),
+              padding: const EdgeInsets.fromLTRB(18, 8, 14, 12),
               child: Row(children: [
-                if (selectedChats.isEmpty)
-                  InkWell(
-                    onTap: _shareStory,
-                    borderRadius: BorderRadius.circular(28),
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 12),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: teal, width: 2),
-                            color: tile,
-                          ),
-                          child: myStoryPath != null &&
-                                  File(myStoryPath!).existsSync() &&
-                                  !RegExp(r'\\.(mp4|mov|m4v|webm)$', caseSensitive: false).hasMatch(myStoryPath!)
-                              ? ClipOval(child: Image.file(File(myStoryPath!), fit: BoxFit.cover))
-                              : Icon(myStoryPath != null ? Icons.play_arrow_rounded : Icons.add_a_photo_outlined, color: teal, size: 20),
-                        ),
-                        const SizedBox(height: 3),
-                        Text('История', style: TextStyle(color: teal, fontSize: 8, fontWeight: FontWeight.w700)),
-                      ]),
-                    ),
-                  )
-                else
+                if (selectedChats.isNotEmpty)
                   IconButton(
                     tooltip: 'Снять выделение',
                     onPressed: () => setState(() => selectedChats.clear()),
                     icon: Icon(Icons.close, color: muted, size: 21),
+                  )
+                else
+                  Container(
+                    width: 42, height: 42,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: teal.withOpacity(.16),
+                      border: Border.all(color: teal.withOpacity(.75), width: 1.5),
+                    ),
+                    child: Icon(Icons.play_arrow_rounded, color: teal, size: 25),
                   ),
-                Expanded(
-                  child: Text(
-                    selectedChats.isEmpty ? 'Чаты' : 'Выбрано: ${selectedChats.length}',
-                    style: TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.w700),
-                  ),
-                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(
+                  selectedChats.isEmpty ? 'Эфир' : 'Выбрано: ${selectedChats.length}',
+                  style: TextStyle(color: ink, fontSize: 20, fontWeight: FontWeight.w700),
+                )),
                 if (selectedChats.isNotEmpty) ...[
                   IconButton(tooltip: 'Прочитано', onPressed: () => _setSelectedRead(true), icon: Icon(Icons.mark_email_read_outlined, color: teal, size: 21)),
                   IconButton(tooltip: 'Закрепить / открепить', onPressed: _toggleSelectedPin, icon: Icon(Icons.push_pin_outlined, color: teal, size: 21)),
@@ -1283,32 +1316,26 @@ class _ChatsPageState extends State<ChatsPage> {
                     ],
                   ),
                 ] else ...[
-                  IconButton(tooltip: 'Добавить историю', onPressed: _shareStory, icon: Icon(Icons.add_circle_outline_rounded, color: teal, size: 23)),
-                  IconButton(tooltip: 'Создать группу', onPressed: _createGroup, icon: Icon(Icons.group_add_outlined, color: teal, size: 22)),
+                  IconButton(
+                    tooltip: 'Поиск по чатам',
+                    onPressed: _openChatSearch,
+                    icon: Icon(Icons.search_rounded, color: teal, size: 24),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Меню чатов',
+                    icon: Icon(Icons.more_vert, color: teal, size: 23),
+                    color: surface,
+                    onSelected: _onMenuSelected,
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'story', child: Text('Добавить историю', style: TextStyle(color: ink, fontSize: 11))),
+                      PopupMenuItem(value: 'group', child: Text('Создать группу', style: TextStyle(color: ink, fontSize: 11))),
+                      PopupMenuItem(value: 'new', child: Text('Новый чат', style: TextStyle(color: ink, fontSize: 11))),
+                      PopupMenuItem(value: 'contact', child: Text('Добавить контакт', style: TextStyle(color: ink, fontSize: 11))),
+                      PopupMenuItem(value: 'invite', child: Text('Пригласить друга', style: TextStyle(color: ink, fontSize: 11))),
+                    ],
+                  ),
                 ],
               ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
-              child: TextField(
-                controller: searchController,
-                onChanged: (value) => setState(() => query = value),
-                style: TextStyle(color: ink, fontSize: 11),
-                decoration: InputDecoration(
-                  prefixIcon: Icon(Icons.search_rounded, color: muted, size: 18),
-                  hintText: 'Поиск по чатам',
-                  hintStyle: TextStyle(color: muted, fontSize: 10),
-                  filled: true,
-                  fillColor: surface,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
-                  suffixIcon: query.isEmpty ? null : IconButton(
-                    icon: Icon(Icons.close, color: muted, size: 16),
-                    onPressed: () { searchController.clear(); setState(() => query = ''); },
-                  ),
-                ),
-              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
