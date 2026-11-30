@@ -1436,7 +1436,14 @@ class _ChatPageState2 extends State<ChatPage> {
   String? replyTo;
   int? pinnedIndex;
   bool mutedChat = false, compactMode = false;
+  double messageTextSize = 1.0, bubbleRadius = 13;
+  int chatNameColor = 0, chatThemeColor = 0;
+  bool sendByEnter = false;
+  String wallpaperMode = 'По умолчанию';
   final Set<int> selectedMessages=<int>{};
+
+  Color get _chatNameTint => accentColors[chatNameColor.clamp(0, accentColors.length - 1)];
+  Color get _chatBubbleTint => accentColors[chatThemeColor.clamp(0, accentColors.length - 1)];
 
   String get _settingsKey => 'efir_chat_settings_' + widget.name.hashCode.toString();
 
@@ -1450,6 +1457,12 @@ class _ChatPageState2 extends State<ChatPage> {
       pinnedIndex = prefs.getInt(_settingsKey + '_pin');
       mutedChat = prefs.getBool(_settingsKey + '_muted') ?? false;
       compactMode = prefs.getBool(_settingsKey + '_compact') ?? false;
+      messageTextSize = (prefs.getDouble('efir_chat_global_text_size') ?? 1.0).clamp(0.8, 1.5).toDouble();
+      bubbleRadius = (prefs.getDouble('efir_chat_global_bubble_radius') ?? 13).clamp(4, 24).toDouble();
+      chatNameColor = (prefs.getInt('efir_chat_global_name_color') ?? 0).clamp(0, accentColors.length - 1).toInt();
+      chatThemeColor = (prefs.getInt('efir_chat_global_theme_color') ?? 0).clamp(0, accentColors.length - 1).toInt();
+      sendByEnter = prefs.getBool('efir_chat_global_send_enter') ?? false;
+      wallpaperMode = prefs.getString('efir_chat_global_wallpaper') ?? 'По умолчанию';
     });
   }
 
@@ -1693,7 +1706,7 @@ class _ChatPageState2 extends State<ChatPage> {
       appBar: AppBar(backgroundColor: bg, elevation: 0,
         leading: IconButton(onPressed: () => Navigator.pop(context), icon: Glyph('back', size: 18)),
         title: Row(children:[UserAvatar(label:widget.name,radius:17),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(widget.name, style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700)),
+          Text(widget.name, style: TextStyle(color: _chatNameTint, fontSize: 14, fontWeight: FontWeight.w700)),
           Text(mutedChat ? 'Уведомления отключены' : 'Локальный чат', style: TextStyle(color: muted, fontSize: 9)),
         ]))]),
         actions: selectedMessages.isNotEmpty ? [
@@ -1744,9 +1757,9 @@ class _ChatPageState2 extends State<ChatPage> {
                   Container(
                     constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.70),
                     margin:EdgeInsets.only(bottom:compactMode?4:8),padding:EdgeInsets.all(compactMode?8:11),
-                    decoration:BoxDecoration(color:selected?teal.withOpacity(.22):tile,borderRadius:BorderRadius.circular(13),border:selected?Border.all(color:teal,width:1.2):(pinnedIndex==index?Border.all(color:teal,width:1.2):null)),
+                    decoration:BoxDecoration(color:selected?teal.withOpacity(.22):_chatBubbleTint.withOpacity(message.startsWith('Вы: ')?0.18:0.10),borderRadius:BorderRadius.circular(bubbleRadius),border:selected?Border.all(color:teal,width:1.2):(pinnedIndex==index?Border.all(color:teal,width:1.2):null)),
                     child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
-                      Align(alignment:Alignment.centerLeft,child:Text(message,style:TextStyle(color:ink,fontSize:compactMode?10:11))),
+                      Align(alignment:Alignment.centerLeft,child:Text(message,style:TextStyle(color:ink,fontSize:(compactMode?10:11)*messageTextSize))),
                       if(reactions.containsKey(index))Padding(padding:const EdgeInsets.only(top:4),child:Text(reactions[index]!,style:const TextStyle(fontSize:15))),
                     ]),
                   ),
@@ -1764,11 +1777,11 @@ class _ChatPageState2 extends State<ChatPage> {
         ])),
         Padding(padding: const EdgeInsets.fromLTRB(8, 6, 12, 12), child: Row(children: [
           IconButton(onPressed: _attachmentOptions, icon: Icon(Icons.attach_file_rounded, color: teal, size: 19)),
-          Expanded(child: TextField(controller: input, minLines: 1, maxLines: 4, style: TextStyle(color: ink, fontSize: 11),
-            decoration: InputDecoration(hintText: 'Сообщение...', hintStyle: TextStyle(fontSize: 10, color: muted), filled: true, fillColor: surface, isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)),
-            onSubmitted: (_) => _send())),
+          Expanded(child: TextField(controller: input, minLines: 1, maxLines: 4, textInputAction: sendByEnter ? TextInputAction.send : TextInputAction.newline, style: TextStyle(color: ink, fontSize: 11),
+             decoration: InputDecoration(hintText: 'Сообщение...', hintStyle: TextStyle(fontSize: 10, color: muted), filled: true, fillColor: surface, isDense: true,
+               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+               border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)),
+             onSubmitted: (_) { if (sendByEnter) _send(); })),
           const SizedBox(width: 8),
           IconButton(tooltip: 'Голосовое сообщение', onPressed: _voiceMessagePlaceholder, icon: Icon(Icons.mic_none_rounded, color: teal, size: 20)),
           GestureDetector(onTap: _send, child: CircleAvatar(radius: 18, backgroundColor: teal, child: Glyph('send', color: Colors.white, size: 15))),
