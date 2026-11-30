@@ -1005,6 +1005,12 @@ class _ChatsPageState extends State<ChatsPage> {
   };
   final unreadCounts=<String,int>{};
   final groupMembers=<String,List<String>>{};
+  String _chatRows='Двухстрочный';
+  String _swipeAction='Архивировать';
+  bool _showMessagePreview=true;
+  final Set<String> _archivedChats=<String>{};
+  final Set<String> _pinnedChats=<String>{};
+  final Set<String> _mutedChats=<String>{};
 
   @override
   void initState() {
@@ -1015,8 +1021,14 @@ class _ChatsPageState extends State<ChatsPage> {
 
   Future<void> _loadChats() async {
     final prefs = await SharedPreferences.getInstance();
+    _chatRows=prefs.getString('efir_chat_global_rows')??'Двухстрочный';
+    _swipeAction=prefs.getString('efir_chat_global_swipe')??'Архивировать';
+    _showMessagePreview=prefs.getBool('efir_chat_global_message_preview')??true;
+    _archivedChats.addAll(prefs.getStringList('efir_archived_chats_v1')??const <String>[]);
+    _pinnedChats.addAll(prefs.getStringList('efir_pinned_chats_v1')??const <String>[]);
+    _mutedChats.addAll(prefs.getStringList('efir_muted_chats_v1')??const <String>[]);
     final raw = prefs.getString('efir_local_chats_v1');
-    if (raw == null) return;
+    if (raw == null) { if(mounted)setState((){}); return; }
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       if (!mounted) return;
@@ -1038,6 +1050,41 @@ class _ChatsPageState extends State<ChatsPage> {
     await prefs.setString('efir_local_chats_v1', jsonEncode(chats));
     await prefs.setString('efir_chat_unread_v1',jsonEncode(unreadCounts));
     await prefs.setString('efir_group_members_v1',jsonEncode(groupMembers));
+    await prefs.setStringList('efir_archived_chats_v1',_archivedChats.toList());
+    await prefs.setStringList('efir_pinned_chats_v1',_pinnedChats.toList());
+    await prefs.setStringList('efir_muted_chats_v1',_mutedChats.toList());
+  }
+
+  Future<bool> _handleChatSwipe(String name) async {
+    switch(_swipeAction){
+      case 'Архивировать':
+        setState(()=>_archivedChats.add(name)); await _saveChats(); return true;
+      case 'Удалить':
+        final confirmed=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(
+          backgroundColor:surface,title:Text('Удалить чат?',style:TextStyle(color:ink,fontSize:14)),
+          content:Text('Переписка «$name» будет удалена с этого устройства.',style:TextStyle(color:muted,fontSize:11)),
+          actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))],
+        ))??false;
+        if(confirmed){setState((){chats.remove(name);unreadCounts.remove(name);groupMembers.remove(name);_archivedChats.remove(name);_pinnedChats.remove(name);_mutedChats.remove(name);});await _saveChats();}
+        return confirmed;
+      case 'Закрепить':
+        setState(()=>_pinnedChats.add(name)); await _saveChats();
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Чат «$name» закреплён.'))); return false;
+      case 'Отключить уведомления':
+        setState(()=>_mutedChats.add(name)); await _saveChats();
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Уведомления для «$name» отключены.'))); return false;
+      default:return false;
+    }
+  }
+
+  Future<void> _showArchivedChats() async {
+    await showModalBottomSheet<void>(context:context,backgroundColor:surface,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>StatefulBuilder(builder:(sheet,refresh)=>SafeArea(child:Padding(
+      padding:const EdgeInsets.fromLTRB(14,12,14,18),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('Архив чатов',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
+        if(_archivedChats.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Text('Архив пуст.',style:TextStyle(color:muted,fontSize:10)))
+        else ..._archivedChats.toList().map((name)=>ListTile(dense:true,title:Text(name,style:TextStyle(color:ink,fontSize:11)),trailing:TextButton(onPressed:()async{setState(()=>_archivedChats.remove(name));await _saveChats();refresh((){});},child:Text('Вернуть',style:TextStyle(color:teal,fontSize:10))))),
+      ]),
+    ))));
   }
 
   @override
@@ -1267,12 +1314,13 @@ class _ChatsPageState extends State<ChatsPage> {
   Widget build(BuildContext context) {
     final q = query.trim().toLowerCase();
     final visibleChats = chats.keys.where((name) {
+      if(_archivedChats.contains(name)) return false;
       final isGroup=groupMembers.containsKey(name)||name=='Музыкальный чат'||name=='Relax Music';
       if (filter == 1 && isGroup) return false;
       if (filter == 2 && !isGroup) return false;
       final last = chats[name]!.isEmpty ? '' : chats[name]!.last;
       return q.isEmpty || name.toLowerCase().contains(q) || last.toLowerCase().contains(q);
-    }).toList();
+    }).toList()..sort((a,b){final ap=_pinnedChats.contains(a),bp=_pinnedChats.contains(b);if(ap==bp)return 0;return ap?-1:1;});
 
     return Stack(
       children: [
@@ -1281,6 +1329,7 @@ class _ChatsPageState extends State<ChatsPage> {
           children: [
             Padding(padding:const EdgeInsets.fromLTRB(18,10,14,8),child:Row(children:[
               Expanded(child:Text('Чаты',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
+              IconButton(tooltip:'Архив чатов',onPressed:_showArchivedChats,icon:Icon(Icons.archive_outlined,color:teal,size:19)),
               IconButton(tooltip:'Создать группу',onPressed:_createGroup,icon:Icon(Icons.group_add_outlined,color:teal,size:22)),
             ])),
             SizedBox(height:92,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
@@ -1363,7 +1412,11 @@ class _ChatsPageState extends State<ChatsPage> {
               )
             else
               ...visibleChats.map((name) {
-                return InkWell(
+                return Dismissible(
+                  key:ValueKey('efir-chat-'+name),direction:DismissDirection.endToStart,
+                  background:Container(alignment:Alignment.centerRight,padding:const EdgeInsets.only(right:18),margin:const EdgeInsets.symmetric(horizontal:14,vertical:4),decoration:BoxDecoration(color:teal,borderRadius:BorderRadius.circular(12)),child:Row(mainAxisAlignment:MainAxisAlignment.end,children:[Text(_swipeAction,style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),const SizedBox(width:7),Icon(_swipeAction=='Удалить'?Icons.delete_outline:_swipeAction=='Закрепить'?Icons.push_pin_outlined:_swipeAction=='Отключить уведомления'?Icons.notifications_off_outlined:Icons.archive_outlined,color:Colors.white,size:17)])),
+                  confirmDismiss:(_)=>_handleChatSwipe(name),
+                  child:InkWell(
                   onTap: () => openChat(name),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
@@ -1373,9 +1426,9 @@ class _ChatsPageState extends State<ChatsPage> {
                       Expanded(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(name, style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700)),
+                          Row(children:[Expanded(child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),if(_pinnedChats.contains(name))Padding(padding:const EdgeInsets.only(left:4),child:Icon(Icons.push_pin,color:teal,size:11)),if(_mutedChats.contains(name))Padding(padding:const EdgeInsets.only(left:4),child:Icon(Icons.notifications_off_outlined,color:muted,size:11))]),
                           const SizedBox(height: 4),
-                          Text(chats[name]!.isEmpty ? '' : chats[name]!.last, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 9)),
+                          Text(_showMessagePreview?(chats[name]!.isEmpty?'':chats[name]!.last):'Предпросмотр отключён',maxLines:_chatRows=='Трёхстрочный'?2:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:muted,fontSize:9)),
                         ],
                       )),
                       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1387,6 +1440,7 @@ class _ChatsPageState extends State<ChatsPage> {
                         ),
                       ]),
                     ]),
+                  ),
                   ),
                 );
               }),
@@ -1701,9 +1755,10 @@ class _ChatPageState2 extends State<ChatPage> {
   @override
   Widget build(BuildContext context) {
     final pinned = pinnedIndex != null && pinnedIndex! < widget.messages.length ? widget.messages[pinnedIndex!] : null;
+    final chatBackground=wallpaperMode=='Без обоев'?bg:tile;
     return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0,
+      backgroundColor: chatBackground,
+      appBar: AppBar(backgroundColor: chatBackground, elevation: 0,
         leading: IconButton(onPressed: () => Navigator.pop(context), icon: Glyph('back', size: 18)),
         title: Row(children:[UserAvatar(label:widget.name,radius:17),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(widget.name, style: TextStyle(color: _chatNameTint, fontSize: 14, fontWeight: FontWeight.w700)),
@@ -2142,6 +2197,7 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
   setState(()=>switches[k]=v);
   final p=await SharedPreferences.getInstance();
   await p.setBool('efir_chat_global_'+k,v);
+  if(k=='message_preview') await p.setBool('efir_chat_global_message_preview',v);
  }
  Future<void> _saveString(String k,String v) async {
   setState((){
