@@ -64,6 +64,25 @@ jobs:
           if n == 0:
               raise SystemExit("compileSdk setting not found")
           p.write_text(s)
+
+          # Disable the broken release lint analysis task in Android library subprojects.
+          # The current lint engine crashes inside camera_android_camerax before APK packaging.
+          root_gradle = Path("android/build.gradle.kts")
+          if not root_gradle.exists():
+              raise SystemExit("Root Android Gradle Kotlin file not found")
+          root_text = root_gradle.read_text()
+          lint_guard = '''
+          subprojects {
+              tasks.configureEach {
+                  if (name == "lintVitalAnalyzeRelease") {
+                      enabled = false
+                  }
+              }
+          }
+          '''
+          if 'name == "lintVitalAnalyzeRelease"' not in root_text:
+              root_gradle.write_text(root_text.rstrip() + "\n\n" + lint_guard)
+
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
           if 'android.permission.INTERNET' not in m:
