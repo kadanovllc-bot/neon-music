@@ -1442,8 +1442,8 @@ class _ChatPageState2 extends State<ChatPage> {
   String wallpaperMode = 'По умолчанию';
   final Set<int> selectedMessages=<int>{};
 
-  Color get _chatNameTint => accentColors[chatNameColor.clamp(0, accentColors.length - 1)];
-  Color get _chatBubbleTint => accentColors[chatThemeColor.clamp(0, accentColors.length - 1)];
+  Color get _chatNameTint => accentColors[chatNameColor.clamp(0, accentColors.length - 1).toInt()];
+  Color get _chatBubbleTint => accentColors[chatThemeColor.clamp(0, accentColors.length - 1).toInt()];
 
   String get _settingsKey => 'efir_chat_settings_' + widget.name.hashCode.toString();
 
