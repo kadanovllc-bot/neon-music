@@ -156,7 +156,7 @@ jobs:
           args: --artifact=apk
 
       - name: Upload Shorebird APK
-        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'release')
         uses: actions/upload-artifact@v4
         with:
           name: Efir-Shorebird-Transition-APK
