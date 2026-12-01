@@ -152,7 +152,9 @@ class _CameraStoryPageState extends State<CameraStoryPage> {
       final cameras=await availableCameras();
       if(cameras.isEmpty)throw CameraException('NoCamera','Камера не найдена');
       final selected=cameras.firstWhere((c)=>c.lensDirection==CameraLensDirection.back,orElse:()=>cameras.first);
-      final controller=CameraController(selected,ResolutionPreset.high,enableAudio:true);
+      final prefs=await SharedPreferences.getInstance();
+      final microphoneEnabled=prefs.getBool('efir_chat_global_microphone')??true;
+      final controller=CameraController(selected,ResolutionPreset.high,enableAudio:microphoneEnabled);
       await controller.initialize();
       if(!mounted){await controller.dispose();return;}
       setState(()=>_camera=controller);
@@ -1138,6 +1140,7 @@ class _ChatsPageState extends State<ChatsPage> {
   String _chatRows='Двухстрочный';
   String _swipeAction='Архивировать';
   bool _showMessagePreview=true;
+  bool _showAdultContent=false;
   final Set<String> _archivedChats=<String>{};
   final Set<String> _pinnedChats=<String>{};
   final Set<String> _mutedChats=<String>{};
@@ -1154,6 +1157,7 @@ class _ChatsPageState extends State<ChatsPage> {
     _chatRows=prefs.getString('efir_chat_global_rows')??'Двухстрочный';
     _swipeAction=prefs.getString('efir_chat_global_swipe')??'Архивировать';
     _showMessagePreview=prefs.getBool('efir_chat_global_message_preview')??true;
+    _showAdultContent=prefs.getBool('efir_chat_global_adult_content')??false;
     _archivedChats.addAll(prefs.getStringList('efir_archived_chats_v1')??const <String>[]);
     _pinnedChats.addAll(prefs.getStringList('efir_pinned_chats_v1')??const <String>[]);
     _mutedChats.addAll(prefs.getStringList('efir_muted_chats_v1')??const <String>[]);
@@ -1566,7 +1570,7 @@ class _ChatsPageState extends State<ChatsPage> {
                         children: [
                           Row(children:[Expanded(child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w600))),if(_pinnedChats.contains(name))Padding(padding:const EdgeInsets.only(left:4),child:Icon(Icons.push_pin,color:teal,size:11)),if(_mutedChats.contains(name))Padding(padding:const EdgeInsets.only(left:4),child:Icon(Icons.notifications_off_outlined,color:muted,size:11))]),
                           const SizedBox(height: 4),
-                          Text(_showMessagePreview?(chats[name]!.isEmpty?'':chats[name]!.last):'Предпросмотр отключён',maxLines:_chatRows=='Трёхстрочный'?2:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:muted,fontSize:12)),
+                          Text(_showMessagePreview?(chats[name]!.isEmpty?'':(!_showAdultContent&&RegExp(r'(\[18\+\]|\[NSFW\])',caseSensitive:false).hasMatch(chats[name]!.last)?'🔞 Контент 18+ скрыт':chats[name]!.last.replaceAll(RegExp(r'\[(18\+|NSFW)\]\s*',caseSensitive:false),''))):'Предпросмотр отключён',maxLines:_chatRows=='Трёхстрочный'?2:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:muted,fontSize:12)),
                         ],
                       )),
                       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1633,6 +1637,7 @@ class _ChatPageState2 extends State<ChatPage> {
   bool sendByEnter = false;
   bool animationsEnabled = true, stickersEmojiEnabled = true;
   bool nightChatTheme = false, dayChatTheme = false;
+  bool adultContentEnabled=false;
   Timer? _automaticThemeTimer;
   String wallpaperMode = 'По умолчанию';
   final Set<int> selectedMessages=<int>{};
@@ -1679,6 +1684,7 @@ class _ChatPageState2 extends State<ChatPage> {
       sendByEnter = prefs.getBool('efir_chat_global_send_enter') ?? false;
       animationsEnabled = prefs.getBool('efir_chat_global_animations') ?? true;
       stickersEmojiEnabled = prefs.getBool('efir_chat_global_stickers_emoji') ?? true;
+      adultContentEnabled = prefs.getBool('efir_chat_global_adult_content') ?? false;
       final automaticNight = prefs.getBool('efir_chat_global_night_theme') ?? false;
       final hour = DateTime.now().hour;
       nightChatTheme = automaticNight ? (hour >= 22 || hour < 7) : false;
@@ -2046,7 +2052,7 @@ class _ChatPageState2 extends State<ChatPage> {
                     margin:EdgeInsets.only(bottom:compactMode?4:8),padding:EdgeInsets.all(compactMode?8:11),
                     decoration:BoxDecoration(color:selected?teal.withOpacity(.22):_chatBubbleTint.withOpacity(message.startsWith('Вы: ')?0.18:0.10),borderRadius:BorderRadius.circular(bubbleRadius),border:selected?Border.all(color:teal,width:1.2):(pinnedIndex==index?Border.all(color:teal,width:1.2):null)),
                     child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
-                      Align(alignment:Alignment.centerLeft,child:Text(message,style:TextStyle(color:ink,fontSize:(compactMode?10:11)*messageTextSize))),
+                      Align(alignment:Alignment.centerLeft,child:Text((!adultContentEnabled&&RegExp(r'(\[18\+\]|\[NSFW\])',caseSensitive:false).hasMatch(message))?'🔞 Контент 18+ скрыт настройкой':message.replaceAll(RegExp(r'\[(18\+|NSFW)\]\s*',caseSensitive:false),''),style:TextStyle(color:ink,fontSize:(compactMode?10:11)*messageTextSize))),
                       if(reactions.containsKey(index))Padding(padding:const EdgeInsets.only(top:4),child:Text(reactions[index]!,style:const TextStyle(fontSize:15))),
                     ]),
                   ),
@@ -2522,7 +2528,7 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
      _switch('proximity_record','Поднести и говорить',subtitle:'Записывать голосовое сообщение при поднесении телефона'),
      _switch('pause_recording','Пауза музыки при записи',subtitle:'Приостанавливать воспроизведение во время записи видеосообщения'),
      _switch('pause_media','Пауза музыки при запуске медиа',subtitle:'Приостанавливать музыку при воспроизведении медиа'),
-     _switch('microphone','Микрофон'),
+     _switch('microphone','Микрофон',subtitle:'Записывать звук с микрофона при съёмке видео'),
     ])),
     _section('Прочие настройки'),
     CardSurface(child:Column(children:[
