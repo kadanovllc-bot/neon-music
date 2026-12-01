@@ -1368,15 +1368,16 @@ class _ChatsPageState extends State<ChatsPage> {
   }
 
   Widget _filter(String label, int value) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
     onTap: () => setState(() => filter = value),
     child: Container(
-      margin: const EdgeInsets.only(right: 7),
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-      decoration: BoxDecoration(
-        color: filter == value ? const Color(0xFFD0D9DD) : tile,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Text(label, style: TextStyle(color: ink, fontSize: 9)),
+      margin: const EdgeInsets.only(right: 19),
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(label,style:TextStyle(color:filter==value?teal:muted,fontSize:10,fontWeight:filter==value?FontWeight.w700:FontWeight.w500)),
+        const SizedBox(height:5),
+        AnimatedContainer(duration:const Duration(milliseconds:160),width:filter==value?24:8,height:2,decoration:BoxDecoration(color:filter==value?teal:Colors.transparent,borderRadius:BorderRadius.circular(2))),
+      ]),
     ),
   );
 
