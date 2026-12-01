@@ -2194,9 +2194,16 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
   if(mounted)setState(()=>loading=false);
  }
  Future<void> _toggle(String k,bool v) async {
-  setState(()=>switches[k]=v);
+  // Day and night chat themes are mutually exclusive.
+  setState((){
+   switches[k]=v;
+   if(v && k=='night_theme') switches['day_theme']=false;
+   if(v && k=='day_theme') switches['night_theme']=false;
+  });
   final p=await SharedPreferences.getInstance();
   await p.setBool('efir_chat_global_'+k,v);
+  if(v && k=='night_theme') await p.setBool('efir_chat_global_day_theme',false);
+  if(v && k=='day_theme') await p.setBool('efir_chat_global_night_theme',false);
   if(k=='message_preview') await p.setBool('efir_chat_global_message_preview',v);
  }
  Future<void> _saveString(String k,String v) async {
