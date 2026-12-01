@@ -308,7 +308,7 @@ class EfirApp extends StatelessWidget {
  EfirApp({super.key});
  @override Widget build(BuildContext c)=>AnimatedBuilder(animation:themeRevision,builder:(context,_)=>
   MaterialApp(navigatorKey:efirNavigatorKey,title:'Эфир',debugShowCheckedModeBanner:false,
-   theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:Colors.transparent,colorScheme:ColorScheme.fromSeed(seedColor:teal,brightness:selectedTheme==1?Brightness.dark:Brightness.light),visualDensity:VisualDensity(horizontal:.4,vertical:.4),fontFamily:'Roboto'),
+   theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:Colors.transparent,colorScheme:ColorScheme.fromSeed(seedColor:teal,brightness:selectedTheme==1?Brightness.dark:Brightness.light).copyWith(primary:teal,secondary:teal,surface:surface,onSurface:ink,outline:line),dividerColor:line,iconTheme:IconThemeData(color:muted,size:22),appBarTheme:AppBarTheme(backgroundColor:bg,foregroundColor:ink,elevation:0,centerTitle:false),inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:tile,border:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:BorderSide.none),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:BorderSide.none),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:BorderSide(color:teal,width:1.2)),hintStyle:TextStyle(color:muted)),snackBarTheme:SnackBarThemeData(backgroundColor:selectedTheme==1?Color(0xFF303B47):Color(0xFF263746),contentTextStyle:TextStyle(color:Colors.white),behavior:SnackBarBehavior.floating),visualDensity:VisualDensity(horizontal:0,vertical:0),fontFamily:'Roboto'),
    builder:(context,child){final media=MediaQuery.of(context);return Stack(fit:StackFit.expand,children:[ColoredBox(color:bg),if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())Image.file(File(wallpaperPath!),fit:BoxFit.cover),if(wallpaperPath!=null)ColoredBox(color:bg.withOpacity(wallpaperDim)),MediaQuery(data:media.copyWith(textScaler:TextScaler.linear(interfaceTextScale)),child:EfirLifecycleLock(child:child??SizedBox.shrink()))]);},
    home:SplashGate()));
  }
@@ -641,7 +641,7 @@ double _sin(double x)=>_cos(1.5707963267948966-x);
 class Header extends StatelessWidget{
  final String title;final VoidCallback? search,back;final Widget? action;
  Header(this.title,{super.key,this.search,this.back,this.action});
- @override Widget build(BuildContext c)=>Padding(padding:EdgeInsets.fromLTRB(19,12,17,11),child:Row(children:[
+ @override Widget build(BuildContext c)=>Padding(padding:EdgeInsets.fromLTRB(16,14,16,12),child:Row(children:[
   if(back!=null)...[GestureDetector(onTap:back,child:Glyph('back',size:18)),SizedBox(width:13)],
   Expanded(child:Text(title,style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
   if(search!=null)GestureDetector(onTap:search,child:Glyph('search',size:18)),if(action!=null)action!,
@@ -655,7 +655,7 @@ class Cover extends StatelessWidget{
 class CardSurface extends StatelessWidget{
  final Widget child;final EdgeInsets padding;
  CardSurface({super.key,required this.child,this.padding=const EdgeInsets.all(9)});
- @override Widget build(BuildContext c)=>Container(padding:padding,decoration:BoxDecoration(color:surface.withOpacity(wallpaperPath==null?1:.94),borderRadius:BorderRadius.circular(cardCornerRadius),border:Border.all(color:Color(0xFFF7F8F8),width:.5),boxShadow:[BoxShadow(color:ink.withOpacity(.04),blurRadius:8,offset:Offset(0,3))]),child:child);
+ @override Widget build(BuildContext c)=>Container(padding:padding,decoration:BoxDecoration(color:surface.withOpacity(wallpaperPath==null?1:.94),borderRadius:BorderRadius.circular(cardCornerRadius.clamp(10.0,18.0)),border:Border.all(color:line.withOpacity(.72),width:.7)),child:child);
 }
 class Section extends StatelessWidget{
  final String title;final String? right;
@@ -665,7 +665,7 @@ class Section extends StatelessWidget{
 class BottomBar extends StatelessWidget{
  final int index;final ValueChanged<int> onChange;BottomBar({super.key,required this.index,required this.onChange});
  static const labels=['Музыка','Подкаст','Shorts','Чаты','Профиль'],icons=['music','mic','shorts','chat','user'];
- @override Widget build(BuildContext c)=>Container(height:58.3,decoration:BoxDecoration(color:surface,border:Border(top:BorderSide(color:line,width:.7))),child:Row(children:List.generate(5,(i)=>Expanded(child:InkWell(onTap:()=>onChange(i),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(icons[i],size:16,color:index==i?teal:muted),SizedBox(height:3),Text(labels[i],style:TextStyle(fontSize:8.5,color:index==i?teal:muted))]))))));
+ @override Widget build(BuildContext c)=>Container(height:64,decoration:BoxDecoration(color:bg,border:Border(top:BorderSide(color:line,width:.8))),child:Row(children:List.generate(5,(i)=>Expanded(child(InkWell(onTap:()=>onChange(i),borderRadius:BorderRadius.circular(12),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(icons[i],size:21,color:index==i?teal:muted),SizedBox(height:4),Text(labels[i],style:TextStyle(fontSize:10,color:index==i?teal:muted,fontWeight:index==i?FontWeight.w600:FontWeight.w400))]))))));
 }
 class CatalogPage extends StatelessWidget{
  final List<Track> tracks;final int onlineSourceCount;final VoidCallback onAdd,onPlayer,onSearch,onShowMiniPlayer;final ValueChanged<int> onPlay;final bool miniPlayerHidden;
