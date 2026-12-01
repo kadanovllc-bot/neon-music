@@ -2003,7 +2003,7 @@ class _ChatPageState2 extends State<ChatPage> {
         Padding(padding: const EdgeInsets.all(14), child: Text(message.split('\n').first, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600))),
         _actionTile(sheet, 'reply', Icons.reply_rounded, 'Ответить'),
         _actionTile(sheet, 'copy', Icons.copy_rounded, 'Копировать'),
-        _actionTile(sheet, 'edit', Icons.edit_outlined, 'Изменить'),
+        if (message.startsWith('Вы: ')) _actionTile(sheet, 'edit', Icons.edit_outlined, 'Изменить'),
         _actionTile(sheet, 'forward', Icons.forward_rounded, 'Переслать'),
         _actionTile(sheet, 'react', Icons.add_reaction_outlined, 'Поставить реакцию'),
         _actionTile(sheet, 'pin', Icons.push_pin_outlined, pinnedIndex == index ? 'Открепить' : 'Закрепить'),
