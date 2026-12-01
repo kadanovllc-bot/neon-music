@@ -373,11 +373,11 @@ class _EfirLifecycleLockState extends State<EfirLifecycleLock> with WidgetsBindi
   if(state==AppLifecycleState.resumed&&_backgrounded){_backgrounded=false;if(_enabled&&!efirBiometricInProgress&&mounted)setState(()=>_locked=true);}
  }
  @override void dispose(){WidgetsBinding.instance.removeObserver(this);efirAppLockState.removeListener(_onLockSetting);super.dispose();}
- @override Widget build(BuildContext c){
-  if(!_ready)return Scaffold(backgroundColor:bg,body:Center(child:CircularProgressIndicator(color:teal)));
-  if(_locked)return EfirLockScreen(onUnlocked:(){if(mounted)setState(()=>_locked=false);});
-  return widget.child;
- }
+ @override Widget build(BuildContext c)=>Stack(fit:StackFit.expand,children:[
+  widget.child,
+  if(!_ready)Positioned.fill(child:Scaffold(backgroundColor:bg,body:Center(child:CircularProgressIndicator(color:teal)))),
+  if(_ready&&_locked)Positioned.fill(child:EfirLockScreen(onUnlocked:(){if(mounted)setState(()=>_locked=false);})),
+ ]);
 }
 
 class SplashGate extends StatefulWidget {
