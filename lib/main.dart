@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
@@ -43,7 +46,7 @@ const themePalettes=[
  [Color(0xFFFFFFFF),Color(0xFFF4F6F8),Color(0xFFE9EEF2),Color(0xFF17212B),Color(0xFF707579),Color(0xFFDDE3E8)],
  [Color(0xFF17212B),Color(0xFF212A34),Color(0xFF2B3540),Color(0xFFF5F7FA),Color(0xFFA8B3C2),Color(0xFF303B47)]
 ];
-const accentColors=[Color(0xFF3390EC)];
+const accentColors=[Color(0xFF3390EC),Color(0xFF4EAA5B),Color(0xFFE17055),Color(0xFFE5A000),Color(0xFF26A6A1),Color(0xFF8E6AC8),Color(0xFFE05C83),Color(0xFF607D8B)];
 void applyPalette(int theme,int accent){
  selectedTheme=theme.clamp(0,themePalettes.length-1).toInt();
  selectedAccent=accent.clamp(0,accentColors.length-1).toInt();
@@ -226,13 +229,48 @@ class StoryRingPainter extends CustomPainter {
   }
   @override bool shouldRepaint(covariant StoryRingPainter old)=>old.segments!=segments;
 }
+class EfirInAppBrowserPage extends StatefulWidget {
+ final String url;
+ const EfirInAppBrowserPage({super.key,required this.url});
+ @override State<EfirInAppBrowserPage> createState()=>_EfirInAppBrowserPageState();
+}
+class _EfirInAppBrowserPageState extends State<EfirInAppBrowserPage> {
+ late final WebViewController controller;
+ bool loading=true;
+ @override void initState(){
+  super.initState();
+  controller=WebViewController()
+   ..setJavaScriptMode(JavaScriptMode.unrestricted)
+   ..setNavigationDelegate(NavigationDelegate(
+    onPageStarted:(_){if(mounted)setState(()=>loading=true);},
+    onPageFinished:(_){if(mounted)setState(()=>loading=false);},
+    onWebResourceError:(e){if(mounted)setState(()=>loading=false);},
+   ))
+   ..loadRequest(Uri.parse(widget.url));
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  backgroundColor:bg,
+  appBar:AppBar(
+   backgroundColor:bg,
+   leading:IconButton(onPressed:()=>Navigator.pop(context),icon:Icon(Icons.close,color:ink)),
+   title:Text('Браузер',style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w600)),
+   actions:[IconButton(onPressed:()=>controller.reload(),icon:Icon(Icons.refresh,color:teal))],
+  ),
+  body:Stack(children:[
+   WebViewWidget(controller:controller),
+   if(loading)LinearProgressIndicator(minHeight:2,color:teal,backgroundColor:line),
+  ]),
+ );
+}
+
 class StoryViewerPage extends StatefulWidget {
   final List<String> paths; const StoryViewerPage({super.key,required this.paths});
   @override State<StoryViewerPage> createState()=>_StoryViewerPageState();
 }
 class _StoryViewerPageState extends State<StoryViewerPage> {
-  int index=0;Timer? timer;VideoPlayerController? video;bool _resumeMusicAfterVideo=false;
-  @override void initState(){super.initState();_load();}
+  int index=0;Timer? timer;VideoPlayerController? video;bool _resumeMusicAfterVideo=false;bool mediaSwipeEnabled=true;
+  @override void initState(){super.initState();_loadMediaPreference();_load();}
+  Future<void> _loadMediaPreference() async {final p=await SharedPreferences.getInstance();if(mounted)setState(()=>mediaSwipeEnabled=p.getBool('efir_chat_global_media_swipe')??true);}
   Future<void> _load() async {
     timer?.cancel();await video?.dispose();video=null;
     if(index>=widget.paths.length){if(mounted)Navigator.pop(context);return;}
@@ -257,6 +295,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
       backgroundColor: Colors.black,
       body: GestureDetector(
         onTapDown: (d) {
+          if (!mediaSwipeEnabled) return;
           if (d.localPosition.dx < MediaQuery.of(context).size.width * .35) {
             _previous();
           } else {
@@ -1768,6 +1807,24 @@ class _ChatPageState2 extends State<ChatPage> {
     }
   }
 
+  Future<void> _openMessageLink(String message) async {
+    final match=RegExp(r'https?://[^\\s<>()]+',caseSensitive:false).firstMatch(message);
+    if(match==null)return;
+    var raw=match.group(0)!;
+    while(raw.isNotEmpty&&'.,!?;:'.contains(raw[raw.length-1])){raw=raw.substring(0,raw.length-1);}
+    final uri=Uri.tryParse(raw);
+    if(uri==null||!(uri.scheme=='http'||uri.scheme=='https'))return;
+    final prefs=await SharedPreferences.getInstance();
+    final inApp=prefs.getBool('efir_chat_global_in_app_browser')??true;
+    if(!mounted)return;
+    if(inApp){
+      Navigator.push(context,MaterialPageRoute(builder:(_)=>EfirInAppBrowserPage(url:uri.toString())));
+    }else{
+      final ok=await launchUrl(uri,mode:LaunchMode.externalApplication);
+      if(!ok&&mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть ссылку.')));
+    }
+  }
+
   void _send() {
     final value = input.text.trim();
     if (value.isEmpty) return;
@@ -1977,7 +2034,7 @@ class _ChatPageState2 extends State<ChatPage> {
             child:GestureDetector(
               onLongPress:()=>_toggleMessageSelection(index),
               onDoubleTap:()=>_messageActions(index),
-              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index):null,
+              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index): (RegExp(r'https?://[^\\s<>()]+',caseSensitive:false).hasMatch(message)?()=>_openMessageLink(message):null),
               child:Align(
                 alignment:message.startsWith('Вы: ')?Alignment.centerRight:Alignment.centerLeft,
                 child:Row(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.end,children:[
