@@ -33,6 +33,10 @@ final ValueNotifier<int> themeRevision=ValueNotifier<int>(0);
 String? wallpaperPath;
 final ValueNotifier<String?> efirProfileAvatar = ValueNotifier<String?>(null);
 double wallpaperDim=0.28;
+int chatWallpaperPreset=0;
+const List<List<Color>> chatWallpaperGradients=[
+ [Color(0xFFE7F0F7),Color(0xFFD8E8F3)],[Color(0xFFF6E8D8),Color(0xFFEED9C5)],[Color(0xFFE8E4F4),Color(0xFFD8DDF0)],[Color(0xFFDCEFE6),Color(0xFFC9E5D9)],[Color(0xFF243447),Color(0xFF17212B)],[Color(0xFF3B3448),Color(0xFF242333)],
+];
 double interfaceTextScale=1.0;
 double cardCornerRadius=12.0;
 Timer? efirSleepTimer;
@@ -63,6 +67,7 @@ Future<void> saveAppearance() async {
  final prefs=await SharedPreferences.getInstance();
  await prefs.setString('efir_wallpaper',wallpaperPath??'');
  await prefs.setDouble('efir_wallpaper_dim',wallpaperDim);
+ await prefs.setInt('efir_chat_wallpaper_preset',chatWallpaperPreset);
  await prefs.setDouble('efir_text_scale',interfaceTextScale);
  await prefs.setDouble('efir_card_radius',cardCornerRadius);
 }
@@ -84,7 +89,7 @@ Future<void> main() async {
  }
  efirEqualizer=AndroidEqualizer();
  efirAudioPlayer=AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
- try { final prefs=await SharedPreferences.getInstance(); final savedAvatar=prefs.getString('efir_profile_avatar_path'); efirProfileAvatar.value=(savedAvatar==null||savedAvatar.isEmpty||!File(savedAvatar).existsSync())?null:savedAvatar; applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
+ try { final prefs=await SharedPreferences.getInstance(); final savedAvatar=prefs.getString('efir_profile_avatar_path'); efirProfileAvatar.value=(savedAvatar==null||savedAvatar.isEmpty||!File(savedAvatar).existsSync())?null:savedAvatar; applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; chatWallpaperPreset=prefs.getInt('efir_chat_wallpaper_preset')??0; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
  await ShorebirdUpdater.initialize(
   navigatorKey: efirNavigatorKey,
   config: const UpdaterConfig(
@@ -2098,11 +2103,7 @@ class _ChatPageState2 extends State<ChatPage> {
     final ink = _chatTextColor;
     final muted = _chatMutedColor;
     final surface = _chatDialogSurface;
-    final chatBackground = wallpaperMode == 'Без обоев' ? bg
-        : wallpaperMode == 'Светлая дымка' ? const Color(0xFFEAF3FB)
-        : wallpaperMode == 'Тёмная дымка' ? const Color(0xFF1D2733)
-        : wallpaperMode == 'Тёплый графит' ? const Color(0xFFE7EDF3)
-        : bg;
+    final chatBackground = bg;
     return Scaffold(
       backgroundColor: chatBackground,
       appBar: AppBar(backgroundColor: chatBackground, elevation: 0,
@@ -2133,7 +2134,19 @@ class _ChatPageState2 extends State<ChatPage> {
           ),
         ],
       ),
-      body: Column(children: [
+      body: Stack(fit:StackFit.expand,children:[
+        Positioned.fill(child:Builder(builder:(context){
+          final preset=chatWallpaperGradients[chatWallpaperPreset.clamp(0,chatWallpaperGradients.length-1)];
+          return Stack(fit:StackFit.expand,children:[
+            if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())
+              Image.file(File(wallpaperPath!),fit:BoxFit.cover)
+            else
+              DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:preset))),
+            if(wallpaperPath!=null&&File(wallpaperPath!).existsSync()&&wallpaperDim>0)
+              DecoratedBox(decoration:BoxDecoration(color:Colors.black.withOpacity(wallpaperDim.clamp(0,.8)))),
+          ]);
+        })),
+        Column(children: [
         if (pinned != null) Material(color: tile, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), child: Row(children: [
           Icon(Icons.push_pin, color: teal, size: 15), const SizedBox(width: 8),
           Expanded(child: Text(pinned, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 10))),
@@ -2190,6 +2203,7 @@ class _ChatPageState2 extends State<ChatPage> {
           IconButton(tooltip: 'Голосовое сообщение', onPressed: _voiceMessagePlaceholder, icon: Icon(Icons.mic_none_rounded, color: teal, size: 20)),
           GestureDetector(onTap: _send, child: CircleAvatar(radius: 18, backgroundColor: teal, child: Glyph('send', color: Colors.white, size: 15))),
         ])),
+        ]),
       ]),
     );
   }
@@ -2495,6 +2509,17 @@ class _EfirAppearanceSettingsPageState extends State<EfirAppearanceSettingsPage>
     onTap:()async{applyPalette(selectedTheme,i);await savePalette();if(mounted)setState((){});},
     child:Container(width:34,height:34,decoration:BoxDecoration(color:accentColors[i],shape:BoxShape.circle,border:Border.all(color:selectedAccent==i?ink:surface,width:selectedAccent==i?3:1)),child:selectedAccent==i?const Icon(Icons.check,color:Colors.white,size:17):null),
    ))))),
+   Section('ОБОИ ЧАТОВ'),
+   CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text('Фон переписки',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
+    const SizedBox(height:10),
+    Wrap(spacing:9,runSpacing:9,children:List.generate(chatWallpaperGradients.length,(i)=>GestureDetector(
+     onTap:()async{chatWallpaperPreset=i;await saveAppearance();if(mounted)setState((){});},
+     child:Container(width:76,height:62,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:chatWallpaperGradients[i]),borderRadius:BorderRadius.circular(10),border:Border.all(color:chatWallpaperPreset==i?teal:line,width:chatWallpaperPreset==i?2:1)),child:chatWallpaperPreset==i?const Align(alignment:Alignment.topRight,child:Padding(padding:EdgeInsets.all(5),child:Icon(Icons.check_circle,size:15,color:Colors.white))):null),
+    ))),
+    const SizedBox(height:8),
+    Text('Обои применяются ко всем локальным перепискам. Собственную фотографию можно выбрать ниже.',style:TextStyle(color:muted,fontSize:9,height:1.35)),
+   ]))),
    Section('ОБОИ И ИНТЕРФЕЙС'),
    CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(wallpaperPath!),height:120,width:double.infinity,fit:BoxFit.cover)),
@@ -2505,7 +2530,7 @@ class _EfirAppearanceSettingsPageState extends State<EfirAppearanceSettingsPage>
     _slider('Скругление карточек','${cardCornerRadius.round()} px',cardCornerRadius,4,24,(v)async{setState(()=>cardCornerRadius=v);await saveAppearance();}),
    ]))),
    const SizedBox(height:12),
-   OutlinedButton.icon(onPressed:()async{applyPalette(0,0);wallpaperPath=null;wallpaperDim=.28;interfaceTextScale=1;cardCornerRadius=12;await savePalette();await saveAppearance();if(mounted)setState((){});},icon:Glyph('refresh',color:teal,size:15),label:Text('Сбросить оформление',style:TextStyle(color:teal,fontSize:10))),
+   OutlinedButton.icon(onPressed:()async{applyPalette(0,0);wallpaperPath=null;wallpaperDim=.28;chatWallpaperPreset=0;interfaceTextScale=1;cardCornerRadius=12;await savePalette();await saveAppearance();if(mounted)setState((){});},icon:Glyph('refresh',color:teal,size:15),label:Text('Сбросить оформление',style:TextStyle(color:teal,fontSize:10))),
   ]),
  );
 }
