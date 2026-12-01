@@ -726,9 +726,9 @@ class PlayerPage extends StatelessWidget{
   return Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
    Header('',back:()=>Navigator.pop(c),action:Row(mainAxisSize:MainAxisSize.min,children:[GestureDetector(onTap:onQueue,child:Padding(padding:EdgeInsets.symmetric(horizontal:10,vertical:6),child:Glyph('list',color:teal,size:18))),GestureDetector(onTap:onAdd,child:Glyph('compose',size:17))])),
    Expanded(child:LayoutBuilder(builder:(c,b){
-    final art=(b.maxWidth-38).clamp(210.0,340.0).toDouble();
-    return ListView(padding:EdgeInsets.fromLTRB(19,0,19,8),children:[
-     Center(child:Cover('assets/mountain_cover.jpg',size:art,radius:14)),SizedBox(height:14),
+    final art=(b.maxWidth-32).clamp(210.0,310.0).toDouble();
+    return ListView(padding:EdgeInsets.fromLTRB(16,0,16,12),children:[
+     Center(child:Cover('assets/mountain_cover.jpg',size:art,radius:12)),SizedBox(height:18),
      Center(child:Text(track?.title??'Bequem_-_Sit_Back...',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700))),
      SizedBox(height:3),Center(child:Text('Локальный файл',style:TextStyle(color:muted,fontSize:10))),SizedBox(height:12),
      StreamBuilder<Duration>(stream:audio.positionStream,builder:(c,s){
@@ -741,7 +741,7 @@ class PlayerPage extends StatelessWidget{
      }),
      SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       StreamBuilder<bool>(stream:audio.shuffleModeEnabledStream,initialData:shuffle,builder:(c,s)=>GestureDetector(onTap:onShuffle,child:Glyph('shuffle',color:(s.data??shuffle)?teal:muted,size:17))),GestureDetector(onTap:()=>onSkip(-1),child:Glyph('back',size:20)),
-      StreamBuilder<PlayerState>(stream:audio.playerStateStream,builder:(c,s)=>GestureDetector(onTap:onToggle,child:Container(width:43,height:43,decoration:BoxDecoration(color:teal,shape:BoxShape.circle),child:Center(child:Glyph(s.data?.playing==true?'pause':'play',color:Colors.white,size:18))))),
+      StreamBuilder<PlayerState>(stream:audio.playerStateStream,builder:(c,s)=>GestureDetector(onTap:onToggle,child:Container(width:48,height:48,decoration:BoxDecoration(color:teal,shape:BoxShape.circle),child:Center(child:Glyph(s.data?.playing==true?'pause':'play',color:Colors.white,size:18))))),
       GestureDetector(onTap:()=>onSkip(1),child:Transform.rotate(angle:3.14159,child:Glyph('back',size:20))),StreamBuilder<LoopMode>(stream:audio.loopModeStream,initialData:loop,builder:(c,s){final mode=s.data??loop;return GestureDetector(onTap:onLoop,child:Glyph(mode==LoopMode.one?'repeat_one':'repeat',color:mode==LoopMode.off?muted:teal,size:17));}),
      ]),
      SizedBox(height:12),
@@ -1049,8 +1049,8 @@ class _ShortsPageState extends State<ShortsPage>{
    Text(_isVideo?'♫  Локальное видео':'♫  Подборка Эфир',style:TextStyle(color:Colors.white,fontSize:9)),
   ])),
  ]));
- Widget _topButton(IconData icon,String label,VoidCallback tap)=>Material(color:Color(0xCCFFFFFF),shape:CircleBorder(),child:Tooltip(message:label,child:InkWell(customBorder:CircleBorder(),onTap:tap,child:Padding(padding:EdgeInsets.all(10),child:Icon(icon,color:Color(0xFF203643),size:21)))));
- Widget _social(String icon,String label,VoidCallback tap,bool on)=>Padding(padding:EdgeInsets.only(bottom:15),child:GestureDetector(onTap:tap,child:Column(children:[Glyph(icon,color:on?Color(0xFFFFE3E3):Colors.white,size:20),SizedBox(height:3),Text(label,style:TextStyle(color:Colors.white,fontSize:8,fontWeight:FontWeight.w600))])));
+ Widget _topButton(IconData icon,String label,VoidCallback tap)=>Material(color:Color(0xDDFFFFFF),shape:CircleBorder(),child:Tooltip(message:label,child:InkWell(customBorder:CircleBorder(),onTap:tap,child:Padding(padding:EdgeInsets.all(11),child:Icon(icon,color:Color(0xFF3390EC),size:22)))));
+ Widget _social(String icon,String label,VoidCallback tap,bool on)=>Padding(padding:EdgeInsets.only(bottom:17),child:GestureDetector(onTap:tap,child:Column(children:[Container(width:42,height:42,decoration:BoxDecoration(color:Color(0x55000000),shape:BoxShape.circle,border:Border.all(color:Colors.white.withOpacity(.22))),child:Center(child:Glyph(icon,color:on?Color(0xFFFF8FA3):Colors.white,size:21))),SizedBox(height:4),Text(label,style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w600))])));
 }
 class ChatsPage extends StatefulWidget {
   const ChatsPage({super.key});
@@ -1978,7 +1978,7 @@ class ProfilePage extends StatelessWidget{
  final int trackCount,favoriteCount;
  final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio;
  ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio});
- @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.fromLTRB(18,12,18,24),children:[
+ @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.fromLTRB(16,14,16,28),children:[
   Center(
    child: GestureDetector(
     onTap: () async {
@@ -1992,8 +1992,8 @@ class ProfilePage extends StatelessWidget{
     child: ValueListenableBuilder<String?>(
      valueListenable: efirProfileAvatar,
      builder: (context, path, _) => Container(
-      width: 82,
-      height: 82,
+      width: 88,
+      height: 88,
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: teal, width: 2)),
       child: ClipOval(
@@ -2007,7 +2007,7 @@ class ProfilePage extends StatelessWidget{
   ),
   SizedBox(height:8),
   Center(child:Text('Eugeni Che',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),Center(child:Text('● В сети',style:TextStyle(color:teal,fontSize:9))),
-  SizedBox(height:20),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[_stat(trackCount.toString(),'Треков'),_stat(favoriteCount.toString(),'Избранное'),_stat('12','Друзей')]),
+  SizedBox(height:18),CardSurface(padding:EdgeInsets.symmetric(vertical:14,horizontal:8),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[_stat(trackCount.toString(),'Треков'),_stat(favoriteCount.toString(),'Избранное'),_stat('12','Друзей')])),SizedBox(height:8),
   Section('МОЯ БИБЛИОТЕКА'),
   _menu('list','Мои плейлисты',onPlaylists),
   _menu('heart','Избранное',onPlaylists),
