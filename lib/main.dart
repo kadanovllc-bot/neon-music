@@ -1493,8 +1493,15 @@ class _ChatPageState2 extends State<ChatPage> {
   double messageTextSize = 1.0, bubbleRadius = 13;
   int chatNameColor = 0, chatThemeColor = 0;
   bool sendByEnter = false;
+  bool nightChatTheme = false, dayChatTheme = false;
   String wallpaperMode = 'По умолчанию';
   final Set<int> selectedMessages=<int>{};
+
+  Color get _chatBackgroundColor => nightChatTheme ? const Color(0xFF20292B) : dayChatTheme ? const Color(0xFFF1F4F3) : bg;
+  Color get _chatSurfaceColor => nightChatTheme ? const Color(0xFF2A3537) : dayChatTheme ? const Color(0xFFFFFFFF) : tile;
+  Color get _chatTextColor => nightChatTheme ? const Color(0xFFE6ECEB) : dayChatTheme ? const Color(0xFF263332) : ink;
+  Color get _chatMutedColor => nightChatTheme ? const Color(0xFFAFBDBB) : dayChatTheme ? const Color(0xFF73817F) : muted;
+  Color get _chatDialogSurface => nightChatTheme ? const Color(0xFF303D3F) : dayChatTheme ? const Color(0xFFFFFFFF) : surface;
 
   Color get _chatNameTint => accentColors[chatNameColor.clamp(0, accentColors.length - 1).toInt()];
   Color get _chatBubbleTint => accentColors[chatThemeColor.clamp(0, accentColors.length - 1).toInt()];
@@ -1516,6 +1523,8 @@ class _ChatPageState2 extends State<ChatPage> {
       chatNameColor = (prefs.getInt('efir_chat_global_name_color') ?? 0).clamp(0, accentColors.length - 1).toInt();
       chatThemeColor = (prefs.getInt('efir_chat_global_theme_color') ?? 0).clamp(0, accentColors.length - 1).toInt();
       sendByEnter = prefs.getBool('efir_chat_global_send_enter') ?? false;
+      nightChatTheme = prefs.getBool('efir_chat_global_night_theme') ?? false;
+      dayChatTheme = !nightChatTheme && (prefs.getBool('efir_chat_global_day_theme') ?? false);
       wallpaperMode = prefs.getString('efir_chat_global_wallpaper') ?? 'По умолчанию';
     });
   }
@@ -1755,6 +1764,12 @@ class _ChatPageState2 extends State<ChatPage> {
   @override
   Widget build(BuildContext context) {
     final pinned = pinnedIndex != null && pinnedIndex! < widget.messages.length ? widget.messages[pinnedIndex!] : null;
+    // Apply the selected chat-wide theme locally without changing the app palette.
+    final bg = _chatBackgroundColor;
+    final tile = _chatSurfaceColor;
+    final ink = _chatTextColor;
+    final muted = _chatMutedColor;
+    final surface = _chatDialogSurface;
     final chatBackground=wallpaperMode=='Без обоев'?bg:tile;
     return Scaffold(
       backgroundColor: chatBackground,
