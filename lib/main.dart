@@ -37,6 +37,41 @@ int chatWallpaperPreset=0;
 const List<List<Color>> chatWallpaperGradients=[
  [Color(0xFFE7F0F7),Color(0xFFD8E8F3)],[Color(0xFFF6E8D8),Color(0xFFEED9C5)],[Color(0xFFE8E4F4),Color(0xFFD8DDF0)],[Color(0xFFDCEFE6),Color(0xFFC9E5D9)],[Color(0xFF243447),Color(0xFF17212B)],[Color(0xFF3B3448),Color(0xFF242333)],
 ];
+class ChatWallpaperPatternPainter extends CustomPainter {
+  final bool dark;
+  const ChatWallpaperPatternPainter({this.dark=false});
+  @override
+  void paint(Canvas canvas, Size size) {
+    final color=(dark?Colors.white:const Color(0xFF39799A)).withOpacity(dark?.075:.085);
+    final line=Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=1.35;
+    final fill=Paint()..color=color..style=PaintingStyle.fill;
+    const step=92.0;
+    for(double y=18;y<size.height+step;y+=step){
+      for(double x=18;x<size.width+step;x+=step){
+        final k=((x/step).round()+(y/step).round())%5;
+        final cx=x+(k.isOdd?24:0), cy=y+(k.isEven?18:0);
+        if(k==0){
+          canvas.drawCircle(Offset(cx,cy),13,line);
+          canvas.drawCircle(Offset(cx,cy),4,fill);
+        } else if(k==1){
+          final p=Path()..moveTo(cx-13,cy-7)..quadraticBezierTo(cx,cy-17,cx+13,cy-5)..quadraticBezierTo(cx+5,cy+4,cx-7,cy+12)..close();
+          canvas.drawPath(p,line);
+        } else if(k==2){
+          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center:Offset(cx,cy),width:23,height:16),const Radius.circular(6)),line);
+          canvas.drawLine(Offset(cx-6,cy),Offset(cx+6,cy),line);
+        } else if(k==3){
+          final p=Path()..moveTo(cx-12,cy+8)..lineTo(cx+12,cy-8)..lineTo(cx+5,cy+11)..lineTo(cx,cy+2)..close();
+          canvas.drawPath(p,line);
+        } else {
+          canvas.drawArc(Rect.fromCircle(center:Offset(cx,cy),radius:12),.3,4.8,false,line);
+          canvas.drawCircle(Offset(cx+13,cy-10),2.5,fill);
+        }
+      }
+    }
+  }
+  @override
+  bool shouldRepaint(covariant ChatWallpaperPatternPainter oldDelegate)=>oldDelegate.dark!=dark;
+}
 double interfaceTextScale=1.0;
 double cardCornerRadius=12.0;
 Timer? efirSleepTimer;
@@ -2136,12 +2171,13 @@ class _ChatPageState2 extends State<ChatPage> {
       ),
       body: Stack(fit:StackFit.expand,children:[
         Positioned.fill(child:Builder(builder:(context){
-          final preset=chatWallpaperGradients[chatWallpaperPreset.clamp(0,chatWallpaperGradients.length-1)];
+          final preset=chatWallpaperGradients[chatWallpaperPreset.clamp(0,chatWallpaperGradients.length-1).toInt()];
           return Stack(fit:StackFit.expand,children:[
             if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())
               Image.file(File(wallpaperPath!),fit:BoxFit.cover)
             else
               DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:preset))),
+            Positioned.fill(child:CustomPaint(painter:ChatWallpaperPatternPainter(dark:selectedTheme==1))),
             if(wallpaperPath!=null&&File(wallpaperPath!).existsSync()&&wallpaperDim>0)
               DecoratedBox(decoration:BoxDecoration(color:Colors.black.withOpacity(wallpaperDim.clamp(0,.8)))),
           ]);
@@ -2515,7 +2551,7 @@ class _EfirAppearanceSettingsPageState extends State<EfirAppearanceSettingsPage>
     const SizedBox(height:10),
     Wrap(spacing:9,runSpacing:9,children:List.generate(chatWallpaperGradients.length,(i)=>GestureDetector(
      onTap:()async{chatWallpaperPreset=i;await saveAppearance();if(mounted)setState((){});},
-     child:Container(width:76,height:62,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:chatWallpaperGradients[i]),borderRadius:BorderRadius.circular(10),border:Border.all(color:chatWallpaperPreset==i?teal:line,width:chatWallpaperPreset==i?2:1)),child:chatWallpaperPreset==i?const Align(alignment:Alignment.topRight,child:Padding(padding:EdgeInsets.all(5),child:Icon(Icons.check_circle,size:15,color:Colors.white))):null),
+     child:Container(width:76,height:62,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:chatWallpaperGradients[i]),borderRadius:BorderRadius.circular(10),border:Border.all(color:chatWallpaperPreset==i?teal:line,width:chatWallpaperPreset==i?2:1)),foregroundDecoration:const BoxDecoration(),child:Stack(fit:StackFit.expand,children:[CustomPaint(painter:ChatWallpaperPatternPainter(dark:i>=4)),if(chatWallpaperPreset==i?const Align(alignment:Alignment.topRight,child:Padding(padding:EdgeInsets.all(5),child:Icon(Icons.check_circle,size:15,color:Colors.white))):const SizedBox.shrink()]),
     ))),
     const SizedBox(height:8),
     Text('Обои применяются ко всем локальным перепискам. Собственную фотографию можно выбрать ниже.',style:TextStyle(color:muted,fontSize:9,height:1.35)),
