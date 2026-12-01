@@ -6,6 +6,9 @@ on:
     paths:
       - 'lib/**'
       - 'assets/**'
+      - 'pubspec.yaml'
+      - 'shorebird.yaml'
+      - 'EFIR_restored_source.zip'
       - '.github/workflows/android.yml'
       - '!**/*.md'
   workflow_dispatch:
