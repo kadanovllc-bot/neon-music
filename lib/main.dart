@@ -1563,6 +1563,7 @@ class _ChatPageState2 extends State<ChatPage> {
   double messageTextSize = 1.0, bubbleRadius = 13;
   int chatNameColor = 0, chatThemeColor = 0;
   bool sendByEnter = false;
+  bool animationsEnabled = true, stickersEmojiEnabled = true;
   bool nightChatTheme = false, dayChatTheme = false;
   String wallpaperMode = 'По умолчанию';
   final Set<int> selectedMessages=<int>{};
@@ -1593,6 +1594,8 @@ class _ChatPageState2 extends State<ChatPage> {
       chatNameColor = (prefs.getInt('efir_chat_global_name_color') ?? 0).clamp(0, accentColors.length - 1).toInt();
       chatThemeColor = (prefs.getInt('efir_chat_global_theme_color') ?? 0).clamp(0, accentColors.length - 1).toInt();
       sendByEnter = prefs.getBool('efir_chat_global_send_enter') ?? false;
+      animationsEnabled = prefs.getBool('efir_chat_global_animations') ?? true;
+      stickersEmojiEnabled = prefs.getBool('efir_chat_global_stickers_emoji') ?? true;
       nightChatTheme = prefs.getBool('efir_chat_global_night_theme') ?? false;
       dayChatTheme = !nightChatTheme && (prefs.getBool('efir_chat_global_day_theme') ?? false);
       wallpaperMode = prefs.getString('efir_chat_global_wallpaper') ?? 'По умолчанию';
@@ -1676,12 +1679,47 @@ class _ChatPageState2 extends State<ChatPage> {
         _actionTile(sheet, 'video', Icons.videocam_outlined, 'Видео'),
         _actionTile(sheet, 'location', Icons.location_on_outlined, 'Геопозиция'),
         _actionTile(sheet, 'music', Icons.music_note_outlined, 'Музыка'),
+        if (stickersEmojiEnabled) _actionTile(sheet, 'emoji', Icons.emoji_emotions_outlined, 'Эмодзи'),
       ])),
     );
     if (!mounted || choice == null) return;
     if (choice == 'file') { await _attachFile(); return; }
+    if (choice == 'emoji') { await _pickChatEmoji(); return; }
     final labels = {'photo':'Отправка фото', 'video':'Отправка видео', 'location':'Геопозиция', 'music':'Отправка музыки'};
     await _comingSoon(labels[choice]!, 'Этот тип вложений появится после подключения загрузки медиа. Пока можно прикрепить документ с устройства.');
+  }
+
+  Future<void> _pickChatEmoji() async {
+    const emojis = ['😀','😂','🥰','😍','😉','😊','🤔','😎','😭','❤️','👍','👎','👏','🔥','🎵','🎧','✨','🙏','🎉','💬','🌿','☀️','🌙','🚀'];
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (sheet) => SafeArea(child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: GridView.count(
+          crossAxisCount: 6,
+          shrinkWrap: true,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          children: emojis.map((emoji) => InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => Navigator.pop(sheet, emoji),
+            child: Center(child: Text(emoji, style: const TextStyle(fontSize: 25))),
+          )).toList(),
+        ),
+      )),
+    );
+    if (selected != null && mounted) {
+      final selection = input.selection;
+      final text = input.text;
+      final start = selection.start < 0 ? text.length : selection.start;
+      final end = selection.end < 0 ? text.length : selection.end;
+      input.value = TextEditingValue(
+        text: text.replaceRange(start, end, selected),
+        selection: TextSelection.collapsed(offset: start + selected.length),
+      );
+    }
   }
 
   void _send() {
@@ -1840,7 +1878,11 @@ class _ChatPageState2 extends State<ChatPage> {
     final ink = _chatTextColor;
     final muted = _chatMutedColor;
     final surface = _chatDialogSurface;
-    final chatBackground=wallpaperMode=='Без обоев'?bg:tile;
+    final chatBackground = wallpaperMode == 'Без обоев' ? bg
+        : wallpaperMode == 'Светлая дымка' ? const Color(0xFFE8EFED)
+        : wallpaperMode == 'Тёмная дымка' ? const Color(0xFF1E292A)
+        : wallpaperMode == 'Тёплый графит' ? const Color(0xFF343432)
+        : bg;
     return Scaffold(
       backgroundColor: chatBackground,
       appBar: AppBar(backgroundColor: chatBackground, elevation: 0,
@@ -1894,7 +1936,9 @@ class _ChatPageState2 extends State<ChatPage> {
                 alignment:message.startsWith('Вы: ')?Alignment.centerRight:Alignment.centerLeft,
                 child:Row(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.end,children:[
                   if(!message.startsWith('Вы: '))Padding(padding:const EdgeInsets.only(right:6,bottom:8),child:UserAvatar(label:widget.name,radius:13)),
-                  Container(
+                  AnimatedContainer(
+                    duration: animationsEnabled ? const Duration(milliseconds: 180) : Duration.zero,
+                    curve: Curves.easeOut,
                     constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.70),
                     margin:EdgeInsets.only(bottom:compactMode?4:8),padding:EdgeInsets.all(compactMode?8:11),
                     decoration:BoxDecoration(color:selected?teal.withOpacity(.22):_chatBubbleTint.withOpacity(message.startsWith('Вы: ')?0.18:0.10),borderRadius:BorderRadius.circular(bubbleRadius),border:selected?Border.all(color:teal,width:1.2):(pinnedIndex==index?Border.all(color:teal,width:1.2):null)),
@@ -2392,7 +2436,7 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
      ])),
      Slider(value:messageTextSize.clamp(.8,1.5),min:.8,max:1.5,divisions:14,activeColor:teal,inactiveColor:line,onChanged:_saveTextSize),
      _switch('message_preview','Предварительный просмотр сообщений'),
-     _choice('Обои чатов',wallpaperMode,['По умолчанию','Без обоев'],'wallpaper'),
+     _choice('Обои чатов',wallpaperMode,['По умолчанию','Без обоев','Светлая дымка','Тёмная дымка','Тёплый графит'],'wallpaper'),
      Divider(height:1,color:line),
      _colorChoices('Цвет имени',chatNameColor,'name_color'),
      Divider(height:1,color:line),
