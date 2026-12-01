@@ -1244,6 +1244,7 @@ class _ChatsPageState extends State<ChatsPage> {
           _saveChats();
         },
         onChanged: _saveChats,
+        onArchive: () { setState(() => _archivedChats.add(name)); _saveChats(); Navigator.pop(context); },
       ),
     ));
   }
@@ -1631,7 +1632,8 @@ class ChatPage extends StatefulWidget {
   final List<String> messages;
   final ValueChanged<String> onSend;
   final VoidCallback? onChanged;
-  const ChatPage({super.key, required this.name, required this.messages, required this.onSend, this.onChanged});
+  final VoidCallback? onArchive;
+  const ChatPage({super.key, required this.name, required this.messages, required this.onSend, this.onChanged, this.onArchive});
   @override
   State<ChatPage> createState() => _ChatPageState2();
 }
@@ -1781,6 +1783,26 @@ class _ChatPageState2 extends State<ChatPage> {
     );
   }
 
+  Future<void> _showSharedMedia() async {
+    final files = widget.messages.asMap().entries.where((e) =>
+      e.value.contains('📎') || RegExp(r'\.(jpg|jpeg|png|gif|webp|mp4|mov|pdf|docx?|xlsx?)', caseSensitive: false).hasMatch(e.value)
+    ).toList().reversed.toList();
+    await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
+      backgroundColor: _chatDialogSurface,
+      title: Text('Общие файлы и медиа', style: TextStyle(color: _chatTextColor, fontSize: 14, fontWeight: FontWeight.w700)),
+      content: SizedBox(width: double.maxFinite, height: 300, child: files.isEmpty
+        ? Center(child: Text('В этой переписке пока нет вложений.', style: TextStyle(color: _chatMutedColor, fontSize: 11)))
+        : ListView.builder(itemCount: files.length,itemBuilder:(_,i)=>ListTile(
+          dense:true,leading:Icon(Icons.insert_drive_file_outlined,color:teal,size:18),
+          title:Text(files[i].value,maxLines:3,overflow:TextOverflow.ellipsis,style:TextStyle(color:_chatTextColor,fontSize:10)),
+          subtitle:Text('Сообщение ${files[i].key+1}',style:TextStyle(color:_chatMutedColor,fontSize:9)),
+          onTap:()=>Clipboard.setData(ClipboardData(text:files[i].value)),
+        )),
+      ),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:Text('Закрыть',style:TextStyle(color:teal)))],
+    ));
+  }
+
   Future<void> _openChatTools() async {
     final choice = await showModalBottomSheet<String>(
       context: context, backgroundColor: surface,
@@ -1796,6 +1818,10 @@ class _ChatPageState2 extends State<ChatPage> {
       ])),
     );
     if (!mounted || choice == null) return;
+    if (choice == 'search') { await _searchMessages(); return; }
+    if (choice == 'export') { await Share.share(widget.messages.join('\\n'), subject: 'Переписка: ${widget.name}'); return; }
+    if (choice == 'media') { await _showSharedMedia(); return; }
+    if (choice == 'archive') { widget.onArchive?.call(); return; }
     const descriptions = {
       'search': ['Поиск по переписке', 'Здесь будет поиск сообщений, ссылок и файлов внутри этого чата.'],
       'archive': ['Архив чатов', 'Архивирование и восстановление чатов появится в следующем этапе. Пока переписка остаётся в общем списке.'],
