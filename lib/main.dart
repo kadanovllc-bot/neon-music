@@ -2323,56 +2323,35 @@ class _SettingsPageState extends State<SettingsPage>{
       Slider(value:v.clamp(min,max),min:min,max:max,onChanged:onChanged,activeColor:teal,inactiveColor:line),
     ]);
   }
-  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки и оформление',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
-  body:ListView(padding:EdgeInsets.fromLTRB(18,8,18,24),children:[
-   CardSurface(child:Row(children:[CircleAvatar(radius:22,backgroundColor:tile,child:Glyph('user',color:teal,size:19)),SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Эфир',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),Text('Настрой приложение под себя',style:TextStyle(color:muted,fontSize:9))])),Glyph('settings',color:teal,size:18)])),
-
-   Section('АККАУНТ И ДАННЫЕ'),
-   _settingsLink(c,'user','Аккаунт','Профиль и личные данные',const EfirAccountSettingsPage()),
-   _settingsLink(c,'lock','Безопасность','Приватность и защита приложения',const EfirSecuritySettingsPage()),
-   _settingsLink(c,'chat','Настройки чатов','Список чатов, медиафайлы, звук и оформление переписки',const EfirChatSettingsPage()),
-   _settingsLink(c,'bell','Уведомления','Звуки и события приложения',const EfirNotificationSettingsPage()),
-   _settingsLink(c,'download','Данные и память','Хранилище, кэш и загрузки',const EfirStorageSettingsPage()),
-   Section('ОБНОВЛЕНИЕ ПРИЛОЖЕНИЯ'),
-   CardSurface(child:ListTile(
-    contentPadding:EdgeInsets.zero,
-    leading:Glyph('download',color:teal,size:19),
-    title:Text('Проверить обновления',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
-    subtitle:Text('Загрузка без прерывания музыки',style:TextStyle(color:muted,fontSize:9)),
-    trailing:_checkingUpdates?SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2,color:teal)):Icon(Icons.system_update_alt_rounded,color:teal,size:19),
-    onTap:_checkingUpdates?null:_checkUpdates,
-   )),
-   Section('ТЕМА ПРИЛОЖЕНИЯ'),
-   ...List.generate(themeNames.length,(i)=>GestureDetector(onTap:()=>chooseTheme(i),child:Container(margin:EdgeInsets.only(bottom:8),padding:EdgeInsets.all(11),decoration:BoxDecoration(color:themePalettes[i][1],borderRadius:BorderRadius.circular(12),border:Border.all(color:selectedTheme==i?teal:themePalettes[i][5],width:selectedTheme==i?2:1)),child:Row(children:[
-    Container(width:48,height:34,decoration:BoxDecoration(color:themePalettes[i][0],borderRadius:BorderRadius.circular(7)),child:Center(child:Container(width:29,height:5,decoration:BoxDecoration(color:accentColors[selectedAccent],borderRadius:BorderRadius.circular(4))))),
-    SizedBox(width:11),Expanded(child:Text(themeNames[i],style:TextStyle(color:themePalettes[i][3],fontSize:12,fontWeight:FontWeight.w700))),
-    if(selectedTheme==i)Glyph('check',color:teal,size:18) else Glyph('chevron',color:themePalettes[i][4],size:15)
-   ])))),
-   Section('ЦВЕТ АКЦЕНТА'),
-   Wrap(spacing:13,runSpacing:12,children:List.generate(accentColors.length,(i)=>GestureDetector(onTap:()=>chooseAccent(i),child:Container(width:38,height:38,decoration:BoxDecoration(color:accentColors[i],shape:BoxShape.circle,border:Border.all(color:selectedAccent==i?ink:surface,width:selectedAccent==i?3:1)),child:selectedAccent==i?Glyph('check',color:Colors.white,size:17):null)))),
-   Section('ОБОИ И ФОН'),
-   CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())ClipRRect(borderRadius:BorderRadius.circular(9),child:Image.file(File(wallpaperPath!),height:112,width:double.infinity,fit:BoxFit.cover)) else Container(height:82,width:double.infinity,decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(9)),child:Center(child:Glyph('music',color:teal,size:27))),
-    SizedBox(height:8),Row(children:[Expanded(child:Text(wallpaperPath==null?'Используется фон выбранной темы':'Собственные обои',style:TextStyle(color:ink,fontSize:10))),TextButton(onPressed:chooseWallpaper,child:Text('Выбрать',style:TextStyle(color:teal,fontSize:10)))]),
-    if(wallpaperPath!=null)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()async{setState(()=>wallpaperPath=null);await saveAppearance();},child:Text('Убрать обои',style:TextStyle(color:muted,fontSize:9)))),
-    _slider('Затемнение обоев','${(wallpaperDim*100).round()}%',wallpaperDim,0,.8,(v)async{setState(()=>wallpaperDim=v);await saveAppearance();}),
-   ])),
-   Section('НАСТРОЙКА ИНТЕРФЕЙСА'),
-   CardSurface(child:Column(children:[
-    _slider('Размер текста','${(interfaceTextScale*100).round()}%',interfaceTextScale,.85,1.3,(v)async{setState(()=>interfaceTextScale=v);await saveAppearance();}),
-    _slider('Скругление карточек','${cardCornerRadius.round()} px',cardCornerRadius,4,24,(v)async{setState(()=>cardCornerRadius=v);await saveAppearance();}),
-   ])),
-   Section('РЕДАКТОР ПРИЛОЖЕНИЯ'),
-   CardSurface(child:ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('settings',color:teal,size:18),title:Text('Открыть редактор',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Каталог, блоки и названия',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const EfirEditorPage())))),
-   Section('ВОСПРОИЗВЕДЕНИЕ'),
-   CardSurface(child:Column(children:[
-    ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('eq',color:teal,size:17),title:Text('Громкость плеера',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Отдельная настройка громкости музыки',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13),onTap:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Громкость',style:TextStyle(color:ink,fontSize:14)),content:StreamBuilder<double>(stream:widget.audio.volumeStream,builder:(context,snapshot)=>Slider(value:(snapshot.data??1).clamp(0,1).toDouble(),onChanged:(v)=>widget.audio.setVolume(v),activeColor:teal,inactiveColor:line)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Готово',style:TextStyle(color:teal)))]))),
-    Divider(color:line,height:1),
-    ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('clock',color:teal,size:17),title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Остановка: '+efirSleepLabel,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:13),onTap:()=>showModalBottomSheet(context:c,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(d)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[Padding(padding:EdgeInsets.all(16),child:Text('Остановить музыку через',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),...([15,30,45,60,90].map((m)=>ListTile(title:Text('$m минут',style:TextStyle(color:ink,fontSize:11)),onTap:(){setSleepTimer(Duration(minutes:m));Navigator.pop(d);}))),ListTile(title:Text('Отключить таймер',style:TextStyle(color:teal,fontSize:11)),onTap:(){setSleepTimer(null);Navigator.pop(d);})])))),
-   ])),
-   SizedBox(height:12),OutlinedButton.icon(onPressed:resetAppearance,icon:Glyph('check',color:teal,size:15),label:Text('Сбросить оформление',style:TextStyle(color:teal,fontSize:10))),
-   SizedBox(height:8),Text('Тема, обои, размер текста и скругления сохраняются на устройстве и применяются ко всем экранам.',style:TextStyle(color:muted,fontSize:10,height:1.45))
-  ]),bottomNavigationBar:BottomBar(index:4,onChange:widget.onTabChanged));
+  @override
+Widget build(BuildContext c) => Scaffold(
+ appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки',style:TextStyle(color:ink,fontSize:20,fontWeight:FontWeight.w700))),
+ body:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,28),children:[
+  CardSurface(child:InkWell(borderRadius:BorderRadius.circular(14),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const EfirAccountSettingsPage())),child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[
+   ValueListenableBuilder<String?>(valueListenable:efirProfileAvatar,builder:(_,path,__)=>CircleAvatar(radius:27,backgroundColor:tile,backgroundImage:path!=null&&File(path).existsSync()?FileImage(File(path)):null,child:path==null||!File(path).existsSync()?Glyph('user',color:teal,size:23):null)),
+   const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Мой профиль',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),const SizedBox(height:3),Text('Имя, фотография и информация о себе',style:TextStyle(color:muted,fontSize:10))])),Glyph('chevron',color:muted,size:16)
+  ])))),
+  const SizedBox(height:18),
+  Section('АККАУНТ'),
+  _settingsLink(c,'lock','Конфиденциальность и безопасность','Код-пароль, доступ и защита приложения',const EfirSecuritySettingsPage()),
+  _settingsLink(c,'bell','Уведомления и звуки','Личные сообщения, группы и системные сигналы',const EfirNotificationSettingsPage()),
+  Section('НАСТРОЙКИ ПРИЛОЖЕНИЯ'),
+  _settingsLink(c,'chat','Настройки чатов','Список, оформление сообщений, медиа и поведение',const EfirChatSettingsPage()),
+  _settingsLink(c,'download','Данные и память','Использование хранилища и очистка временных файлов',const EfirStorageSettingsPage()),
+  CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),leading:Glyph('palette',color:teal,size:19),title:Text('Оформление',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text('Тема и цветовой акцент',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>showModalBottomSheet<void>(context:c,backgroundColor:surface,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(d)=>StatefulBuilder(builder:(d,refresh)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Text('Оформление',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),const SizedBox(height:12),Text('ТЕМА',style:TextStyle(color:muted,fontSize:9,fontWeight:FontWeight.w700)),Wrap(spacing:8,runSpacing:8,children:List.generate(themeNames.length,(i)=>ChoiceChip(label:Text(themeNames[i],style:TextStyle(fontSize:10,color:selectedTheme==i?Colors.white:ink)),selected:selectedTheme==i,selectedColor:teal,onSelected:(_)async{await chooseTheme(i);refresh((){});}))),const SizedBox(height:12),Text('ЦВЕТОВОЙ АКЦЕНТ',style:TextStyle(color:muted,fontSize:9,fontWeight:FontWeight.w700)),const SizedBox(height:8),Wrap(spacing:12,children:List.generate(accentColors.length,(i)=>GestureDetector(onTap:()async{await chooseAccent(i);refresh((){});},child:Container(width:29,height:29,decoration:BoxDecoration(color:accentColors[i],shape:BoxShape.circle,border:Border.all(color:selectedAccent==i?ink:surface,width:selectedAccent==i?3:1))))))])))))),
+  Section('ВОСПРОИЗВЕДЕНИЕ'),
+  CardSurface(child:Column(children:[
+   ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),leading:Glyph('eq',color:teal,size:18),title:Text('Громкость музыки',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Отдельная громкость аудиоплеера',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Громкость',style:TextStyle(color:ink,fontSize:14)),content:StreamBuilder<double>(stream:widget.audio.volumeStream,builder:(_,snap)=>Slider(value:(snap.data??1).clamp(0,1).toDouble(),onChanged:(v)=>widget.audio.setVolume(v),activeColor:teal,inactiveColor:line)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Готово',style:TextStyle(color:teal)))]))),
+   Divider(height:1,color:line),
+   ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),leading:Glyph('clock',color:teal,size:18),title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Остановка музыки: $efirSleepLabel',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>showModalBottomSheet<void>(context:c,backgroundColor:surface,builder:(d)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[Padding(padding:const EdgeInsets.all(16),child:Text('Остановить музыку через',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),...[15,30,45,60,90].map((m)=>ListTile(title:Text('$m минут',style:TextStyle(color:ink,fontSize:11)),onTap:(){setSleepTimer(Duration(minutes:m));Navigator.pop(d);})),ListTile(title:Text('Отключить таймер',style:TextStyle(color:teal,fontSize:11)),onTap:(){setSleepTimer(null);Navigator.pop(d);})]))))
+  ])),
+  Section('СИСТЕМА'),
+  CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),leading:Glyph('download',color:teal,size:18),title:Text('Проверить обновления',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Обновление приложения',style:TextStyle(color:muted,fontSize:9)),trailing:_checkingUpdates?SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:teal)):Glyph('chevron',color:muted,size:14),onTap:_checkingUpdates?null:_checkUpdates)),
+  const SizedBox(height:14),Center(child:Text('Эфир · настройки устройства',style:TextStyle(color:muted,fontSize:9)))
+ ]),
+ bottomNavigationBar:BottomBar(index:4,onChange:widget.onTabChanged),
+);
 }
 
 Widget _settingsLink(BuildContext context,String icon,String title,String subtitle,Widget page)=>Padding(
