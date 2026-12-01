@@ -673,14 +673,14 @@ class CatalogPage extends StatelessWidget{
  @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.zero,children:[
   Header('Эфир',search:onSearch),
   if(miniPlayerHidden)Padding(padding:EdgeInsets.fromLTRB(18,0,18,8),child:Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:onShowMiniPlayer,icon:Glyph('music',color:teal,size:14),label:Text('Сейчас играет · показать плеер',style:TextStyle(color:teal,fontSize:10))))),
-  Padding(padding:EdgeInsets.symmetric(horizontal:17),child:GestureDetector(onTap:onPlayer,child:ClipRRect(borderRadius:BorderRadius.circular(12),child:SizedBox(height:153,child:Stack(fit:StackFit.expand,children:[
+  Padding(padding:EdgeInsets.symmetric(horizontal:16),child:GestureDetector(onTap:onPlayer,child:ClipRRect(borderRadius:BorderRadius.circular(16),child:SizedBox(height:168,child:Stack(fit:StackFit.expand,children:[
    Image.asset('assets/deep_vibes.jpg',fit:BoxFit.cover),
    DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0x990D2028)]))),
    Positioned(left:13,bottom:12,child:Text(catalogHeroTitle,style:TextStyle(color:Colors.white,fontSize:14,height:1.12,fontWeight:FontWeight.w700))),
    Positioned(right:10,bottom:10,child:Container(width:25,height:25,decoration:BoxDecoration(color:Color(0xFFF7F8F8),shape:BoxShape.circle),child:Center(child:Glyph('play',color:teal,size:11)))),
   ]))))),
   Section('Онлайн-каталог'),
-  Padding(padding:EdgeInsets.symmetric(horizontal:17),child:CardSurface(padding:EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+  Padding(padding:EdgeInsets.symmetric(horizontal:17),child:CardSurface(padding:EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:teal.withOpacity(.12),borderRadius:BorderRadius.circular(10)),child:Center(child:Glyph('music',color:teal,size:19))),SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Каталог Эфира',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),Text('Подборки, новые релизы, альбомы и исполнители',style:TextStyle(color:muted,fontSize:9))]))]),
    SizedBox(height:10),Container(height:1,color:line),SizedBox(height:9),
    Row(children:[Glyph('cloud',color:muted,size:14),SizedBox(width:7),Expanded(child:Text('Собственный каталог: источник ещё не настроен',style:TextStyle(color:muted,fontSize:9))),Text('Ожидает',style:TextStyle(color:muted,fontSize:8,fontWeight:FontWeight.w700))]),
@@ -699,8 +699,8 @@ class CatalogPage extends StatelessWidget{
   else if(showCatalogLocalMusic)Padding(padding:EdgeInsets.symmetric(horizontal:17),child:CardSurface(padding:EdgeInsets.symmetric(vertical:4),child:Column(children:tracks.asMap().entries.map((e)=>ListTile(dense:true,contentPadding:EdgeInsets.symmetric(horizontal:7),leading:Cover('assets/mountain_cover.jpg',size:39),title:Text(e.value.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,color:ink,fontWeight:FontWeight.w600)),subtitle:Text('Файл телефона · локальная библиотека',style:TextStyle(fontSize:9,color:muted)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:Glyph('play',color:teal,size:16)))).toList()))),
   SizedBox(height:10),
  ]);
- Widget _genre(String label,String glyph,double width)=>Container(width:(width-14)/3,height:47,decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(10)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(glyph,color:teal,size:14),SizedBox(height:3),Text(label,style:TextStyle(color:ink,fontSize:9))]));
- Widget _playlist(String title,String sub,String image,VoidCallback tap)=>GestureDetector(onTap:tap,child:CardSurface(padding:EdgeInsets.all(6),child:Row(children:[Cover(image,size:36,radius:7),SizedBox(width:6),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:TextStyle(fontSize:10,color:ink,fontWeight:FontWeight.w700)),Text(sub,style:TextStyle(fontSize:8,color:muted))])),Glyph('play',color:teal,size:13)])));
+ Widget _genre(String label,String glyph,double width)=>Container(width:(width-14)/3,height:54,decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(12),border:Border.all(color:line)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(glyph,color:teal,size:14),SizedBox(height:3),Text(label,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w500))]));
+ Widget _playlist(String title,String sub,String image,VoidCallback tap)=>GestureDetector(onTap:tap,child:CardSurface(padding:EdgeInsets.all(6),child:Row(children:[Cover(image,size:36,radius:7),SizedBox(width:6),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:TextStyle(fontSize:12,color:ink,fontWeight:FontWeight.w600)),Text(sub,style:TextStyle(fontSize:10,color:muted))])),Glyph('play',color:teal,size:13)])));
 }
 class MiniPlayer extends StatelessWidget{
  final Track track;final AudioPlayer audio;final VoidCallback onTap,onToggle,onPrevious,onNext,onDismiss;
@@ -2373,7 +2373,7 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
  );
  Widget _section(String title)=>Padding(
   padding:const EdgeInsets.fromLTRB(2,18,2,7),
-  child:Text(title.toUpperCase(),style:TextStyle(color:muted,fontSize:9,fontWeight:FontWeight.w700,letterSpacing:.5)),
+  child:Text(title.toUpperCase(),style:TextStyle(color:muted,fontSize:11,fontWeight:FontWeight.w600,letterSpacing:.35)),
  );
  Widget _switch(String key,String title,{String? subtitle})=>SwitchListTile(
   dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:8),
@@ -2390,7 +2390,7 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
    shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(16))),
    builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
     Padding(padding:const EdgeInsets.all(14),child:Text(title,style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),
-    ...options.map((v)=>ListTile(dense:true,title:Text(v,style:TextStyle(color:ink,fontSize:11)),trailing:value==v?Glyph('check',color:teal,size:16):null,onTap:(){_saveString(key,v);Navigator.pop(ctx);})),
+    ...options.map((v)=>ListTile(dense:true,title:Text(v,style:TextStyle(color:ink,fontSize:14)),trailing:value==v?Glyph('check',color:teal,size:16):null,onTap:(){_saveString(key,v);Navigator.pop(ctx);})),
    ]))),
  );
  @override Widget build(BuildContext context)=>Scaffold(
