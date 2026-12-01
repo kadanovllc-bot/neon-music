@@ -2382,10 +2382,10 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
   child:Text(title.toUpperCase(),style:TextStyle(color:muted,fontSize:11,fontWeight:FontWeight.w600,letterSpacing:.35)),
  );
  Widget _switch(String key,String title,{String? subtitle})=>SwitchListTile(
-  dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:8),
+  dense:false,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:3),
   activeThumbColor:teal,value:switches[key]??false,onChanged:(v)=>_toggle(key,v),
-  title:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w500)),
-  subtitle:subtitle==null?null:Text(subtitle,style:TextStyle(color:muted,fontSize:9)),
+  title:Text(title,style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w500)),
+  subtitle:subtitle==null?null:Text(subtitle,style:TextStyle(color:muted,fontSize:12,height:1.3)),
  );
  Widget _choice(String title,String value,List<String> options,String key)=>ListTile(
   dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),
@@ -2402,7 +2402,7 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
  @override Widget build(BuildContext context)=>Scaffold(
   appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,
    leading:IconButton(onPressed:()=>Navigator.pop(context),icon:Glyph('back',size:18)),
-   title:Text('Настройки чатов',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+   title:Text('Настройки чатов',style:TextStyle(color:ink,fontSize:20,fontWeight:FontWeight.w700))),
   body:loading?Center(child:CircularProgressIndicator(color:teal)):ListView(
    padding:const EdgeInsets.fromLTRB(16,6,16,24),
    children:[
@@ -2412,25 +2412,25 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
      Divider(height:1,color:line),
      _choice('Смахивание влево',swipeAction,['Архивировать','Удалить','Закрепить','Отключить уведомления'],'swipe'),
      Divider(height:1,color:line),
-     _switch('night_theme','Смена темы ночью'),
-     _switch('in_app_browser','Встроенный браузер'),
-     _switch('animations','Анимации'),
-     _switch('stickers_emoji','Стикеры и эмодзи'),
+     _switch('night_theme','Смена темы ночью',subtitle:'Автоматически переключать оформление в ночное время'),
+     _switch('in_app_browser','Встроенный браузер',subtitle:'Открывать ссылки внутри приложения'),
+     _switch('animations','Анимации',subtitle:'Настройки анимации и экономии заряда'),
+     _switch('stickers_emoji','Стикеры и эмодзи',subtitle:'Управление панелью эмодзи и реакциями'),
     ])),
     _section('Медиафайлы и звук'),
     CardSurface(child:Column(children:[
-     _switch('media_swipe','Листать медиафайлы по нажатию'),
-     _switch('proximity_listen','Поднести и слушать'),
-     _switch('proximity_record','Поднести и говорить'),
-     _switch('pause_recording','Пауза музыки при записи'),
-     _switch('pause_media','Пауза музыки при запуске медиа'),
+     _switch('media_swipe','Листать медиафайлы по нажатию',subtitle:'Переключать фото нажатием у края экрана'),
+     _switch('proximity_listen','Поднести и слушать',subtitle:'Переключать звук на верхний динамик при поднесении телефона'),
+     _switch('proximity_record','Поднести и говорить',subtitle:'Записывать голосовое сообщение при поднесении телефона'),
+     _switch('pause_recording','Пауза музыки при записи',subtitle:'Приостанавливать воспроизведение во время записи видеосообщения'),
+     _switch('pause_media','Пауза музыки при запуске медиа',subtitle:'Приостанавливать музыку при воспроизведении медиа'),
      _switch('microphone','Микрофон'),
     ])),
     _section('Прочие настройки'),
     CardSurface(child:Column(children:[
-     _switch('direct_share','Direct Share'),
-     _switch('adult_content','Показ материалов 18+'),
-     _switch('send_enter','Отправка по Enter'),
+     _switch('direct_share','Direct Share',subtitle:'Показывать недавние чаты в системном меню отправки'),
+     _switch('adult_content','Показ материалов 18+',subtitle:'Не скрывать материалы, предназначенные только для взрослых'),
+     _switch('send_enter','Отправка по Enter',subtitle:'Отправлять сообщение нажатием Enter вместо переноса строки'),
      _choice('Мера расстояния',distance,['Километры','Мили'],'distance'),
     ])),
     _section('Внешний вид переписки'),
