@@ -239,7 +239,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
     final path=widget.paths[index];
     if(path.toLowerCase().endsWith('.mp4')){
       final v=VideoPlayerController.file(File(path));video=v;
-      try{_resumeMusicAfterVideo=await _pauseMusicForMedia();await v.initialize();await v.play();v.addListener(_videoTick);if(mounted)setState((){});}catch(e){_next();}
+      try{if(!_resumeMusicAfterVideo)_resumeMusicAfterVideo=await _pauseMusicForMedia();await v.initialize();await v.play();v.addListener(_videoTick);if(mounted)setState((){});}catch(e){_next();}
     }else{
       await _resumeMusicAfterMedia(_resumeMusicAfterVideo);_resumeMusicAfterVideo=false;
       if(mounted)setState((){});
