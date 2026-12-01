@@ -313,36 +313,9 @@ class EfirApp extends StatelessWidget {
  @override Widget build(BuildContext c)=>AnimatedBuilder(animation:themeRevision,builder:(context,_)=>
   MaterialApp(navigatorKey:efirNavigatorKey,title:'Эфир',debugShowCheckedModeBanner:false,
    theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:Colors.transparent,colorScheme:ColorScheme.fromSeed(seedColor:teal,brightness:selectedTheme==1?Brightness.dark:Brightness.light),visualDensity:VisualDensity(horizontal:.4,vertical:.4),fontFamily:'Roboto'),
-   builder:(context,child){final media=MediaQuery.of(context);return Stack(fit:StackFit.expand,children:[ColoredBox(color:bg),if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())Image.file(File(wallpaperPath!),fit:BoxFit.cover),if(wallpaperPath!=null)ColoredBox(color:bg.withOpacity(wallpaperDim)),MediaQuery(data:media.copyWith(textScaler:TextScaler.linear(interfaceTextScale)),child:child??SizedBox.shrink())]);},
-   home:EfirSecurityGate()));
+   builder:(context,child){final media=MediaQuery.of(context);return Stack(fit:StackFit.expand,children:[ColoredBox(color:bg),if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())Image.file(File(wallpaperPath!),fit:BoxFit.cover),if(wallpaperPath!=null)ColoredBox(color:bg.withOpacity(wallpaperDim)),MediaQuery(data:media.copyWith(textScaler:TextScaler.linear(interfaceTextScale)),child:EfirLifecycleLock(child:child??SizedBox.shrink()))]);},
+   home:SplashGate()));
  }
-class EfirSecurityGate extends StatefulWidget {
- const EfirSecurityGate({super.key});
- @override State<EfirSecurityGate> createState()=>_EfirSecurityGateState();
-}
-class _EfirSecurityGateState extends State<EfirSecurityGate> with WidgetsBindingObserver {
- bool _ready=false,_locked=false,_enabled=false,_backgrounded=false;
- @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);efirAppLockState.addListener(_onLockSetting);_loadLock();}
- Future<void> _loadLock() async {
-  final p=await SharedPreferences.getInstance();
-  var enabled=p.getBool('efir_app_lock_enabled')??false;
-  final pin=await efirSecureStorage.read(key:'efir_app_pin');
-  if(enabled&&(pin==null||pin.isEmpty)){enabled=false;await p.setBool('efir_app_lock_enabled',false);}
-  efirAppLockState.value=enabled;
-  if(mounted)setState(()=>_ready=true);
- }
- void _onLockSetting(){if(!mounted)return;setState((){_enabled=efirAppLockState.value;if(!_enabled)_locked=false;});}
- @override void didChangeAppLifecycleState(AppLifecycleState state){
-  if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused){if(!efirBiometricInProgress)_backgrounded=true;}
-  if(state==AppLifecycleState.resumed&&_backgrounded){_backgrounded=false;if(_enabled&&!efirBiometricInProgress&&mounted)setState(()=>_locked=true);}
- }
- @override void dispose(){WidgetsBinding.instance.removeObserver(this);efirAppLockState.removeListener(_onLockSetting);super.dispose();}
- @override Widget build(BuildContext c){
-  if(!_ready)return Scaffold(backgroundColor:bg,body:Center(child:CircularProgressIndicator(color:teal)));
-  if(_locked)return EfirLockScreen(onUnlocked:(){if(mounted)setState(()=>_locked=false);});
-  return SplashGate();
- }
-}
 class EfirLockScreen extends StatefulWidget {
  final VoidCallback onUnlocked;
  const EfirLockScreen({super.key,required this.onUnlocked});
@@ -372,11 +345,39 @@ class _EfirLockScreenState extends State<EfirLockScreen> {
   Text('Эфир заблокирован',style:TextStyle(color:ink,fontSize:18,fontWeight:FontWeight.w700)),
   const SizedBox(height:7),Text('Введите PIN-код для продолжения',style:TextStyle(color:muted,fontSize:11)),
   const SizedBox(height:22),
-  TextField(controller:_pin,obscureText:true,keyboardType:TextInputType.number,maxLength:6,textAlign:TextAlign.center,style:TextStyle(color:ink,fontSize:22,letterSpacing:8),decoration:InputDecoration(counterText:'',hintText:'••••',hintStyle:TextStyle(color:muted),filled:true,fillColor:surface,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide(color:line)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide(color:line))),onSubmitted:(_)=>_unlockPin()),
+  TextField(controller:_pin,obscureText:true,keyboardType:TextInputType.number,inputFormatters:[FilteringTextInputFormatter.digitsOnly],maxLength:6,textAlign:TextAlign.center,style:TextStyle(color:ink,fontSize:22,letterSpacing:8),decoration:InputDecoration(counterText:'',hintText:'••••',hintStyle:TextStyle(color:muted),filled:true,fillColor:surface,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide(color:line)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide(color:line))),onSubmitted:(_)=>_unlockPin()),
   if(_error!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text(_error!,style:TextStyle(color:Colors.red.shade700,fontSize:10),textAlign:TextAlign.center)),
-  const SizedBox(height:14),SizedBox(width:double.infinity,child:FilledButton(onPressed:_busy?_null:_unlockPin,style:FilledButton.styleFrom(backgroundColor:teal),child:_busy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Text('Разблокировать'))),
+  const SizedBox(height:14),SizedBox(width:double.infinity,child:FilledButton(onPressed:_busy?null:_unlockPin,style:FilledButton.styleFrom(backgroundColor:teal),child:_busy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Text('Разблокировать'))),
   if(_biometricAvailable)TextButton.icon(onPressed:_busy?null:_unlockBiometric,icon:Icon(Icons.fingerprint,color:teal),label:Text('Использовать биометрию',style:TextStyle(color:teal,fontSize:11))),
  ]))))));
+}
+ 
+class EfirLifecycleLock extends StatefulWidget {
+ final Widget child;
+ const EfirLifecycleLock({super.key,required this.child});
+ @override State<EfirLifecycleLock> createState()=>_EfirLifecycleLockState();
+}
+class _EfirLifecycleLockState extends State<EfirLifecycleLock> with WidgetsBindingObserver {
+ bool _ready=false,_locked=false,_enabled=false,_backgrounded=false;
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);efirAppLockState.addListener(_onLockSetting);_loadLock();}
+ Future<void> _loadLock()async{
+  final p=await SharedPreferences.getInstance();var enabled=p.getBool('efir_app_lock_enabled')??false;
+  final pin=await efirSecureStorage.read(key:'efir_app_pin');
+  if(enabled&&(pin==null||pin.isEmpty)){enabled=false;await p.setBool('efir_app_lock_enabled',false);}
+  efirAppLockState.value=enabled;
+  if(mounted)setState(()=>_ready=true);
+ }
+ void _onLockSetting(){if(!mounted)return;setState((){_enabled=efirAppLockState.value;if(!_enabled)_locked=false;});}
+ @override void didChangeAppLifecycleState(AppLifecycleState state){
+  if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused){if(!efirBiometricInProgress)_backgrounded=true;}
+  if(state==AppLifecycleState.resumed&&_backgrounded){_backgrounded=false;if(_enabled&&!efirBiometricInProgress&&mounted)setState(()=>_locked=true);}
+ }
+ @override void dispose(){WidgetsBinding.instance.removeObserver(this);efirAppLockState.removeListener(_onLockSetting);super.dispose();}
+ @override Widget build(BuildContext c){
+  if(!_ready)return Scaffold(backgroundColor:bg,body:Center(child:CircularProgressIndicator(color:teal)));
+  if(_locked)return EfirLockScreen(onUnlocked:(){if(mounted)setState(()=>_locked=false);});
+  return widget.child;
+ }
 }
 
 class SplashGate extends StatefulWidget {
