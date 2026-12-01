@@ -1727,14 +1727,18 @@ class _ChatPageState2 extends State<ChatPage> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      pinnedIndex = prefs.getInt(_settingsKey + '_pin');
+      final savedPin = prefs.getInt(_settingsKey + '_pin');
+      pinnedIndex = savedPin != null && savedPin >= 0 && savedPin < widget.messages.length ? savedPin : null;
       final savedReactions=prefs.getString(_settingsKey + '_reactions');
       if(savedReactions!=null){
         try {
           final decoded=jsonDecode(savedReactions) as Map<String,dynamic>;
           reactions
             ..clear()
-            ..addAll(decoded.map((key,value)=>MapEntry(int.parse(key),value.toString())));
+            ..addEntries(decoded.entries.where((entry) {
+              final index = int.tryParse(entry.key);
+              return index != null && index >= 0 && index < widget.messages.length;
+            }).map((entry) => MapEntry(int.parse(entry.key), entry.value.toString())));
         } catch (_) { reactions.clear(); }
       }
       mutedChat = prefs.getBool(_settingsKey + '_muted') ?? false;
@@ -2242,7 +2246,7 @@ class _ChatPageState2 extends State<ChatPage> {
             direction:DismissDirection.endToStart,
             background:Container(margin:EdgeInsets.only(bottom:compactMode?4:8),alignment:Alignment.centerRight,padding:const EdgeInsets.only(right:18),decoration:BoxDecoration(color:Colors.redAccent,borderRadius:BorderRadius.circular(13)),child:const Row(mainAxisAlignment:MainAxisAlignment.end,children:[Icon(Icons.delete_outline,color:Colors.white),SizedBox(width:7),Text('Удалить',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700))])),
             confirmDismiss:(_)=>showDialog<bool>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Удалить сообщение?',style:TextStyle(color:ink,fontSize:14)),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))])),
-            onDismissed:(_){setState((){widget.messages.removeAt(index);selectedMessages.clear();reactions.clear();pinnedIndex=null;});_saveSettings();_changed();},
+            onDismissed:(_){setState(()=>_removeMessageAt(index));_saveSettings();_changed();},
             child:GestureDetector(
               onLongPress:()=>_toggleMessageSelection(index),
               onDoubleTap:()=>_messageActions(index),
