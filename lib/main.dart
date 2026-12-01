@@ -2022,6 +2022,32 @@ class _ChatPageState2 extends State<ChatPage> {
     onTap: () => Navigator.pop(sheet, value),
   );
 
+  // Keep index-based message metadata aligned when a message is removed.
+  void _removeMessageAt(int index) {
+    if (index < 0 || index >= widget.messages.length) return;
+    widget.messages.removeAt(index);
+    final updatedReactions = <int, String>{};
+    for (final entry in reactions.entries) {
+      if (entry.key < index) updatedReactions[entry.key] = entry.value;
+      if (entry.key > index) updatedReactions[entry.key - 1] = entry.value;
+    }
+    reactions
+      ..clear()
+      ..addAll(updatedReactions);
+    if (pinnedIndex == index) {
+      pinnedIndex = null;
+    } else if (pinnedIndex != null && pinnedIndex! > index) {
+      pinnedIndex = pinnedIndex! - 1;
+    }
+    final updatedSelection = selectedMessages
+        .where((selected) => selected != index)
+        .map((selected) => selected > index ? selected - 1 : selected)
+        .toSet();
+    selectedMessages
+      ..clear()
+      ..addAll(updatedSelection);
+  }
+
   void _toggleMessageSelection(int index){
     setState(()=>selectedMessages.contains(index)?selectedMessages.remove(index):selectedMessages.add(index));
   }
@@ -2036,8 +2062,8 @@ class _ChatPageState2 extends State<ChatPage> {
     if(ok==true){
       final indices=selectedMessages.toList()..sort((a,b)=>b.compareTo(a));
       setState((){
-        for(final i in indices){if(i>=0&&i<widget.messages.length)widget.messages.removeAt(i);}
-        selectedMessages.clear();reactions.clear();pinnedIndex=null;
+        for(final i in indices){_removeMessageAt(i);}
+        selectedMessages.clear();
       });
       await _saveSettings();_changed();
     }
@@ -2097,11 +2123,7 @@ class _ChatPageState2 extends State<ChatPage> {
           ],
         ));
         if (ok == true) {
-          setState(() {
-            widget.messages.removeAt(index); reactions.remove(index);
-            if (pinnedIndex == index) pinnedIndex = null;
-            else if (pinnedIndex != null && pinnedIndex! > index) pinnedIndex = pinnedIndex! - 1;
-          });
+          setState(() => _removeMessageAt(index));
           await _saveSettings(); _changed();
         }
         break;
