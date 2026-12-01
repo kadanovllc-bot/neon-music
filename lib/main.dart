@@ -1859,8 +1859,13 @@ class _ChatPageState2 extends State<ChatPage> {
     if (!mounted || choice == null) return;
     if (choice == 'file') { await _attachFile(); return; }
     if (choice == 'emoji') { await _pickChatEmoji(); return; }
-    final labels = {'photo':'Отправка фото', 'video':'Отправка видео', 'location':'Геопозиция', 'music':'Отправка музыки'};
-    await _comingSoon(labels[choice]!, 'Этот тип вложений появится после подключения загрузки медиа. Пока можно прикрепить документ с устройства.');
+    if (choice == 'photo') { await _attachFile(type: FileType.image, label: 'Фото'); return; }
+    if (choice == 'video') { await _attachFile(type: FileType.video, label: 'Видео'); return; }
+    if (choice == 'music') { await _attachFile(type: FileType.audio, label: 'Музыка'); return; }
+    if (choice == 'location') {
+      await _comingSoon('Геопозиция', 'Передача текущей геопозиции требует отдельного разрешения Android и доставки сообщения через сервер.');
+      return;
+    }
   }
 
   Future<void> _pickChatEmoji() async {
@@ -1923,17 +1928,40 @@ class _ChatPageState2 extends State<ChatPage> {
     _changed();
   }
 
-  Future<void> _attachFile() async {
+  Future<void> _attachFile({FileType type = FileType.any, String label = 'Документ'}) async {
     try {
-      final result = await FilePicker.platform.pickFiles(withData: false);
+      final result = await FilePicker.platform.pickFiles(type: type, withData: true);
       if (result == null || result.files.isEmpty) return;
-      final file = result.files.single;
-      final size = file.size > 0 ? ' · ' + (file.size / 1024).toStringAsFixed(0) + ' КБ' : '';
-      final path = file.path == null ? '' : '\n' + file.path!;
-      widget.onSend('Вы: 📎 ' + file.name + size + path);
+      final picked = result.files.single;
+      final appDir = await getApplicationDocumentsDirectory();
+      final mediaDir = Directory('${appDir.path}${Platform.pathSeparator}efir_chat_media');
+      await mediaDir.create(recursive: true);
+      final safeName = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9А-Яа-яЁё._ -]'), '_');
+      final storedName = '${DateTime.now().microsecondsSinceEpoch}_$safeName';
+      final target = File('${mediaDir.path}${Platform.pathSeparator}$storedName');
+      if (picked.bytes != null && picked.bytes!.isNotEmpty) {
+        await target.writeAsBytes(picked.bytes!, flush: true);
+      } else if (picked.path != null) {
+        await File(picked.path!).copy(target.path);
+      } else {
+        throw StateError('Файл недоступен для копирования');
+      }
+      if (!await target.exists() || await target.length() == 0) {
+        throw StateError('Файл пуст или не был сохранён');
+      }
+      final bytes = await target.length();
+      final size = bytes >= 1024 * 1024
+          ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} МБ'
+          : '${(bytes / 1024).toStringAsFixed(0)} КБ';
+      widget.onSend('Вы: 📎 $label: ${picked.name} · $size\nЛокальный файл: ${target.path}');
       _changed();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Файл сохранён в Эфире: ${picked.name}')),
+      );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Не удалось прикрепить файл.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось сохранить вложение. Попробуйте выбрать файл ещё раз.')),
+      );
       debugPrint('Эфир chat attachment: $e');
     }
   }
