@@ -1250,6 +1250,7 @@ class _ChatsPageState extends State<ChatsPage> {
 
   Future<void> _newChat() async {
     final input = TextEditingController();
+  final searchInput = TextEditingController();
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1712,7 +1713,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   @override
-  void dispose() { _automaticThemeTimer?.cancel(); input.dispose(); super.dispose(); }
+  void dispose() { _automaticThemeTimer?.cancel(); input.dispose(); searchInput.dispose(); super.dispose(); }
 
   void _changed() => widget.onChanged?.call();
 
@@ -1731,6 +1732,52 @@ class _ChatPageState2 extends State<ChatPage> {
         ]),
         actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text('Понятно', style: TextStyle(color: teal)))],
       ),
+    );
+  }
+
+  Future<void> _searchMessages() async {
+    searchInput.clear();
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(builder: (dialog, refresh) {
+        final query = searchInput.text.trim().toLowerCase();
+        final matches = widget.messages.asMap().entries.where((entry) =>
+          query.isNotEmpty && entry.value.toLowerCase().contains(query)).toList().reversed.toList();
+        return AlertDialog(
+          backgroundColor: _chatDialogSurface,
+          title: Text('Поиск по переписке', style: TextStyle(color: _chatTextColor, fontSize: 15, fontWeight: FontWeight.w700)),
+          content: SizedBox(width: double.maxFinite, height: 360, child: Column(children: [
+            TextField(
+              controller: searchInput, autofocus: true, onChanged: (_) => refresh(() {}),
+              style: TextStyle(color: _chatTextColor, fontSize: 12),
+              decoration: InputDecoration(hintText: 'Введите текст сообщения', hintStyle: TextStyle(color: _chatMutedColor, fontSize: 11), prefixIcon: Icon(Icons.search, color: _chatMutedColor, size: 18), filled: true, fillColor: _chatSurfaceColor, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)),
+            ),
+            const SizedBox(height: 10),
+            Expanded(child: query.isEmpty
+              ? Center(child: Text('Поиск по тексту сообщений', style: TextStyle(color: _chatMutedColor, fontSize: 11)))
+              : matches.isEmpty
+                ? Center(child: Text('Ничего не найдено', style: TextStyle(color: _chatMutedColor, fontSize: 11)))
+                : ListView.separated(
+                    itemCount: matches.length,
+                    separatorBuilder: (_, __) => Divider(height: 1, color: _chatMutedColor.withOpacity(.2)),
+                    itemBuilder: (_, i) {
+                      final item = matches[i];
+                      return ListTile(
+                        dense: true, contentPadding: EdgeInsets.zero,
+                        title: Text(item.value, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: _chatTextColor, fontSize: 11)),
+                        subtitle: Text('Сообщение ${item.key + 1}', style: TextStyle(color: _chatMutedColor, fontSize: 9)),
+                        onTap: () async {
+                          await Clipboard.setData(ClipboardData(text: item.value));
+                          if (mounted) Navigator.pop(dialog);
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сообщение скопировано')));
+                        },
+                      );
+                    },
+                  )),
+          ])),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text('Закрыть', style: TextStyle(color: teal)))],
+        );
+      }),
     );
   }
 
@@ -2018,7 +2065,7 @@ class _ChatPageState2 extends State<ChatPage> {
           IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedMessages,icon:Icon(Icons.delete_outline,color:Colors.redAccent)),
           IconButton(tooltip:'Отменить выделение',onPressed:()=>setState(()=>selectedMessages.clear()),icon:Icon(Icons.close,color:muted)),
         ] : [
-          IconButton(tooltip: 'Поиск', onPressed: () => _comingSoon('Поиск по переписке', 'Здесь появится поиск сообщений по тексту, датам и вложениям.'), icon: Icon(Icons.search_rounded, color: teal, size: 19)),
+          IconButton(tooltip: 'Поиск по переписке', onPressed: _searchMessages, icon: Icon(Icons.search_rounded, color: teal, size: 19)),
           IconButton(tooltip: 'Аудиозвонок', onPressed: () => _callPlaceholder(false), icon: Icon(Icons.call_outlined, color: teal, size: 18)),
           IconButton(tooltip: 'Видеозвонок', onPressed: () => _callPlaceholder(true), icon: Icon(Icons.videocam_outlined, color: teal, size: 19)),
           PopupMenuButton<String>(
