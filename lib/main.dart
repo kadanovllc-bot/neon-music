@@ -1728,6 +1728,15 @@ class _ChatPageState2 extends State<ChatPage> {
     if (!mounted) return;
     setState(() {
       pinnedIndex = prefs.getInt(_settingsKey + '_pin');
+      final savedReactions=prefs.getString(_settingsKey + '_reactions');
+      if(savedReactions!=null){
+        try {
+          final decoded=jsonDecode(savedReactions) as Map<String,dynamic>;
+          reactions
+            ..clear()
+            ..addAll(decoded.map((key,value)=>MapEntry(int.parse(key),value.toString())));
+        } catch (_) { reactions.clear(); }
+      }
       mutedChat = prefs.getBool(_settingsKey + '_muted') ?? false;
       compactMode = prefs.getBool(_settingsKey + '_compact') ?? false;
       messageTextSize = (prefs.getDouble('efir_chat_global_text_size') ?? 1.0).clamp(0.8, 1.5).toDouble();
@@ -1750,6 +1759,7 @@ class _ChatPageState2 extends State<ChatPage> {
     final prefs = await SharedPreferences.getInstance();
     if (pinnedIndex == null) { await prefs.remove(_settingsKey + '_pin'); }
     else { await prefs.setInt(_settingsKey + '_pin', pinnedIndex!); }
+    await prefs.setString(_settingsKey + '_reactions', jsonEncode(reactions.map((key,value)=>MapEntry(key.toString(),value))));
     await prefs.setBool(_settingsKey + '_muted', mutedChat);
     await prefs.setBool(_settingsKey + '_compact', compactMode);
   }
@@ -2075,7 +2085,7 @@ class _ChatPageState2 extends State<ChatPage> {
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
           child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList())),
         ));
-        if (emoji != null) setState(() => reactions[index] = emoji);
+        if (emoji != null) { setState(() => reactions[index] = emoji); await _saveSettings(); }
         break;
       case 'pin': setState(() => pinnedIndex = pinnedIndex == index ? null : index); await _saveSettings(); break;
       case 'delete':
