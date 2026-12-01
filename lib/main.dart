@@ -1570,6 +1570,7 @@ class _ChatPageState2 extends State<ChatPage> {
   bool sendByEnter = false;
   bool animationsEnabled = true, stickersEmojiEnabled = true;
   bool nightChatTheme = false, dayChatTheme = false;
+  Timer? _automaticThemeTimer;
   String wallpaperMode = 'По умолчанию';
   final Set<int> selectedMessages=<int>{};
 
@@ -1585,7 +1586,21 @@ class _ChatPageState2 extends State<ChatPage> {
   String get _settingsKey => 'efir_chat_settings_' + widget.name.hashCode.toString();
 
   @override
-  void initState() { super.initState(); _loadSettings(); }
+  void initState() {
+    super.initState();
+    _loadSettings();
+    _automaticThemeTimer = Timer.periodic(const Duration(minutes: 1), (_) => _applyAutomaticTheme());
+  }
+
+  Future<void> _applyAutomaticTheme() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || !(prefs.getBool('efir_chat_global_night_theme') ?? false)) return;
+    final hour = DateTime.now().hour;
+    final isNight = hour >= 22 || hour < 7;
+    if (nightChatTheme != isNight || dayChatTheme) {
+      setState(() { nightChatTheme = isNight; dayChatTheme = false; });
+    }
+  }
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
@@ -1601,8 +1616,10 @@ class _ChatPageState2 extends State<ChatPage> {
       sendByEnter = prefs.getBool('efir_chat_global_send_enter') ?? false;
       animationsEnabled = prefs.getBool('efir_chat_global_animations') ?? true;
       stickersEmojiEnabled = prefs.getBool('efir_chat_global_stickers_emoji') ?? true;
-      nightChatTheme = prefs.getBool('efir_chat_global_night_theme') ?? false;
-      dayChatTheme = !nightChatTheme && (prefs.getBool('efir_chat_global_day_theme') ?? false);
+      final automaticNight = prefs.getBool('efir_chat_global_night_theme') ?? false;
+      final hour = DateTime.now().hour;
+      nightChatTheme = automaticNight ? (hour >= 22 || hour < 7) : false;
+      dayChatTheme = !automaticNight && (prefs.getBool('efir_chat_global_day_theme') ?? false);
       wallpaperMode = prefs.getString('efir_chat_global_wallpaper') ?? 'По умолчанию';
     });
   }
@@ -1616,7 +1633,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   @override
-  void dispose() { input.dispose(); super.dispose(); }
+  void dispose() { _automaticThemeTimer?.cancel(); input.dispose(); super.dispose(); }
 
   void _changed() => widget.onChanged?.call();
 
