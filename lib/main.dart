@@ -1066,6 +1066,7 @@ class _ChatsPageState extends State<ChatsPage> {
   int filter = 0;
   final searchController = TextEditingController();
   String query = '';
+  bool _searchOpen = false;
   final chats = <String, List<String>>{
     'Анна Смирнова': ['Отличная песня! ♫'],
     'Музыкальный чат': ['Давайте обсудим новинки! 🔊'],
@@ -1396,10 +1397,10 @@ class _ChatsPageState extends State<ChatsPage> {
         ListView(
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 84),
           children: [
-            Padding(padding:const EdgeInsets.fromLTRB(18,10,14,8),child:Row(children:[
-              Expanded(child:Text('Чаты',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
+            Padding(padding:const EdgeInsets.fromLTRB(18,10,12,8),child:Row(children:[
+              Expanded(child:Text('Чаты',style:TextStyle(color:ink,fontSize:20,fontWeight:FontWeight.w700,letterSpacing:-.3))),
+              IconButton(tooltip:'Поиск по чатам',onPressed:()=>setState((){_searchOpen=!_searchOpen;if(!_searchOpen){searchController.clear();query='';}}),icon:Icon(_searchOpen?Icons.close_rounded:Icons.search_rounded,color:teal,size:21)),
               IconButton(tooltip:'Архив чатов',onPressed:_showArchivedChats,icon:Icon(Icons.archive_outlined,color:teal,size:19)),
-              IconButton(tooltip:'Создать группу',onPressed:_createGroup,icon:Icon(Icons.group_add_outlined,color:teal,size:22)),
             ])),
             SizedBox(height:92,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
               Padding(padding:const EdgeInsets.only(right:14),child:Column(children:[
@@ -1448,27 +1449,28 @@ class _ChatsPageState extends State<ChatsPage> {
                 const SizedBox(height:5),Text(_stories.isEmpty?'Моя история':'Моя история · ${_stories.length}',style:TextStyle(color:ink,fontSize:9,fontWeight:FontWeight.w600))
               ])),
             ])),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
-              child: TextField(
+            if(_searchOpen) Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+              child: SizedBox(height:40,child:TextField(
                 controller: searchController,
+                autofocus: true,
                 onChanged: (value) => setState(() => query = value),
                 style: TextStyle(color: ink, fontSize: 11),
                 decoration: InputDecoration(
-                  prefixIcon: Icon(Icons.search_rounded, color: muted, size: 18),
-                  hintText: 'Поиск по чатам',
+                  prefixIcon: Icon(Icons.search_rounded, color: muted, size: 17),
+                  hintText: 'Поиск',
                   hintStyle: TextStyle(color: muted, fontSize: 10),
                   filled: true,
                   fillColor: surface,
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
                   suffixIcon: query.isEmpty ? null : IconButton(
-                    icon: Icon(Icons.close, color: muted, size: 16),
+                    icon: Icon(Icons.close, color: muted, size: 15),
                     onPressed: () { searchController.clear(); setState(() => query = ''); },
                   ),
                 ),
-              ),
+              )),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
