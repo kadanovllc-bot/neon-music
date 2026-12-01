@@ -24,8 +24,8 @@ final LocalAuthentication efirLocalAuth = LocalAuthentication();
 final ValueNotifier<bool> efirAppLockState = ValueNotifier<bool>(false);
 bool efirBiometricInProgress = false;
 
-Color bg=Color(0xFFD8DADB), surface=Color(0xFFF0F2F3), tile=Color(0xFFE8ECEE);
-Color ink=Color(0xFF203643), muted=Color(0xFF788991), teal=Color(0xFF5B858B), line=Color(0xFFD0D6D9);
+Color bg=Color(0xFFFFFFFF), surface=Color(0xFFF4F6F8), tile=Color(0xFFE9EEF2);
+Color ink=Color(0xFF17212B), muted=Color(0xFF707579), teal=Color(0xFF3390EC), line=Color(0xFFDDE3E8);
 final ValueNotifier<int> themeRevision=ValueNotifier<int>(0);
 String? wallpaperPath;
 final ValueNotifier<String?> efirProfileAvatar = ValueNotifier<String?>(null);
@@ -38,16 +38,12 @@ bool showCatalogGenres=true, showCatalogPlaylists=true, showCatalogLocalMusic=tr
 const String efirRemoteConfigUrl='https://raw.githubusercontent.com/kadanovllc-bot/neon-music/main/config/efir_remote_config.json';
 String efirSleepLabel='Выключен';
 int selectedTheme=0, selectedAccent=0;
-const themeNames=['Soft Graphite','Midnight','Warm Sand','Forest','Silver Mist','Dark Slate'];
+const themeNames=['Telegram — светлая','Telegram — тёмная'];
 const themePalettes=[
- [Color(0xFFD8DADB),Color(0xFFF0F2F3),Color(0xFFE8ECEE),Color(0xFF203643),Color(0xFF788991),Color(0xFFD0D6D9)],
- [Color(0xFF171D22),Color(0xFF242D34),Color(0xFF303B43),Color(0xFFE8EFF2),Color(0xFFA8B5BC),Color(0xFF3B4850)],
- [Color(0xFFE8E0D5),Color(0xFFF7F2EA),Color(0xFFEDE4D8),Color(0xFF40372F),Color(0xFF897C70),Color(0xFFD9CFC2)],
- [Color(0xFFDCE5DF),Color(0xFFF0F5F1),Color(0xFFE3ECE5),Color(0xFF263B30),Color(0xFF71877A),Color(0xFFCCD9D0)],
- [Color(0xFFE0E6E8),Color(0xFFF4F7F8),Color(0xFFE8EEF0),Color(0xFF24343A),Color(0xFF7C9299),Color(0xFFD4DEE1)],
- [Color(0xFF22282C),Color(0xFF2D353A),Color(0xFF384248),Color(0xFFEAF0F2),Color(0xFFAAB6BB),Color(0xFF424D52)]
+ [Color(0xFFFFFFFF),Color(0xFFF4F6F8),Color(0xFFE9EEF2),Color(0xFF17212B),Color(0xFF707579),Color(0xFFDDE3E8)],
+ [Color(0xFF17212B),Color(0xFF212A34),Color(0xFF2B3540),Color(0xFFF5F7FA),Color(0xFFA8B3C2),Color(0xFF303B47)]
 ];
-const accentColors=[Color(0xFF5B858B),Color(0xFF4F86C6),Color(0xFFB36B83),Color(0xFFB27B43),Color(0xFF648D62),Color(0xFF8A72B0)];
+const accentColors=[Color(0xFF3390EC)];
 void applyPalette(int theme,int accent){
  selectedTheme=theme.clamp(0,themePalettes.length-1).toInt();
  selectedAccent=accent.clamp(0,accentColors.length-1).toInt();
@@ -1492,20 +1488,20 @@ class _ChatsPageState extends State<ChatsPage> {
                   child:InkWell(
                   onTap: () => openChat(name),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                     child: Row(children: [
-                      UserAvatar(label:name,radius:21,group:(groupMembers.containsKey(name)||name == 'Музыкальный чат'||name == 'Relax Music')),
+                      UserAvatar(label:name,radius:24,group:(groupMembers.containsKey(name)||name == 'Музыкальный чат'||name == 'Relax Music')),
                       const SizedBox(width: 11),
                       Expanded(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(children:[Expanded(child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),if(_pinnedChats.contains(name))Padding(padding:const EdgeInsets.only(left:4),child:Icon(Icons.push_pin,color:teal,size:11)),if(_mutedChats.contains(name))Padding(padding:const EdgeInsets.only(left:4),child:Icon(Icons.notifications_off_outlined,color:muted,size:11))]),
+                          Row(children:[Expanded(child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w600))),if(_pinnedChats.contains(name))Padding(padding:const EdgeInsets.only(left:4),child:Icon(Icons.push_pin,color:teal,size:11)),if(_mutedChats.contains(name))Padding(padding:const EdgeInsets.only(left:4),child:Icon(Icons.notifications_off_outlined,color:muted,size:11))]),
                           const SizedBox(height: 4),
-                          Text(_showMessagePreview?(chats[name]!.isEmpty?'':chats[name]!.last):'Предпросмотр отключён',maxLines:_chatRows=='Трёхстрочный'?2:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:muted,fontSize:9)),
+                          Text(_showMessagePreview?(chats[name]!.isEmpty?'':chats[name]!.last):'Предпросмотр отключён',maxLines:_chatRows=='Трёхстрочный'?2:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:muted,fontSize:12)),
                         ],
                       )),
                       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text(chats[name]!.isEmpty?'':'Сейчас', style: TextStyle(color: muted, fontSize: 8)),
+                        Text(chats[name]!.isEmpty?'':'Сейчас', style: TextStyle(color: muted, fontSize: 10)),
                         if ((unreadCounts[name]??0)>0) Container(
                           margin: const EdgeInsets.only(top: 5),padding:const EdgeInsets.symmetric(horizontal:5,vertical:2),
                           decoration: BoxDecoration(color: teal, borderRadius:BorderRadius.circular(10)),
@@ -1571,11 +1567,11 @@ class _ChatPageState2 extends State<ChatPage> {
   String wallpaperMode = 'По умолчанию';
   final Set<int> selectedMessages=<int>{};
 
-  Color get _chatBackgroundColor => nightChatTheme ? const Color(0xFF20292B) : dayChatTheme ? const Color(0xFFF1F4F3) : bg;
-  Color get _chatSurfaceColor => nightChatTheme ? const Color(0xFF2A3537) : dayChatTheme ? const Color(0xFFFFFFFF) : tile;
-  Color get _chatTextColor => nightChatTheme ? const Color(0xFFE6ECEB) : dayChatTheme ? const Color(0xFF263332) : ink;
-  Color get _chatMutedColor => nightChatTheme ? const Color(0xFFAFBDBB) : dayChatTheme ? const Color(0xFF73817F) : muted;
-  Color get _chatDialogSurface => nightChatTheme ? const Color(0xFF303D3F) : dayChatTheme ? const Color(0xFFFFFFFF) : surface;
+  Color get _chatBackgroundColor => nightChatTheme ? const Color(0xFF17212B) : dayChatTheme ? const Color(0xFFFFFFFF) : bg;
+  Color get _chatSurfaceColor => nightChatTheme ? const Color(0xFF212A34) : dayChatTheme ? const Color(0xFFF4F6F8) : tile;
+  Color get _chatTextColor => nightChatTheme ? const Color(0xFFF5F7FA) : dayChatTheme ? const Color(0xFF17212B) : ink;
+  Color get _chatMutedColor => nightChatTheme ? const Color(0xFFA8B3C2) : dayChatTheme ? const Color(0xFF707579) : muted;
+  Color get _chatDialogSurface => nightChatTheme ? const Color(0xFF26313D) : dayChatTheme ? const Color(0xFFFFFFFF) : surface;
 
   Color get _chatNameTint => accentColors[chatNameColor.clamp(0, accentColors.length - 1).toInt()];
   Color get _chatBubbleTint => accentColors[chatThemeColor.clamp(0, accentColors.length - 1).toInt()];
@@ -1882,9 +1878,9 @@ class _ChatPageState2 extends State<ChatPage> {
     final muted = _chatMutedColor;
     final surface = _chatDialogSurface;
     final chatBackground = wallpaperMode == 'Без обоев' ? bg
-        : wallpaperMode == 'Светлая дымка' ? const Color(0xFFE8EFED)
-        : wallpaperMode == 'Тёмная дымка' ? const Color(0xFF1E292A)
-        : wallpaperMode == 'Тёплый графит' ? const Color(0xFF343432)
+        : wallpaperMode == 'Светлая дымка' ? const Color(0xFFEAF3FB)
+        : wallpaperMode == 'Тёмная дымка' ? const Color(0xFF1D2733)
+        : wallpaperMode == 'Тёплый графит' ? const Color(0xFFE7EDF3)
         : bg;
     return Scaffold(
       backgroundColor: chatBackground,
