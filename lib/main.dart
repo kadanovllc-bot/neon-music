@@ -365,7 +365,7 @@ class _EfirLifecycleLockState extends State<EfirLifecycleLock> with WidgetsBindi
   final pin=await efirSecureStorage.read(key:'efir_app_pin');
   if(enabled&&(pin==null||pin.isEmpty)){enabled=false;await p.setBool('efir_app_lock_enabled',false);}
   efirAppLockState.value=enabled;
-  if(mounted)setState(()=>_ready=true);
+  if(mounted)setState((){_ready=true;_enabled=enabled;_locked=enabled;});
  }
  void _onLockSetting(){if(!mounted)return;setState((){_enabled=efirAppLockState.value;if(!_enabled)_locked=false;});}
  @override void didChangeAppLifecycleState(AppLifecycleState state){
