@@ -79,6 +79,10 @@ jobs:
 
       - name: Launch app and capture real device screenshots
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners do not expose KVM. Explicitly allow
+          # the Android emulator's software CPU (TCG) fallback.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
