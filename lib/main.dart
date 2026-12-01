@@ -141,7 +141,7 @@ class CameraStoryPage extends StatefulWidget {
   @override State<CameraStoryPage> createState()=>_CameraStoryPageState();
 }
 class _CameraStoryPageState extends State<CameraStoryPage> {
-  CameraController? _camera; bool _initializing=true,_recording=false,_saving=false;
+  CameraController? _camera; bool _initializing=true,_recording=false,_saving=false,_resumeMusicAfterRecording=false;
   String _mode='photo'; String? _error;
   @override void initState(){super.initState();_initCamera();}
   Future<void> _initCamera() async {
@@ -170,7 +170,15 @@ class _CameraStoryPageState extends State<CameraStoryPage> {
       return;
     }
     if(_mode=='video'&&!_recording){
-      try{await camera.startVideoRecording();if(mounted)setState(()=>_recording=true);}catch(e){_showError('Не удалось начать запись видео.');}
+      try{
+        final prefs=await SharedPreferences.getInstance();
+        if((prefs.getBool('efir_chat_global_pause_recording')??true)&&efirAudioPlayer.playing){_resumeMusicAfterRecording=true;await efirAudioPlayer.pause();}
+        await camera.startVideoRecording();
+        if(mounted)setState(()=>_recording=true);
+      }catch(e){
+        if(_resumeMusicAfterRecording){_resumeMusicAfterRecording=false;await efirAudioPlayer.play();}
+        _showError('Не удалось начать запись видео.');
+      }
       return;
     }
     setState(()=>_saving=true);
@@ -178,6 +186,7 @@ class _CameraStoryPageState extends State<CameraStoryPage> {
       String path;
       if(_mode=='photo'){final x=await camera.takePicture();path=await _saveMedia(x.path,'jpg');}
       else {final x=await camera.stopVideoRecording();path=await _saveMedia(x.path,'mp4');}
+      if(_resumeMusicAfterRecording){_resumeMusicAfterRecording=false;await efirAudioPlayer.play();}
       if(!mounted)return;
       if(_recording)setState(()=>_recording=false);
       Navigator.pop(context,path);
