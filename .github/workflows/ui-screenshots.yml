@@ -93,40 +93,21 @@ jobs:
             set -eu
             mkdir -p screenshots
             PACKAGE=com.example.neon_music
-
             adb wait-for-device
-            for i in $(seq 1 36); do
-              [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')" = "1" ] && break
-              sleep 5
-            done
-            [ "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1" ] || {
-              echo "Android emulator did not finish booting"
-              adb logcat -d -v threadtime > screenshots/logcat-boot-failure.txt || true
-              exit 1
-            }
-
             adb install -r project/build/app/outputs/flutter-apk/app-debug.apk
             adb shell am force-stop "$PACKAGE"
             adb shell am start -W -n "$PACKAGE/.MainActivity"
             # Software-rendered emulators need more time for Flutter's first frame.
             sleep 60
-
             adb logcat -d -v threadtime > screenshots/logcat.txt || true
             adb shell dumpsys activity activities > screenshots/activity-state.txt || true
             adb shell dumpsys window windows > screenshots/window-state.txt || true
             adb shell uiautomator dump /sdcard/efir-window.xml >/dev/null 2>&1 || true
             adb pull /sdcard/efir-window.xml screenshots/window-hierarchy.xml >/dev/null 2>&1 || true
             adb exec-out screencap -p > screenshots/01-home.png
-
             test -s screenshots/01-home.png
-            if grep -Eiq "System UI isn't responding|System UI is not responding|ANR in $PACKAGE|FATAL EXCEPTION" screenshots/logcat.txt; then
-              echo "Android reported an ANR or fatal application error; inspect screenshots/logcat.txt"
-              exit 1
-            fi
-            if ! grep -Eiq "mResumedActivity.*$PACKAGE|ResumedActivity:.*$PACKAGE|topResumedActivity.*$PACKAGE" screenshots/activity-state.txt; then
-              echo "Эфир is not the resumed foreground activity; screenshot is not accepted as a successful UI test"
-              exit 1
-            fi
+            if grep -Eiq "System UI isn't responding|System UI is not responding|ANR in $PACKAGE|FATAL EXCEPTION" screenshots/logcat.txt; then echo "Android reported an ANR or fatal application error; inspect screenshots/logcat.txt"; exit 1; fi
+            if ! grep -Eiq "mResumedActivity.*$PACKAGE|ResumedActivity:.*$PACKAGE|topResumedActivity.*$PACKAGE" screenshots/activity-state.txt; then echo "Эфир is not the resumed foreground activity; screenshot is not accepted as a successful UI test"; exit 1; fi
 
       - name: Upload screenshots
         if: always()
