@@ -231,7 +231,7 @@ class StoryViewerPage extends StatefulWidget {
   @override State<StoryViewerPage> createState()=>_StoryViewerPageState();
 }
 class _StoryViewerPageState extends State<StoryViewerPage> {
-  int index=0;Timer? timer;VideoPlayerController? video;
+  int index=0;Timer? timer;VideoPlayerController? video;bool _resumeMusicAfterVideo=false;
   @override void initState(){super.initState();_load();}
   Future<void> _load() async {
     timer?.cancel();await video?.dispose();video=null;
@@ -239,8 +239,9 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
     final path=widget.paths[index];
     if(path.toLowerCase().endsWith('.mp4')){
       final v=VideoPlayerController.file(File(path));video=v;
-      try{await v.initialize();await v.play();v.addListener(_videoTick);if(mounted)setState((){});}catch(e){_next();}
+      try{_resumeMusicAfterVideo=await _pauseMusicForMedia();await v.initialize();await v.play();v.addListener(_videoTick);if(mounted)setState((){});}catch(e){_next();}
     }else{
+      await _resumeMusicAfterMedia(_resumeMusicAfterVideo);_resumeMusicAfterVideo=false;
       if(mounted)setState((){});
       timer=Timer(const Duration(seconds:5),_next);
     }
@@ -248,7 +249,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
   void _videoTick(){final v=video;if(v!=null&&v.value.isInitialized&&v.value.position>=v.value.duration&&!v.value.isPlaying)_next();}
   void _next(){if(!mounted)return;setState(()=>index++);_load();}
   void _previous(){if(index<=0)return;setState(()=>index--);_load();}
-  @override void dispose(){timer?.cancel();video?.removeListener(_videoTick);video?.dispose();super.dispose();}
+  @override void dispose(){timer?.cancel();video?.removeListener(_videoTick);video?.dispose();_resumeMusicAfterMedia(_resumeMusicAfterVideo);super.dispose();}
   @override
   Widget build(BuildContext context) {
     final path = widget.paths[index.clamp(0, widget.paths.length - 1).toInt()];
@@ -313,6 +314,17 @@ class Track { final String title,path; Track(this.title,this.path); }
 
 late final AndroidEqualizer efirEqualizer;
 late final AudioPlayer efirAudioPlayer;
+
+Future<bool> _pauseMusicForMedia() async {
+ final prefs=await SharedPreferences.getInstance();
+ if(!(prefs.getBool('efir_chat_global_pause_media')??false))return false;
+ if(!efirAudioPlayer.playing)return false;
+ await efirAudioPlayer.pause();
+ return true;
+}
+Future<void> _resumeMusicAfterMedia(bool shouldResume) async {
+ if(shouldResume&&!efirAudioPlayer.playing)await efirAudioPlayer.play();
+}
 class EfirApp extends StatelessWidget {
  EfirApp({super.key});
  @override Widget build(BuildContext c)=>AnimatedBuilder(animation:themeRevision,builder:(context,_)=>
@@ -816,6 +828,7 @@ class _ShortsPageState extends State<ShortsPage>{
  final comments=<int,List<Map<String,dynamic>>>{};
  final List<String> videoPaths=[];
  VideoPlayerController? _video;
+ bool _resumeMusicAfterShort=false;
  Timer? _seekTimer;
  static const images=['assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/chill_morning.jpg'];
  static const captions=['В каждом мгновении\nсвоя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
@@ -916,9 +929,11 @@ class _ShortsPageState extends State<ShortsPage>{
   final old=_video;
   _video=null;
   if(old!=null){await old.pause();await old.dispose();}
+  if(next<images.length){await _resumeMusicAfterMedia(_resumeMusicAfterShort);_resumeMusicAfterShort=false;}
   if(!mounted)return;
   setState(()=>index=normalized);
   if(index>=images.length){
+   if(!_resumeMusicAfterShort)_resumeMusicAfterShort=await _pauseMusicForMedia();
    final path=videoPaths[index-images.length];
    final controller=VideoPlayerController.file(File(path));
    _video=controller;
@@ -1031,7 +1046,7 @@ class _ShortsPageState extends State<ShortsPage>{
   setState(()=>saved.contains(index)?saved.remove(index):saved.add(index));
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(saved.contains(index)?'Добавлено в сохранённое':'Удалено из сохранённого')));
  }
- @override void dispose(){_stopSeeking();_video?.dispose();super.dispose();}
+ @override void dispose(){_stopSeeking();_video?.dispose();_resumeMusicAfterMedia(_resumeMusicAfterShort);super.dispose();}
  @override Widget build(BuildContext c)=>GestureDetector(onVerticalDragEnd:(d)=>_changeIndex(index+((d.primaryVelocity??0)<0?1:-1)),child:Stack(fit:StackFit.expand,children:[
   if(_isVideo&&_video!=null&&_video!.value.isInitialized)FittedBox(fit:BoxFit.cover,child:SizedBox(width:_video!.value.size.width,height:_video!.value.size.height,child:VideoPlayer(_video!)))
   else if(_isVideo)Container(color:Color(0xFF18252B),child:Center(child:CircularProgressIndicator(color:teal)))
