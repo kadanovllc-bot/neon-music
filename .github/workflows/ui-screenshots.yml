@@ -97,11 +97,10 @@ jobs:
           script: |
             set -eu
             mkdir -p screenshots
-            PACKAGE=com.example.neon_music
             adb wait-for-device
             adb install -r project/build/app/outputs/flutter-apk/app-debug.apk
-            adb shell am force-stop "$PACKAGE"
-            adb shell am start -W -n "$PACKAGE/.MainActivity"
+            adb shell am force-stop com.example.neon_music
+            adb shell am start -W -n com.example.neon_music/.MainActivity
             # Software-rendered emulators need more time for Flutter's first frame.
             sleep 60
             adb logcat -d -v threadtime > screenshots/logcat.txt || true
@@ -111,7 +110,7 @@ jobs:
             adb pull /sdcard/efir-window.xml screenshots/window-hierarchy.xml >/dev/null 2>&1 || true
             adb exec-out screencap -p > screenshots/01-home.png
             test -s screenshots/01-home.png
-            if grep -Eiq "System UI isn't responding|System UI is not responding|ANR in $PACKAGE|FATAL EXCEPTION" screenshots/logcat.txt; then echo "Android reported an ANR or fatal application error; inspect screenshots/logcat.txt"; exit 1; fi
+            if grep -Eiq "System UI isn't responding|System UI is not responding|ANR in com.example.neon_music|FATAL EXCEPTION" screenshots/logcat.txt; then echo "Android reported an ANR or fatal application error; inspect screenshots/logcat.txt"; exit 1; fi
             if ! grep -Eiq "mResumedActivity.*$PACKAGE|ResumedActivity:.*$PACKAGE|topResumedActivity.*$PACKAGE" screenshots/activity-state.txt; then echo "Эфир is not the resumed foreground activity; screenshot is not accepted as a successful UI test"; exit 1; fi
 
       - name: Upload screenshots
