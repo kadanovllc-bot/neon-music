@@ -2357,6 +2357,58 @@ Widget build(BuildContext c) => Scaffold(
 );
 }
 
+class EfirAppearanceSettingsPage extends StatefulWidget {
+ const EfirAppearanceSettingsPage({super.key});
+ @override State<EfirAppearanceSettingsPage> createState()=>_EfirAppearanceSettingsPageState();
+}
+class _EfirAppearanceSettingsPageState extends State<EfirAppearanceSettingsPage> {
+ Future<void> _chooseWallpaper() async {
+  final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false);
+  if(result==null||result.files.single.path==null)return;
+  final source=File(result.files.single.path!);
+  final directory=await getApplicationDocumentsDirectory();
+  final folder=Directory('${directory.path}/wallpapers');
+  await folder.create(recursive:true);
+  final ext=source.path.contains('.')?source.path.substring(source.path.lastIndexOf('.')):'.jpg';
+  final saved=await source.copy('${folder.path}/efir_wallpaper${ext}');
+  wallpaperPath=saved.path;
+  await saveAppearance();
+  if(mounted)setState((){});
+ }
+ Widget _slider(String title,String value,double v,double min,double max,ValueChanged<double> onChanged)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+  Row(children:[Expanded(child:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600))),Text(value,style:TextStyle(color:muted,fontSize:9))]),
+  Slider(value:v.clamp(min,max),min:min,max:max,onChanged:onChanged,activeColor:teal,inactiveColor:line),
+ ]);
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Оформление',style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700))),
+  body:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,24),children:[
+   Section('ТЕМА ОФОРМЛЕНИЯ'),
+   CardSurface(child:Column(children:List.generate(themeNames.length,(i)=>RadioListTile<int>(
+    dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),activeColor:teal,value:i,groupValue:selectedTheme,
+    title:Text(themeNames[i],style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),
+    subtitle:Text(i==0?'Светлая тема в стиле Telegram':'Тёмная тема в стиле Telegram',style:TextStyle(color:muted,fontSize:9)),
+    onChanged:(v)async{if(v==null)return;applyPalette(v,selectedAccent);await savePalette();if(mounted)setState((){});},
+   )))),
+   Section('ЦВЕТОВОЙ АКЦЕНТ'),
+   CardSurface(child:Padding(padding:const EdgeInsets.all(14),child:Wrap(spacing:14,runSpacing:14,children:List.generate(accentColors.length,(i)=>GestureDetector(
+    onTap:()async{applyPalette(selectedTheme,i);await savePalette();if(mounted)setState((){});},
+    child:Container(width:34,height:34,decoration:BoxDecoration(color:accentColors[i],shape:BoxShape.circle,border:Border.all(color:selectedAccent==i?ink:surface,width:selectedAccent==i?3:1)),child:selectedAccent==i?const Icon(Icons.check,color:Colors.white,size:17):null),
+   ))))),
+   Section('ОБОИ И ИНТЕРФЕЙС'),
+   CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(wallpaperPath!),height:120,width:double.infinity,fit:BoxFit.cover)),
+    ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Glyph('image',color:teal,size:18),title:Text('Собственные обои',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text(wallpaperPath==null?'Используется фон выбранной темы':'Изображение сохранено на устройстве',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:_chooseWallpaper),
+    if(wallpaperPath!=null)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()async{wallpaperPath=null;await saveAppearance();if(mounted)setState((){});},child:Text('Убрать обои',style:TextStyle(color:muted,fontSize:10)))),
+    _slider('Затемнение обоев','${(wallpaperDim*100).round()}%',wallpaperDim,0,.8,(v)async{setState(()=>wallpaperDim=v);await saveAppearance();}),
+    _slider('Размер текста','${(interfaceTextScale*100).round()}%',interfaceTextScale,.85,1.3,(v)async{setState(()=>interfaceTextScale=v);await saveAppearance();}),
+    _slider('Скругление карточек','${cardCornerRadius.round()} px',cardCornerRadius,4,24,(v)async{setState(()=>cardCornerRadius=v);await saveAppearance();}),
+   ]))),
+   const SizedBox(height:12),
+   OutlinedButton.icon(onPressed:()async{applyPalette(0,0);wallpaperPath=null;wallpaperDim=.28;interfaceTextScale=1;cardCornerRadius=12;await savePalette();await saveAppearance();if(mounted)setState((){});},icon:Glyph('refresh',color:teal,size:15),label:Text('Сбросить оформление',style:TextStyle(color:teal,fontSize:10))),
+  ]),
+ );
+}
+
 Widget _settingsLink(BuildContext context,String icon,String title,String subtitle,Widget page)=>Padding(
  padding:const EdgeInsets.only(bottom:7),
  child:CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:2),
