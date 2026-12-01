@@ -2172,13 +2172,27 @@ class _ChatPageState2 extends State<ChatPage> {
       body: Stack(fit:StackFit.expand,children:[
         Positioned.fill(child:Builder(builder:(context){
           final preset=chatWallpaperGradients[chatWallpaperPreset.clamp(0,chatWallpaperGradients.length-1).toInt()];
+          final customWallpaper=wallpaperPath!=null&&File(wallpaperPath!).existsSync();
+          final noWallpaper=wallpaperMode=='Без обоев';
+          final lightHaze=wallpaperMode=='Светлая дымка';
+          final darkHaze=wallpaperMode=='Тёмная дымка';
+          final warmGraphite=wallpaperMode=='Тёплый графит';
+          final darkPattern=nightChatTheme||darkHaze||warmGraphite||selectedTheme==1;
           return Stack(fit:StackFit.expand,children:[
-            if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())
+            if(noWallpaper)
+              ColoredBox(color:_chatBackgroundColor)
+            else if(lightHaze)
+              const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFFF7FAFC),Color(0xFFE7EEF3)])))
+            else if(darkHaze)
+              const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF253544),Color(0xFF17212B)])))
+            else if(warmGraphite)
+              const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF49433F),Color(0xFF292A2D)])))
+            else if(customWallpaper)
               Image.file(File(wallpaperPath!),fit:BoxFit.cover)
             else
               DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:preset))),
-            Positioned.fill(child:CustomPaint(painter:ChatWallpaperPatternPainter(dark:selectedTheme==1))),
-            if(wallpaperPath!=null&&File(wallpaperPath!).existsSync()&&wallpaperDim>0)
+            if(!noWallpaper)Positioned.fill(child:CustomPaint(painter:ChatWallpaperPatternPainter(dark:darkPattern))),
+            if(!noWallpaper&&!lightHaze&&!darkHaze&&!warmGraphite&&customWallpaper&&wallpaperDim>0)
               DecoratedBox(decoration:BoxDecoration(color:Colors.black.withOpacity(wallpaperDim.clamp(0,.8)))),
           ]);
         })),
