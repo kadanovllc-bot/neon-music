@@ -665,7 +665,7 @@ class Section extends StatelessWidget{
 class BottomBar extends StatelessWidget{
  final int index;final ValueChanged<int> onChange;BottomBar({super.key,required this.index,required this.onChange});
  static const labels=['Музыка','Подкаст','Shorts','Чаты','Профиль'],icons=['music','mic','shorts','chat','user'];
- @override Widget build(BuildContext c)=>Container(height:64,decoration:BoxDecoration(color:bg,border:Border(top:BorderSide(color:line,width:.8))),child:Row(children:List.generate(5,(i)=>Expanded(child(InkWell(onTap:()=>onChange(i),borderRadius:BorderRadius.circular(12),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(icons[i],size:21,color:index==i?teal:muted),SizedBox(height:4),Text(labels[i],style:TextStyle(fontSize:10,color:index==i?teal:muted,fontWeight:index==i?FontWeight.w600:FontWeight.w400))]))))));
+ @override Widget build(BuildContext c)=>Container(height:64,decoration:BoxDecoration(color:bg,border:Border(top:BorderSide(color:line,width:.8))),child:Row(children:List.generate(5,(i)=>Expanded(child:InkWell(onTap:()=>onChange(i),borderRadius:BorderRadius.circular(12),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(icons[i],size:21,color:index==i?teal:muted),SizedBox(height:4),Text(labels[i],style:TextStyle(fontSize:10,color:index==i?teal:muted,fontWeight:index==i?FontWeight.w600:FontWeight.w400))]))))));
 }
 class CatalogPage extends StatelessWidget{
  final List<Track> tracks;final int onlineSourceCount;final VoidCallback onAdd,onPlayer,onSearch,onShowMiniPlayer;final ValueChanged<int> onPlay;final bool miniPlayerHidden;
