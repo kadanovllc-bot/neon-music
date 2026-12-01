@@ -324,7 +324,7 @@ class EfirLockScreen extends StatefulWidget {
 class _EfirLockScreenState extends State<EfirLockScreen> {
  final _pin=TextEditingController();bool _busy=false;String? _error;bool _biometricAvailable=false;
  @override void initState(){super.initState();_checkBiometrics();}
- Future<void> _checkBiometrics()async{try{final can=await efirLocalAuth.canCheckBiometrics;final supported=await efirLocalAuth.isDeviceSupported();if(mounted)setState(()=>_biometricAvailable=can&&supported);}catch(_){}}
+ Future<void> _checkBiometrics()async{try{final supported=await efirLocalAuth.isDeviceSupported();if(mounted)setState(()=>_biometricAvailable=supported);}catch(_){}}
  Future<void> _unlockPin()async{
   if(_busy)return;final entered=_pin.text;
   if(entered.length<4||entered.length>6){setState(()=>_error='Введите PIN-код из 4–6 цифр');return;}
@@ -335,7 +335,7 @@ class _EfirLockScreenState extends State<EfirLockScreen> {
  }
  Future<void> _unlockBiometric()async{
   if(_busy)return;setState((){_busy=true;_error=null;});efirBiometricInProgress=true;
-  try{final ok=await efirLocalAuth.authenticate(localizedReason:'Подтвердите личность для доступа к Эфиру',options:const AuthenticationOptions(biometricOnly:true,stickyAuth:true));if(ok)widget.onUnlocked();else if(mounted)setState(()=>_error='Подтверждение не выполнено');}
+  try{final ok=await efirLocalAuth.authenticate(localizedReason:'Подтвердите личность для доступа к Эфиру',options:const AuthenticationOptions(biometricOnly:false,stickyAuth:true));if(ok)widget.onUnlocked();else if(mounted)setState(()=>_error='Подтверждение не выполнено');}
   catch(_){if(mounted)setState(()=>_error='Биометрия недоступна. Используйте PIN-код.');}
   finally{efirBiometricInProgress=false;if(mounted)setState(()=>_busy=false);}
  }
@@ -348,7 +348,7 @@ class _EfirLockScreenState extends State<EfirLockScreen> {
   TextField(controller:_pin,obscureText:true,keyboardType:TextInputType.number,inputFormatters:[FilteringTextInputFormatter.digitsOnly],maxLength:6,textAlign:TextAlign.center,style:TextStyle(color:ink,fontSize:22,letterSpacing:8),decoration:InputDecoration(counterText:'',hintText:'••••',hintStyle:TextStyle(color:muted),filled:true,fillColor:surface,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide(color:line)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide(color:line))),onSubmitted:(_)=>_unlockPin()),
   if(_error!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text(_error!,style:TextStyle(color:Colors.red.shade700,fontSize:10),textAlign:TextAlign.center)),
   const SizedBox(height:14),SizedBox(width:double.infinity,child:FilledButton(onPressed:_busy?null:_unlockPin,style:FilledButton.styleFrom(backgroundColor:teal),child:_busy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Text('Разблокировать'))),
-  if(_biometricAvailable)TextButton.icon(onPressed:_busy?null:_unlockBiometric,icon:Icon(Icons.fingerprint,color:teal),label:Text('Использовать биометрию',style:TextStyle(color:teal,fontSize:11))),
+  if(_biometricAvailable)TextButton.icon(onPressed:_busy?null:_unlockBiometric,icon:Icon(Icons.fingerprint,color:teal),label:Text('Биометрия / PIN телефона',style:TextStyle(color:teal,fontSize:11))),
  ]))))));
 }
  
@@ -2460,7 +2460,7 @@ class _EfirSecuritySettingsPageState extends State<EfirSecuritySettingsPage>{
   final pin=await efirSecureStorage.read(key:'efir_app_pin');
   lockEnabled=(p.getBool('efir_app_lock_enabled')??false)&&pin!=null&&pin.isNotEmpty;
   hasPin=pin!=null&&pin.isNotEmpty;efirAppLockState.value=lockEnabled;
-  try{biometricAvailable=await efirLocalAuth.isDeviceSupported()&&await efirLocalAuth.canCheckBiometrics;}catch(_){}
+  try{biometricAvailable=await efirLocalAuth.isDeviceSupported();}catch(_){}
   if(mounted)setState(()=>loading=false);
  }
  Future<void> _set(String k,bool v)async{setState(()=>values[k]=v);final p=await SharedPreferences.getInstance();await p.setBool('efir_sec_'+k,v);}
@@ -2490,7 +2490,7 @@ class _EfirSecuritySettingsPageState extends State<EfirSecuritySettingsPage>{
    Row(children:[Expanded(child:Text('Блокировка приложения',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),if(lockEnabled)Icon(Icons.verified_user_outlined,color:teal,size:17)]),
    const SizedBox(height:5),Text(loading?'Проверяем защищённое хранилище…':lockEnabled?'PIN-код включён. При возвращении в приложение потребуется разблокировка.': 'Блокировка выключена. Включение не затрагивает музыку, переписки и настройки.',style:TextStyle(color:muted,fontSize:9,height:1.45)),
    const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:loading?null:lockEnabled?_disableLock:_setupPin,icon:Icon(lockEnabled?Icons.lock_open_outlined:Icons.lock_outline,color:teal,size:16),label:Text(loading?'Подождите':lockEnabled?'Отключить блокировку':hasPin?'Включить блокировку':'Настроить PIN-код',style:TextStyle(color:teal,fontSize:10)))),
-   if(biometricAvailable)Padding(padding:const EdgeInsets.only(top:4),child:Text('На устройстве доступна биометрия — её можно использовать на экране разблокировки.',style:TextStyle(color:muted,fontSize:8.5)))
+   if(biometricAvailable)Padding(padding:const EdgeInsets.only(top:4),child:Text('Можно разблокировать через биометрию или системный PIN-код телефона.',style:TextStyle(color:muted,fontSize:8.5)))
   ]))),
   Section('ВАЖНО'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('PIN хранится через Android Keystore в зашифрованном хранилище. Биометрия проверяется системным механизмом Android. Это локальная защита устройства; серверная авторизация и сквозное шифрование переписки требуют отдельного этапа.',style:TextStyle(color:muted,fontSize:9,height:1.5))))
  ]));}
