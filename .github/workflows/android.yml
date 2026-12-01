@@ -85,7 +85,7 @@ jobs:
               s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
           if n == 0:
               raise SystemExit("compileSdk setting not found")
-          s, n = re.subn(r'minSdk\\s*=\\s*[^\\s]+', 'minSdk = 23', s, count=1)
+          s, n = re.subn(r'minSdk\s*=\s*[^\s]+', 'minSdk = 23', s, count=1)
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
@@ -179,7 +179,7 @@ jobs:
               s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
           if n == 0:
               raise SystemExit("compileSdk setting not found")
-          s, n = re.subn(r'minSdk\\s*=\\s*[^\\s]+', 'minSdk = 23', s, count=1)
+          s, n = re.subn(r'minSdk\s*=\s*[^\s]+', 'minSdk = 23', s, count=1)
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
@@ -269,7 +269,7 @@ jobs:
               s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
           if n == 0:
               raise SystemExit("compileSdk setting not found")
-          s, n = re.subn(r'minSdk\\s*=\\s*[^\\s]+', 'minSdk = 23', s, count=1)
+          s, n = re.subn(r'minSdk\s*=\s*[^\s]+', 'minSdk = 23', s, count=1)
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
@@ -362,7 +362,7 @@ jobs:
               s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
           if n == 0:
               raise SystemExit("compileSdk setting not found")
-          s, n = re.subn(r'minSdk\\s*=\\s*[^\\s]+', 'minSdk = 23', s, count=1)
+          s, n = re.subn(r'minSdk\s*=\s*[^\s]+', 'minSdk = 23', s, count=1)
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
