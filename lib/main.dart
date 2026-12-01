@@ -1134,11 +1134,17 @@ class _ChatsPageState extends State<ChatsPage> {
         ))??false;
         return confirmed;
       case 'Закрепить':
-        setState(()=>_pinnedChats.add(name)); await _saveChats();
-        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Чат «$name» закреплён.'))); return false;
+        final wasPinned=_pinnedChats.contains(name);
+        setState(()=>wasPinned?_pinnedChats.remove(name):_pinnedChats.add(name));
+        await _saveChats();
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(wasPinned?'Чат «$name» откреплён.':'Чат «$name» закреплён.')));
+        return false;
       case 'Отключить уведомления':
-        setState(()=>_mutedChats.add(name)); await _saveChats();
-        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Уведомления для «$name» отключены.'))); return false;
+        final wasMuted=_mutedChats.contains(name);
+        setState(()=>wasMuted?_mutedChats.remove(name):_mutedChats.add(name));
+        await _saveChats();
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(wasMuted?'Уведомления для «$name» включены.':'Уведомления для «$name» отключены.')));
+        return false;
       default:return false;
     }
   }
