@@ -1250,7 +1250,6 @@ class _ChatsPageState extends State<ChatsPage> {
 
   Future<void> _newChat() async {
     final input = TextEditingController();
-  final searchInput = TextEditingController();
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1639,6 +1638,7 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState2 extends State<ChatPage> {
   final input = TextEditingController();
+  final searchInput = TextEditingController();
   final Map<int, String> reactions = {};
   String? replyTo;
   int? pinnedIndex;
