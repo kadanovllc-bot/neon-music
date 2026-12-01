@@ -1467,10 +1467,20 @@ class _ChatsPageState extends State<ChatsPage> {
         ListView(
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 84),
           children: [
-            Padding(padding:const EdgeInsets.fromLTRB(18,10,12,8),child:Row(children:[
-              Expanded(child:Text('Чаты',style:TextStyle(color:ink,fontSize:20,fontWeight:FontWeight.w700,letterSpacing:-.3))),
-              IconButton(tooltip:'Поиск по чатам',onPressed:()=>setState((){_searchOpen=!_searchOpen;if(!_searchOpen){searchController.clear();query='';}}),icon:Icon(_searchOpen?Icons.close_rounded:Icons.search_rounded,color:teal,size:21)),
-              IconButton(tooltip:'Архив чатов',onPressed:_showArchivedChats,icon:Icon(Icons.archive_outlined,color:teal,size:19)),
+            Padding(padding:const EdgeInsets.fromLTRB(16,10,12,9),child:Row(children:[
+              Container(width:34,height:34,decoration:BoxDecoration(color:teal,shape:BoxShape.circle),child:const Icon(Icons.graphic_eq_rounded,color:Colors.white,size:20)),
+              const SizedBox(width:10),
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text('Эфир',style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w800,letterSpacing:-.35)),
+                Text('Сообщения и сообщества',style:TextStyle(color:muted,fontSize:9)),
+              ])),
+              IconButton(tooltip:'Поиск по чатам',onPressed:()=>setState((){_searchOpen=!_searchOpen;if(!_searchOpen){searchController.clear();query='';}}),icon:Icon(_searchOpen?Icons.close_rounded:Icons.search_rounded,color:ink,size:21)),
+              PopupMenuButton<String>(tooltip:'Меню чатов',color:surface,onSelected:(v){if(v=='archive')_showArchivedChats();if(v=='group')_createGroup();if(v=='contact')_openPhoneContacts();if(v=='new')_newChat();},itemBuilder:(_)=>[
+                PopupMenuItem(value:'archive',child:Row(children:[Icon(Icons.archive_outlined,color:teal,size:17),const SizedBox(width:10),Text('Архив',style:TextStyle(color:ink,fontSize:11))])),
+                PopupMenuItem(value:'group',child:Row(children:[Icon(Icons.group_add_outlined,color:teal,size:17),const SizedBox(width:10),Text('Новая группа',style:TextStyle(color:ink,fontSize:11))])),
+                PopupMenuItem(value:'contact',child:Row(children:[Icon(Icons.contacts_outlined,color:teal,size:17),const SizedBox(width:10),Text('Контакты',style:TextStyle(color:ink,fontSize:11))])),
+                PopupMenuItem(value:'new',child:Row(children:[Icon(Icons.edit_square,color:teal,size:17),const SizedBox(width:10),Text('Новое сообщение',style:TextStyle(color:ink,fontSize:11))])),
+              ],icon:Icon(Icons.more_vert_rounded,color:ink,size:21)),
             ])),
             SizedBox(height:92,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
               Padding(padding:const EdgeInsets.only(right:14),child:Column(children:[
