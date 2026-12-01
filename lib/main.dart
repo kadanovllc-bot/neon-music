@@ -2575,7 +2575,7 @@ class _EfirAppearanceSettingsPageState extends State<EfirAppearanceSettingsPage>
     const SizedBox(height:10),
     Wrap(spacing:9,runSpacing:9,children:List.generate(chatWallpaperGradients.length,(i)=>GestureDetector(
      onTap:()async{chatWallpaperPreset=i;await saveAppearance();if(mounted)setState((){});},
-     child:Container(width:76,height:62,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:chatWallpaperGradients[i]),borderRadius:BorderRadius.circular(10),border:Border.all(color:chatWallpaperPreset==i?teal:line,width:chatWallpaperPreset==i?2:1)),foregroundDecoration:const BoxDecoration(),child:Stack(fit:StackFit.expand,children:[CustomPaint(painter:ChatWallpaperPatternPainter(dark:i>=4)),if(chatWallpaperPreset==i)const Align(alignment:Alignment.topRight,child:Padding(padding:EdgeInsets.all(5),child:Icon(Icons.check_circle,size:15,color:Colors.white)))]),
+     child:Container(width:76,height:62,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:chatWallpaperGradients[i]),borderRadius:BorderRadius.circular(10),border:Border.all(color:chatWallpaperPreset==i?teal:line,width:chatWallpaperPreset==i?2:1)),foregroundDecoration:const BoxDecoration(),child:Stack(fit:StackFit.expand,children:[CustomPaint(painter:ChatWallpaperPatternPainter(dark:i>=4)),if(chatWallpaperPreset==i)const Align(alignment:Alignment.topRight,child:Padding(padding:EdgeInsets.all(5),child:Icon(Icons.check_circle,size:15,color:Colors.white)))])),
     ))),
     const SizedBox(height:8),
     Text('Обои применяются ко всем локальным перепискам. Собственную фотографию можно выбрать ниже.',style:TextStyle(color:muted,fontSize:9,height:1.35)),
