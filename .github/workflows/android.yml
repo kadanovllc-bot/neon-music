@@ -97,8 +97,8 @@ jobs:
           # Enable Android biometric authentication and protect encrypted-key material from backup.
           m = manifest.read_text()
           if 'android.permission.USE_BIOMETRIC' not in m:
-              m = re.sub(r'(<manifest\\b[^>]*>)', r'\\1\\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
-          m = re.sub(r'<application\\b', '<application android:allowBackup="false"', m, count=1)
+              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
+          m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
           manifest.write_text(m)
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
@@ -190,8 +190,8 @@ jobs:
           # Enable Android biometric authentication and protect encrypted-key material from backup.
           m = manifest.read_text()
           if 'android.permission.USE_BIOMETRIC' not in m:
-              m = re.sub(r'(<manifest\\b[^>]*>)', r'\\1\\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
-          m = re.sub(r'<application\\b', '<application android:allowBackup="false"', m, count=1)
+              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
+          m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
           manifest.write_text(m)
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
@@ -279,8 +279,8 @@ jobs:
           # Enable Android biometric authentication and protect encrypted-key material from backup.
           m = manifest.read_text()
           if 'android.permission.USE_BIOMETRIC' not in m:
-              m = re.sub(r'(<manifest\\b[^>]*>)', r'\\1\\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
-          m = re.sub(r'<application\\b', '<application android:allowBackup="false"', m, count=1)
+              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
+          m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
           manifest.write_text(m)
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
@@ -371,8 +371,8 @@ jobs:
           # Enable Android biometric authentication and protect encrypted-key material from backup.
           m = manifest.read_text()
           if 'android.permission.USE_BIOMETRIC' not in m:
-              m = re.sub(r'(<manifest\\b[^>]*>)', r'\\1\\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
-          m = re.sub(r'<application\\b', '<application android:allowBackup="false"', m, count=1)
+              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
+          m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
           manifest.write_text(m)
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
