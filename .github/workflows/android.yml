@@ -2,9 +2,10 @@ name: Build Эфир and publish Shorebird updates
 
 on:
   push:
-    branches: [main, feature/telegram-stories-camera-avatars]
+    branches: [main, feature/telegram-stories-camera-avatars, feature/efir-platform-foundation]
     paths:
       - 'lib/**'
+      - 'test/**'
       - 'assets/**'
       - 'pubspec.yaml'
       - 'shorebird.yaml'
@@ -61,6 +62,9 @@ jobs:
           cp lib/main.dart project/lib/main.dart
           cp lib/podcasts.dart project/lib/podcasts.dart
           cp lib/music_catalog.dart project/lib/music_catalog.dart
+          mkdir -p project/lib/core project/test
+          if [ -d lib/core ]; then cp -R lib/core/. project/lib/core/; fi
+          if [ -f test/efir_access_test.dart ]; then cp test/efir_access_test.dart project/test/efir_access_test.dart; fi
           cp pubspec.yaml project/pubspec.yaml
           cp shorebird.yaml project/shorebird.yaml
           test -f project/lib/main.dart
@@ -129,12 +133,13 @@ jobs:
         run: |
           cd project
           set +e
-          flutter analyze lib/main.dart --no-pub 2>&1 | tee "$RUNNER_TEMP/efir-analysis.log"
+          flutter analyze lib/main.dart lib/core/access/efir_access.dart --no-pub 2>&1 | tee "$RUNNER_TEMP/efir-analysis.log"
           set -e
           if grep -Eq ' error • | warning • ' "$RUNNER_TEMP/efir-analysis.log"; then
             cat "$RUNNER_TEMP/efir-analysis.log"
             exit 1
           fi
+          flutter test test/efir_access_test.dart --no-pub
 
   patch:
     needs: prepare
