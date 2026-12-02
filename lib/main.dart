@@ -3760,12 +3760,27 @@ class SearchPage extends StatefulWidget{final List<Track> tracks;final Set<Strin
 class _SearchPageState extends State<SearchPage>{
  final input=TextEditingController();static const tags=['Поп','Рок','Электроника','Хип-хоп','Джаз','Relax'];
  @override void dispose(){input.dispose();super.dispose();}
- @override Widget build(BuildContext c){final q=input.text.trim().toLowerCase();final found=widget.tracks.asMap().entries.where((e)=>e.value.title.toLowerCase().contains(q)).toList();final recent=widget.recentHistory.map((p)=>widget.tracks.indexWhere((t)=>t.path==p)).where((i)=>i>=0).toList();
+ @override Widget build(BuildContext c){
+  final q=input.text.trim().toLowerCase();
+  final found=widget.tracks.asMap().entries.where((e)=>e.value.title.toLowerCase().contains(q)).toList();
+  final recent=widget.recentHistory.map((p)=>widget.tracks.indexWhere((t)=>t.path==p)).where((i)=>i>=0).toList();
+  final totalSeconds=widget.listeningStats.values.fold<int>(0,(sum,item)=>sum+(item['seconds'] as int? ?? 0));
+  final totalPlays=widget.listeningStats.values.fold<int>(0,(sum,item)=>sum+(item['plays'] as int? ?? 0));
+  final topTracks=widget.tracks.where((t)=>widget.listeningStats.containsKey(t.path)).toList()..sort((a,b)=>(widget.listeningStats[b.path]?['seconds'] as int? ?? 0).compareTo(widget.listeningStats[a.path]?['seconds'] as int? ?? 0));
+
  return Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Поиск музыки',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
  body:ListView(padding:EdgeInsets.all(18),children:[
  TextField(controller:input,onChanged:(_)=>setState((){}),style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(prefixIcon:Padding(padding:EdgeInsets.all(12),child:Glyph('search',color:muted,size:15)),suffixIcon:input.text.isEmpty?null:IconButton(onPressed:(){input.clear();setState((){});},icon:Icon(Icons.close,color:muted,size:16)),hintText:'Трек или исполнитель...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,contentPadding:EdgeInsets.zero,border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide.none))),
  if(q.isEmpty)...[
- Section('Жанры'),Wrap(spacing:7,runSpacing:7,children:tags.map((s)=>ActionChip(label:Text(s,style:TextStyle(color:ink,fontSize:9)),backgroundColor:tile,side:BorderSide.none,onPressed:(){input.text=s;setState((){});})).toList()),
+ Section('Статистика прослушивания'),
+  Container(padding:EdgeInsets.all(14),decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(16),border:Border.all(color:line.withOpacity(.7))),child:Row(children:[
+   Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${(totalSeconds/3600).floor()} ч ${((totalSeconds%3600)/60).floor()} мин',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),SizedBox(height:3),Text('Время прослушивания',style:TextStyle(color:muted,fontSize:9))])),
+   Container(width:1,height:32,color:line),
+   Expanded(child:Padding(padding:EdgeInsets.only(left:14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$totalPlays',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),SizedBox(height:3),Text('Запусков треков',style:TextStyle(color:muted,fontSize:9))])))
+  ])),
+  Section('Чаще всего слушали'),
+  if(topTracks.isEmpty)Padding(padding:EdgeInsets.all(10),child:Text('Статистика появится по мере прослушивания музыки.',style:TextStyle(color:muted,fontSize:10))) else ...topTracks.take(5).map((t)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Cover('assets/mountain_cover.jpg',size:34),title:Text(t.title,style:TextStyle(color:ink,fontSize:10)),subtitle:Text('${((widget.listeningStats[t.path]?['seconds'] as int? ?? 0)/60).floor()} мин · ${widget.listeningStats[t.path]?['plays']??0} запусков',style:TextStyle(color:muted,fontSize:9)),onTap:()=>widget.onPlay(widget.tracks.indexOf(t)))),
+  Section('Жанры'),Wrap(spacing:7,runSpacing:7,children:tags.map((s)=>ActionChip(label:Text(s,style:TextStyle(color:ink,fontSize:9)),backgroundColor:tile,side:BorderSide.none,onPressed:(){input.text=s;setState((){});})).toList()),
  Row(children:[Expanded(child:Section('Недавно слушали')),if(recent.isNotEmpty)TextButton(onPressed:()=>widget.onPlayCollection(recent.map((i)=>widget.tracks[i]).toList()),child:Text('Играть всё',style:TextStyle(color:teal,fontSize:9)))]),if(recent.isEmpty)Padding(padding:EdgeInsets.all(12),child:Text('История появится после первых прослушиваний.',style:TextStyle(color:muted,fontSize:10))) else ...recent.take(12).map((i)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Cover('assets/chill_morning.jpg',size:38),title:Text(widget.tracks[i].title,style:TextStyle(color:ink,fontSize:10)),subtitle:Text('Прослушиваний: ${widget.listeningStats[widget.tracks[i].path]?['plays']??0} · ${((widget.listeningStats[widget.tracks[i].path]?['seconds'] as int? ?? 0)/60).floor()} мин.',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('play',color:teal,size:15),onTap:()=>widget.onPlay(i))),
  Row(children:[Expanded(child:Section('Избранное')),if(widget.favorites.isNotEmpty)TextButton(onPressed:()=>widget.onPlayCollection(widget.tracks.where((t)=>widget.favorites.contains(t.path)).toList()),child:Text('Играть всё',style:TextStyle(color:teal,fontSize:9)))]),if(widget.favorites.isEmpty)Text('Добавляй любимые треки сердечком в плеере.',style:TextStyle(color:muted,fontSize:10)) else ...widget.tracks.asMap().entries.where((e)=>widget.favorites.contains(e.value.path)).take(8).map((e)=>ListTile(dense:true,title:Text(e.value.title,style:TextStyle(color:ink,fontSize:10)),trailing:Glyph('heart',color:teal,size:14),onTap:()=>widget.onPlay(e.key))),
  ] else ...[
