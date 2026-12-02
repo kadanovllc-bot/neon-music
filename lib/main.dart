@@ -741,7 +741,12 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
        _isMusicSource && audio.playing &&
        !(prefs.getBool('efir_music_background_playback')??true)){
+     // The background-playback preference is an explicit playback policy.
+     // Invalidate a pending interruption auto-resume before pausing so a
+     // completed call cannot restart audio while background playback is off.
+     efirPlaybackRestoreGuard.markUserInteraction();
      await audio.pause();
+     await _persistPlaybackState();
     }
    }());
   }
