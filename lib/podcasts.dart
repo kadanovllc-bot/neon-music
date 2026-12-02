@@ -822,7 +822,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
    if(mounted)setState((){});
    _msg(wasSubscribed?'Подписка отменена':'Подписка оформлена');
-   if(_auto)unawaited(_refresh());
+   if(_auto)unawaited(_refresh().catchError((Object error,StackTrace stack){debugPrint('Podcast subscription refresh task: $error');}));
   }finally{
    _subscriptionChanges.remove(s.feedUrl);
   }
@@ -1329,7 +1329,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     for(final client in _autoDownloadClients.toList()){client.close(force:true);}
    }
    try{await _save();}catch(error){_auto=previous;debugPrint('Podcast auto-download preference: $error');if(mounted){setState((){});_msg('Не удалось сохранить настройку автозагрузки');}return;}
-   if(v)unawaited(_refresh());
+   if(v)unawaited(_refresh().catchError((Object error,StackTrace stack){debugPrint('Podcast auto-download refresh task: $error');}));
   }),
   SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Только по Wi-Fi',style:TextStyle(color:_ink,fontSize:11)),value:_wifi,activeColor:_teal,onChanged:(v)async{
    final previous=_wifi;setState(()=>_wifi=v);
