@@ -128,6 +128,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(!_auto||!mounted)return;
    final online=results.any((result)=>result!=ConnectivityResult.none);
    if(online&&(!_wifi||results.contains(ConnectivityResult.wifi)))unawaited(_refresh());
+  },onError:(Object error,StackTrace stack){
+   // Connectivity is an optional refresh trigger; a plugin stream failure
+   // must not become an uncaught asynchronous error or interrupt playback.
+   debugPrint('Podcast connectivity stream: $error');
   });
   _positionSubscription=_player.positionStream.listen((_) {if(_isPodcastSource)_schedulePlaybackSave();});
   _playerStateSubscription=_player.playerStateStream.listen((_) {if(_isPodcastSource){if(_player.playing){_schedulePlaybackSave(delay:const Duration(milliseconds:250));}else{unawaited(_persistPlaybackState());}if(mounted)setState((){});}});
