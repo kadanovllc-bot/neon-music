@@ -979,11 +979,27 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     if(safeCandidates.isNotEmpty){final start=safeCandidates.indexWhere((item)=>item.audioUrl==e.audioUrl);if(start>=0)queue=safeCandidates.sublist(start);}
    }
    final initialIndex=queue.indexWhere((item)=>item.audioUrl==e.audioUrl);
-   final sources=queue.map((episode){
+   final sources=<AudioSource>[];
+   for(final episode in queue){
+    if(!stillOwnsPlayIntent())return;
     final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork),extras:const {'efir_source':'podcast'});
     final path=_downloads[episode.audioUrl];
-    return path!=null&&File(path).existsSync()?AudioSource.file(path,tag:media):AudioSource.uri(Uri.parse(episode.audioUrl),tag:media);
-   }).toList();
+    var source=AudioSource.uri(Uri.parse(episode.audioUrl),tag:media);
+    if(path!=null){
+     try{
+      // Check offline files asynchronously so slow storage never blocks the UI.
+      if(await File(path).exists()){
+       if(!stillOwnsPlayIntent())return;
+       source=AudioSource.file(path,tag:media);
+      }
+     }catch(error){
+      // A file-system lookup failure should not prevent streaming the episode.
+      debugPrint('Podcast offline source check: $error');
+     }
+    }
+    if(!stillOwnsPlayIntent())return;
+    sources.add(source);
+   }
    // Re-check immediately before taking ownership of the shared player:
    // another screen may have started playback during feed/prefs preparation.
    if(!stillOwnsPlayIntent())return;
