@@ -994,6 +994,19 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
     if(!mounted||!_auto||!_subscribed.contains(s.feedUrl))return;
    }
+   // File checks and index cleanup above can yield for a while. Reconfirm
+   // Wi-Fi immediately before starting the transfer so a network change
+   // during that work cannot briefly start an auto-download over mobile data.
+   if(_wifi){
+    try{
+     final connectivity=await Connectivity().checkConnectivity();
+     if(!mounted||!_auto||!_subscribed.contains(s.feedUrl)||
+        !connectivity.contains(ConnectivityResult.wifi))return;
+    }catch(error){
+     debugPrint('Podcast auto-download preflight connectivity check: $error');
+     return;
+    }
+   }
    await _download(e,silent:true,shouldCancel:()=>!mounted||!_auto||!_subscribed.contains(s.feedUrl));
   }
  }
