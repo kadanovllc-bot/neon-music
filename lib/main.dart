@@ -646,8 +646,30 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  }
  Future<void> _persistPlaybackState() async {
   if(!_isMusicSource)return;
-  final index=current;final position=audio.position.inMilliseconds;
-  try {final p=await SharedPreferences.getInstance();if(!_isMusicSource)return;await p.setInt('efir_current_index',index);await p.setInt('efir_position_ms',position);await p.setBool('efir_was_playing',audio.playing);await p.setString('efir_last_audio_type_v1','music');await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());} catch(e){debugPrint('Playback state save: $e');}
+  try {
+   final p=await SharedPreferences.getInstance();
+   // Read the playback snapshot only after storage is ready: the track or
+   // source may have changed while SharedPreferences was initializing.
+   if(!_isMusicSource)return;
+   final index=current;
+   final position=audio.position.inMilliseconds;
+   final playing=audio.playing;
+   final shuffleEnabled=shuffle;
+   final loopMode=loop;
+   final trackPaths=tracks.map((t)=>t.path).toList();
+   final savedFavorites=favorites.toList();
+   await p.setInt('efir_current_index',index);
+   await p.setInt('efir_position_ms',position);
+   await p.setBool('efir_was_playing',playing);
+   await p.setBool('efir_shuffle',shuffleEnabled);
+   await p.setInt('efir_loop_mode',loopMode.index);
+   await p.setBool('efir_loop_one',loopMode==LoopMode.one);
+   await p.setStringList('efir_track_paths',trackPaths);
+   await p.setStringList('efir_favorites',savedFavorites);
+   // Mark music as the last owner only if a podcast/source switch did not
+   // happen while the snapshot was being written.
+   if(_isMusicSource)await p.setString('efir_last_audio_type_v1','music');
+  } catch(e){debugPrint('Playback state save: $e');}
  }
  void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
  void switchTab(int value){Navigator.of(context).pop();setState(()=>tab=value);}
