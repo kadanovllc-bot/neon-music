@@ -622,6 +622,19 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    _persistTimer?.cancel();
    unawaited(_persistPlaybackState());
   }
+  if(state==AppLifecycleState.paused){
+   unawaited(() async {
+    final prefs=await SharedPreferences.getInstance();
+    // Respect the user's per-service background playback preference.
+    // Re-check lifecycle and source after the async preference read to avoid
+    // pausing audio after the user has already returned to the app.
+    if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
+       _isMusicSource && audio.playing &&
+       !(prefs.getBool('efir_music_background_playback')??true)){
+     await audio.pause();
+    }
+   }());
+  }
  }
  Future<void> _restoreLibrary() async {
   final restoreRevision=efirPlaybackRestoreGuard.beginRestore();
