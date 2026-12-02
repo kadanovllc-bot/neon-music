@@ -270,8 +270,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final restoreRevision=efirPlaybackRestoreGuard.beginRestore();
   try {
    final p=await SharedPreferences.getInstance();
+   if(!mounted)return;
    final sharedVolume=p.getDouble('efir_player_volume_v1');
-   if(sharedVolume!=null)await _player.setVolume(sharedVolume.clamp(0.0,1.0).toDouble());
+   if(sharedVolume!=null){
+    await _player.setVolume(sharedVolume.clamp(0.0,1.0).toDouble());
+    if(!mounted)return;
+   }
    final restoredShows=_decodePodcastRecords(
     p.getStringList('efir_podcast_subscriptions_v1')??[],
     PodcastShow.fromJson,'subscription',
@@ -298,6 +302,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    // preferences value must never make playback or deletion touch another
    // path inside the app's sandbox.
    final documents=await getApplicationDocumentsDirectory();
+   if(!mounted)return;
    final podcastDirectory=Directory(documents.path+Platform.pathSeparator+'efir_podcasts');
    final allowedPrefix=podcastDirectory.absolute.path+Platform.pathSeparator;
    final staleDownloads=<String>[];
@@ -465,7 +470,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
   }catch(e){debugPrint('Podcast restore: $e');}
   if(mounted)setState((){});
-  if(_shows.isNotEmpty)unawaited(_refresh());
+  if(mounted&&_shows.isNotEmpty)unawaited(_refresh());
  }
  Future<void> _save() {
   final operation=_saveQueue.then((_) async {
@@ -615,6 +620,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
  }
  Future<void> _refresh() async {
+  if(!mounted)return;
   if(_refreshing){_refreshRequested=true;return;}
   if(_shows.isEmpty)return;
   _refreshing=true;
