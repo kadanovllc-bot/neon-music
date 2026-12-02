@@ -1173,7 +1173,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    debugPrint('Podcast sleep timer cleanup retry: $error');
    if(expectedRevision!=_sleepTimerRevision)return;
    final retryRevision=++_sleepTimerRevision;
-   _sleepTimer=Timer(const Duration(seconds:5),()=>unawaited(_retryExpiredSleepTimerCleanup(retryRevision)));
+   _sleepTimer=Timer(const Duration(seconds:5),()=>unawaited(_retryExpiredSleepTimerCleanup(retryRevision).catchError((Object retryError,StackTrace stack){debugPrint('Podcast sleep timer cleanup retry task: $retryError');})));
   }
  }
  Future<void> _checkSleepDeadline() async {
