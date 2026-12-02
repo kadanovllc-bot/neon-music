@@ -872,6 +872,15 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      return [];
     }
    }
+   Future<bool> restoredFileExists(String path,String label) async {
+    try{return await File(path).exists();}
+    catch(error){
+     // Storage can temporarily reject an existence check. Skip only this
+     // unavailable entry and keep the rest of the library restorable.
+     debugPrint('$label file check: $error');
+     return false;
+    }
+   }
    // Prefer the single-key v3 snapshot: unlike a series of independent
    // preference writes, it cannot expose a half-updated playback state.
    Map<String,dynamic>? snapshot;
@@ -913,7 +922,11 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     playbackSavedAt<=restoreNowMs+const Duration(minutes:5).inMilliseconds&&
     restoreNowMs-playbackSavedAt<=const Duration(days:30).inMilliseconds;
    final savedTrackPaths=(snapshot?['trackPaths'] as List?)?.whereType<String>().toList()??readStringList('efir_track_paths');
-   final paths=savedTrackPaths.where((path)=>File(path).existsSync()).toList();
+   final paths=<String>[];
+   for(final path in savedTrackPaths){
+    if(await restoredFileExists(path,'Music library restore'))paths.add(path);
+   }
+   if(!mounted||restoreRevision!=efirPlaybackRestoreGuard.revision)return;
    tracks.addAll(paths.map((path)=>Track(path.split(Platform.pathSeparator).last,path)));
    // Restore the last saved queue order; retain any library files added later.
    if(p.getBool('efir_music_remember_queue')??true){
@@ -938,7 +951,8 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
         throw const FormatException('Invalid artwork record');
        }
        final artworkPath=entry.value as String;
-       if(artworkPath.isNotEmpty&&File(artworkPath).existsSync()){
+       if(artworkPath.isNotEmpty&&await restoredFileExists(artworkPath,'Music artwork restore')){
+        if(!mounted||restoreRevision!=efirPlaybackRestoreGuard.revision)return;
         tracks.firstWhere((track)=>track.path==entry.key).artworkPath=artworkPath;
        }
       }catch(error){debugPrint('Artwork record skipped: $error');}
