@@ -57,9 +57,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    unawaited(_persistPlaybackState());
   }
  }
- void _schedulePlaybackSave(){
+ void _schedulePlaybackSave({Duration delay=const Duration(seconds:3)}){
   _playbackSaveTimer?.cancel();
-  _playbackSaveTimer=Timer(const Duration(seconds:3),()=>unawaited(_persistPlaybackState()));
+  _playbackSaveTimer=Timer(delay,()=>unawaited(_persistPlaybackState()));
  }
  Future<void> _persistPlaybackState() async {
   final episode=_playing;
