@@ -187,6 +187,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
   if(state==AppLifecycleState.resumed){
    unawaited(_checkSleepDeadline());
+   // Connectivity may remain unchanged while Android suspends the app, so
+   // its stream may emit nothing on return. Refresh subscriptions on resume.
+   if(_auto&&mounted)unawaited(_refresh());
   }
   if(state==AppLifecycleState.paused){
    unawaited(() async {
