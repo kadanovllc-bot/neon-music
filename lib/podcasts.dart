@@ -347,15 +347,33 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(_wifi){try{if(!(await Connectivity().checkConnectivity()).contains(ConnectivityResult.wifi))return;}catch(_){return;}}
   for(final e in (_feeds[s.feedUrl]??[]).take(3)){if(!_downloads.containsKey(e.audioUrl))await _download(e,silent:true);}
  }
+ final Set<String> _downloadingUrls={};
  Future<void> _download(PodcastEpisode e,{bool silent=false}) async {
   final old=_downloads[e.audioUrl];if(old!=null&&File(old).existsSync()){if(!silent)_msg('Уже скачано');return;}
+  if(!_downloadingUrls.add(e.audioUrl))return;
+  File? partial;HttpClient? client;
   try{
+   final uri=Uri.tryParse(e.audioUrl);
+   if(uri==null||!uri.hasAuthority||(uri.scheme!='http'&&uri.scheme!='https'))throw Exception('Некорректная ссылка на аудио');
    final dir=await getApplicationDocumentsDirectory();final folder=Directory(dir.path+Platform.pathSeparator+'efir_podcasts');await folder.create(recursive:true);
-   final ext=Uri.parse(e.audioUrl).path.toLowerCase().endsWith('.mp3')?'.mp3':'.audio';final file=File(folder.path+Platform.pathSeparator+DateTime.now().microsecondsSinceEpoch.toString()+ext);
-   final client=HttpClient()..connectionTimeout=const Duration(seconds:15);final req=await client.getUrl(Uri.parse(e.audioUrl));final res=await req.close().timeout(const Duration(seconds:30));
-   if(res.statusCode<200||res.statusCode>299)throw Exception('Ошибка загрузки');await res.pipe(file.openWrite());client.close(force:true);
-   _downloads[e.audioUrl]=file.path;await _save();if(!silent)_msg('Эпизод скачан для офлайн-прослушивания');if(mounted)setState((){});
-  }catch(err){if(!silent)_msg('Не удалось скачать: '+err.toString());}
+   final sourceExt=uri.path.toLowerCase().split('.').last;final ext=<String>{'mp3','m4a','aac','ogg','opus','flac','wav'}.contains(sourceExt)?'.'+sourceExt:'.audio';
+   final stem=DateTime.now().microsecondsSinceEpoch.toString();final file=File(folder.path+Platform.pathSeparator+stem+ext);partial=File(file.path+'.part');
+   client=HttpClient()..connectionTimeout=const Duration(seconds:15);
+   final req=await client.getUrl(uri).timeout(const Duration(seconds:20));
+   final res=await req.close().timeout(const Duration(seconds:30));
+   if(res.statusCode<200||res.statusCode>299)throw Exception('Ошибка загрузки (HTTP ${res.statusCode})');
+   if(res.contentLength==0)throw Exception('Сервер вернул пустой файл');
+   await res.pipe(partial.openWrite()).timeout(const Duration(minutes:30));
+   if(!await partial.exists()||await partial.length()==0)throw Exception('Загруженный файл пуст');
+   final completed=await partial.rename(file.path);
+   _downloads[e.audioUrl]=completed.path;await _save();
+   if(!silent)_msg('Эпизод скачан для офлайн-прослушивания');if(mounted)setState((){});
+  }catch(err){
+   if(partial!=null&&await partial.exists()){try{await partial.delete();}catch(_){}}
+   if(!silent)_msg('Не удалось скачать: '+err.toString());
+  }finally{
+   client?.close(force:true);_downloadingUrls.remove(e.audioUrl);
+  }
  }
  Future<void> _play(PodcastEpisode e) async {
   // Mark the user's intent before awaiting the music-to-podcast handoff.
