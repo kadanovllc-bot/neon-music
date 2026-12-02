@@ -829,7 +829,15 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
    final savedPath=_downloads[e.audioUrl];
    if(savedPath!=null){
-    final savedFileExists=await File(savedPath).exists();
+    bool savedFileExists;
+    try{
+     savedFileExists=await File(savedPath).exists();
+    }catch(error){
+     // If storage cannot confirm the file state, keep its index intact and
+     // stop this feed's automatic pass rather than risk a duplicate download.
+     debugPrint('Podcast auto-download file check: $error');
+     return;
+    }
     // File-system checks and preference writes yield to the event loop. The
     // user may disable auto-download or unsubscribe while either is pending.
     if(!mounted||!_auto||!_subscribed.contains(s.feedUrl))return;
