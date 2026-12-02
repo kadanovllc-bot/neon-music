@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:audio_session/audio_session.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
@@ -72,6 +71,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    await prefs.setInt('efir_podcast_position_ms_v1',position);
    await prefs.setBool('efir_podcast_was_playing_v1',wasPlaying);
    await prefs.setDouble('efir_podcast_speed_v1',_speed);
+    await prefs.setString('efir_last_audio_type_v1','podcast');
   }catch(e){debugPrint('Podcast playback state save: $e');}
  }
  @override void dispose(){
@@ -209,11 +209,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  Future<void> _speedDialog() async {
   final v=await showModalBottomSheet<double>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Скорость воспроизведения')),for(final n in [0.5,0.75,1.0,1.25,1.5,1.75,2.0,2.5,3.0])ListTile(title:Text(n.toString()+'x'),onTap:()=>Navigator.pop(c,n))])));
-  if(v!=null){_speed=v;await _player.setSpeed(v);if(mounted)setState((){});}
+  if(v!=null){_speed=v;if(_isPodcastSource)await _player.setSpeed(v);await _save();if(mounted)setState((){});}
  }
  Future<void> _sleepDialog() async {
   final n=await showModalBottomSheet<int>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Таймер сна')),for(final m in [15,30,45,60,90])ListTile(title:Text('$m минут'),onTap:()=>Navigator.pop(c,m)),ListTile(title:const Text('Отключить'),onTap:()=>Navigator.pop(c,0))])));
-  if(n==null)return;_sleepTimer?.cancel();if(n==0){_sleepLabel='Выкл.';}else{_sleepLabel='$n мин';_sleepTimer=Timer(Duration(minutes:n),()=>_player.pause());}if(mounted)setState((){});
+  if(n==null)return;_sleepTimer?.cancel();if(n==0){_sleepLabel='Выкл.';}else{_sleepLabel='$n мин';_sleepTimer=Timer(Duration(minutes:n),(){if(_isPodcastSource)unawaited(_player.pause());});}if(mounted)setState((){});
  }
  Future<void> _addPlaylist(PodcastEpisode e) async {if(!_playlist.any((x)=>x.guid==e.guid)){_playlist.add(e);await _save();_msg('Добавлено в плейлист');}if(mounted)setState((){});}
  String _time(Duration d)=>d.inMinutes.toString().padLeft(2,'0')+':'+d.inSeconds.remainder(60).toString().padLeft(2,'0');
