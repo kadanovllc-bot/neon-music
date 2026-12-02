@@ -129,6 +129,20 @@ jobs:
           manifest.write_text(m)
           assert 'com.ryanheise.audioservice.AudioService"' in m, 'AudioService missing from manifest'
           assert 'com.ryanheise.audioservice.MediaButtonReceiver' in m, 'MediaButtonReceiver missing from manifest'
+          # Parse the generated XML and verify the actual Android component attributes,
+          # not merely the presence of class-name strings.
+          import xml.etree.ElementTree as ET
+          root = ET.fromstring(m)
+          android_ns = "{http://schemas.android.com/apk/res/android}"
+          app = root.find("application")
+          assert app is not None, "Android application node missing"
+          service_node = next((node for node in app.findall("service") if node.get(android_ns + "name") == "com.ryanheise.audioservice.AudioService"), None)
+          receiver_node = next((node for node in app.findall("receiver") if node.get(android_ns + "name") == "com.ryanheise.audioservice.MediaButtonReceiver"), None)
+          assert service_node is not None, "AudioService node missing"
+          assert service_node.get(android_ns + "foregroundServiceType") == "mediaPlayback", "AudioService foreground type incorrect"
+          assert service_node.get(android_ns + "exported") == "true", "AudioService must be exported"
+          assert receiver_node is not None, "MediaButtonReceiver node missing"
+          assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
@@ -251,6 +265,20 @@ jobs:
           manifest.write_text(m)
           assert 'com.ryanheise.audioservice.AudioService"' in m, 'AudioService missing from manifest'
           assert 'com.ryanheise.audioservice.MediaButtonReceiver' in m, 'MediaButtonReceiver missing from manifest'
+          # Parse the generated XML and verify the actual Android component attributes,
+          # not merely the presence of class-name strings.
+          import xml.etree.ElementTree as ET
+          root = ET.fromstring(m)
+          android_ns = "{http://schemas.android.com/apk/res/android}"
+          app = root.find("application")
+          assert app is not None, "Android application node missing"
+          service_node = next((node for node in app.findall("service") if node.get(android_ns + "name") == "com.ryanheise.audioservice.AudioService"), None)
+          receiver_node = next((node for node in app.findall("receiver") if node.get(android_ns + "name") == "com.ryanheise.audioservice.MediaButtonReceiver"), None)
+          assert service_node is not None, "AudioService node missing"
+          assert service_node.get(android_ns + "foregroundServiceType") == "mediaPlayback", "AudioService foreground type incorrect"
+          assert service_node.get(android_ns + "exported") == "true", "AudioService must be exported"
+          assert receiver_node is not None, "MediaButtonReceiver node missing"
+          assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
@@ -368,6 +396,20 @@ jobs:
           manifest.write_text(m)
           assert 'com.ryanheise.audioservice.AudioService"' in m, 'AudioService missing from manifest'
           assert 'com.ryanheise.audioservice.MediaButtonReceiver' in m, 'MediaButtonReceiver missing from manifest'
+          # Parse the generated XML and verify the actual Android component attributes,
+          # not merely the presence of class-name strings.
+          import xml.etree.ElementTree as ET
+          root = ET.fromstring(m)
+          android_ns = "{http://schemas.android.com/apk/res/android}"
+          app = root.find("application")
+          assert app is not None, "Android application node missing"
+          service_node = next((node for node in app.findall("service") if node.get(android_ns + "name") == "com.ryanheise.audioservice.AudioService"), None)
+          receiver_node = next((node for node in app.findall("receiver") if node.get(android_ns + "name") == "com.ryanheise.audioservice.MediaButtonReceiver"), None)
+          assert service_node is not None, "AudioService node missing"
+          assert service_node.get(android_ns + "foregroundServiceType") == "mediaPlayback", "AudioService foreground type incorrect"
+          assert service_node.get(android_ns + "exported") == "true", "AudioService must be exported"
+          assert receiver_node is not None, "MediaButtonReceiver node missing"
+          assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
@@ -489,6 +531,20 @@ jobs:
           manifest.write_text(m)
           assert 'com.ryanheise.audioservice.AudioService"' in m, 'AudioService missing from manifest'
           assert 'com.ryanheise.audioservice.MediaButtonReceiver' in m, 'MediaButtonReceiver missing from manifest'
+          # Parse the generated XML and verify the actual Android component attributes,
+          # not merely the presence of class-name strings.
+          import xml.etree.ElementTree as ET
+          root = ET.fromstring(m)
+          android_ns = "{http://schemas.android.com/apk/res/android}"
+          app = root.find("application")
+          assert app is not None, "Android application node missing"
+          service_node = next((node for node in app.findall("service") if node.get(android_ns + "name") == "com.ryanheise.audioservice.AudioService"), None)
+          receiver_node = next((node for node in app.findall("receiver") if node.get(android_ns + "name") == "com.ryanheise.audioservice.MediaButtonReceiver"), None)
+          assert service_node is not None, "AudioService node missing"
+          assert service_node.get(android_ns + "foregroundServiceType") == "mediaPlayback", "AudioService foreground type incorrect"
+          assert service_node.get(android_ns + "exported") == "true", "AudioService must be exported"
+          assert receiver_node is not None, "MediaButtonReceiver node missing"
+          assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
