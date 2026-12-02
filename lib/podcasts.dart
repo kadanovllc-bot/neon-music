@@ -67,6 +67,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final wasPlaying=_player.playing;
   try{
    final prefs=await SharedPreferences.getInstance();
+   if(!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl)return;
    await prefs.setString('efir_podcast_last_episode_v1',jsonEncode(episode.toJson()));
    await prefs.setInt('efir_podcast_position_ms_v1',position);
    await prefs.setBool('efir_podcast_was_playing_v1',wasPlaying);
