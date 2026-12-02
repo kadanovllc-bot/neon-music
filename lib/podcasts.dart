@@ -670,19 +670,27 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(mounted&&_shows.isNotEmpty)unawaited(_refresh().catchError((Object error,StackTrace stack){debugPrint('Podcast restore refresh task: $error');}));
  }
  Future<void> _save() {
+  // Capture one immutable preference snapshot before queueing. Otherwise a
+  // second UI change during an awaited write could mix old and new values
+  // into a single persisted podcast settings/collection state.
+  final subscriptions=_shows.map((show)=>jsonEncode(show.toJson())).toList();
+  final downloads=jsonEncode(Map<String,String>.from(_downloads));
+  final playlist=_playlist.map((episode)=>jsonEncode(episode.toJson())).toList();
+  final bookmarks=_bookmarks.map((bookmark)=>jsonEncode(Map<String,dynamic>.from(bookmark))).toList();
+  final auto=_auto,wifi=_wifi,skipSilence=_skipSilence,speed=_speed;
   final operation=_saveQueue.then((_) async {
    final p=await SharedPreferences.getInstance();
    Future<void> write(Future<bool> result,String key) async {
     if(!await result)throw StateError('Podcast preference was not saved: $key');
    }
-   await write(p.setStringList('efir_podcast_subscriptions_v1',_shows.map((s)=>jsonEncode(s.toJson())).toList()),'subscriptions');
-   await write(p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads)),'downloads');
-   await write(p.setStringList('efir_podcast_playlist_v1',_playlist.map((e)=>jsonEncode(e.toJson())).toList()),'playlist');
-   await write(p.setStringList('efir_podcast_bookmarks_v1',_bookmarks.map((e)=>jsonEncode(e)).toList()),'bookmarks');
-   await write(p.setBool('efir_podcast_auto_v1',_auto),'auto-download');
-   await write(p.setBool('efir_podcast_wifi_v1',_wifi),'Wi-Fi-only');
-   await write(p.setBool('efir_podcast_skip_v1',_skipSilence),'skip-silence');
-   await write(p.setDouble('efir_podcast_speed_v1',_speed),'playback-speed');
+   await write(p.setStringList('efir_podcast_subscriptions_v1',subscriptions),'subscriptions');
+   await write(p.setString('efir_podcast_downloads_v1',downloads),'downloads');
+   await write(p.setStringList('efir_podcast_playlist_v1',playlist),'playlist');
+   await write(p.setStringList('efir_podcast_bookmarks_v1',bookmarks),'bookmarks');
+   await write(p.setBool('efir_podcast_auto_v1',auto),'auto-download');
+   await write(p.setBool('efir_podcast_wifi_v1',wifi),'Wi-Fi-only');
+   await write(p.setBool('efir_podcast_skip_v1',skipSilence),'skip-silence');
+   await write(p.setDouble('efir_podcast_speed_v1',speed),'playback-speed');
   });
   // Keep the queue usable after a failed write while returning that failure
   // to the caller so transactional UI operations can roll back their state.
