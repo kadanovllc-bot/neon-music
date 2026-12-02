@@ -897,6 +897,10 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    // Read the playback snapshot only after storage is ready: the track or
    // source may have changed while SharedPreferences was initializing.
    if(!_isMusicSource)return;
+   final writeIntentRevision=efirPlaybackRestoreGuard.revision;
+   final writeSourceTag=audio.sequenceState.currentSource?.tag;
+   final writeSourceId=writeSourceTag is MediaItem?writeSourceTag.id:null;
+   if(writeSourceTag is! MediaItem||writeSourceTag.album!='Эфир')return;
    final trackPaths=tracks.map((t)=>t.path).toList();
    // currentIndex can be ambiguous when shuffle is enabled. Persist the
    // identity supplied by the active MediaItem, then resolve its index in the
@@ -937,11 +941,19 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     await p.remove('efir_music_queue_paths');
    }
    await p.setStringList('efir_favorites',savedFavorites);
+   // Do not publish a stale snapshot if playback changed while the
+   // compatibility keys above were being written.
+   final latestSourceTag=audio.sequenceState.currentSource?.tag;
+   final latestSourceId=latestSourceTag is MediaItem?latestSourceTag.id:null;
+   if(writeIntentRevision!=efirPlaybackRestoreGuard.revision||
+      latestSourceId!=writeSourceId||
+      latestSourceTag is! MediaItem||latestSourceTag.album!='Эфир')return;
+   final snapshotSavedAtMs=DateTime.now().millisecondsSinceEpoch;
    // Commit a complete playback snapshot in one preference value. Legacy
    // keys above remain for compatibility with older app versions.
    await p.setString('efir_playback_snapshot_v3',jsonEncode({
     'version':3,
-    'savedAtMs':DateTime.now().millisecondsSinceEpoch,
+    'savedAtMs':snapshotSavedAtMs,
     'trackPaths':trackPaths,
     'queuePaths':rememberQueue?(queuePaths.isEmpty?trackPaths:queuePaths):trackPaths,
     'currentTrackPath':currentPath,
