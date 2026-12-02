@@ -755,11 +755,19 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   final restoreRevision=efirPlaybackRestoreGuard.beginRestore();
   try {
    final p=await SharedPreferences.getInstance();
-   final paths=(p.getStringList('efir_track_paths')??[]).where((path)=>File(path).existsSync()).toList();
+   // Prefer the single-key v3 snapshot: unlike a series of independent
+   // preference writes, it cannot expose a half-updated playback state.
+   Map<String,dynamic>? snapshot;
+   final snapshotRaw=p.getString('efir_playback_snapshot_v3');
+   if(snapshotRaw!=null){
+    try{snapshot=Map<String,dynamic>.from(jsonDecode(snapshotRaw) as Map);}catch(e){debugPrint('Playback snapshot v3: $e');}
+   }
+   final savedTrackPaths=(snapshot?['trackPaths'] as List?)?.whereType<String>().toList()??p.getStringList('efir_track_paths')??[];
+   final paths=savedTrackPaths.where((path)=>File(path).existsSync()).toList();
    tracks.addAll(paths.map((path)=>Track(path.split(Platform.pathSeparator).last,path)));
    // Restore the last saved queue order; retain any library files added later.
    if(p.getBool('efir_music_remember_queue')??true){
-    final savedQueue=p.getStringList('efir_music_queue_paths')??[];
+    final savedQueue=(snapshot?['queuePaths'] as List?)?.whereType<String>().toList()??p.getStringList('efir_music_queue_paths')??[];
     if(savedQueue.isNotEmpty){
      final byPath={for(final track in tracks)track.path:track};
      final restoredQueue=savedQueue.where(byPath.containsKey).map((path)=>byPath.remove(path)!).toList();
@@ -773,11 +781,11 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    if(savedPlaylists!=null){final decoded=jsonDecode(savedPlaylists) as Map<String,dynamic>;playlists.addAll(decoded.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
    recentHistory.addAll(p.getStringList('efir_recent_history')??[]);
     final statsRaw=p.getString('efir_listening_stats_v1');if(statsRaw!=null){try{final decoded=jsonDecode(statsRaw) as Map<String,dynamic>;for(final entry in decoded.entries){if(entry.value is Map)listeningStats[entry.key]=Map<String,dynamic>.from(entry.value as Map);}}catch(e){debugPrint('Listening stats restore: $e');}}
-   shuffle=p.getBool('efir_shuffle')??false;
-   final savedLoop=p.getInt('efir_loop_mode');
+   shuffle=(snapshot?['shuffle'] as bool?)??p.getBool('efir_shuffle')??false;
+   final savedLoop=(snapshot?['loopMode'] as int?)??p.getInt('efir_loop_mode');
    loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
    if(tracks.isNotEmpty){
-    final savedTrackPath=p.getString('efir_current_track_path');
+    final savedTrackPath=(snapshot?['currentTrackPath'] as String?)??p.getString('efir_current_track_path');
     final pathIndex=savedTrackPath==null?-1:tracks.indexWhere((track)=>track.path==savedTrackPath);
     current=pathIndex>=0?pathIndex:(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
     // Do not let a late disk restore replace playback started during startup.
@@ -788,7 +796,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      _restoreIndexTimer?.cancel();
      _restoreIndexTimer=Timer(const Duration(seconds:3),(){_restoreExpectedIndex=null;});
      try {
-      final savedPosition=Duration(milliseconds:(p.getInt('efir_position_ms')??0).clamp(0,1<<62));
+      final savedPosition=Duration(milliseconds:((snapshot?['positionMs'] as int?)??p.getInt('efir_position_ms')??0).clamp(0,1<<62));
       await audio.setAudioSources(sources,initialIndex:current,initialPosition:savedPosition);
       // Some source files may have been replaced or shortened since the last
       // session. Clamp the restored seek to the prepared track's duration.
@@ -809,7 +817,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
      await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
      if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
-     if(p.getBool('efir_was_playing')??false){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
+     if((snapshot?['wasPlaying'] as bool?)??p.getBool('efir_was_playing')??false){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
     }
    }
   } catch(e){debugPrint('Library restore: $e');}
@@ -890,6 +898,20 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     await p.remove('efir_music_queue_paths');
    }
    await p.setStringList('efir_favorites',savedFavorites);
+   // Commit a complete playback snapshot in one preference value. Legacy
+   // keys above remain for compatibility with older app versions.
+   await p.setString('efir_playback_snapshot_v3',jsonEncode({
+    'version':3,
+    'savedAtMs':DateTime.now().millisecondsSinceEpoch,
+    'trackPaths':trackPaths,
+    'queuePaths':rememberQueue?(queuePaths.isEmpty?trackPaths:queuePaths):trackPaths,
+    'currentTrackPath':currentPath,
+    'currentIndex':index,
+    'positionMs':position,
+    'wasPlaying':playing,
+    'shuffle':shuffleEnabled,
+    'loopMode':loopMode.index,
+   }));
    // Mark music as the last owner only if a podcast/source switch did not
    // happen while the snapshot was being written.
    if(_isMusicSource)await p.setString('efir_last_audio_type_v1','music');
