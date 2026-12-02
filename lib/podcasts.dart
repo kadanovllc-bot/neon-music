@@ -349,28 +349,37 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
    }
    for(final key in staleDownloads){_downloads.remove(key);}
+   var downloadIndexCleanupSaved=true;
    if(staleDownloads.isNotEmpty){
-    // Cleanup is best-effort: a preferences write failure must not prevent
-    // subscriptions, playlists, bookmarks, and playback from being restored.
+    // Do not delete files based on an in-memory index change unless the
+    // sanitized index is durably accepted by SharedPreferences.
     try{
-     await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
-    }catch(error){debugPrint('Podcast stale download cleanup save: $error');}
+     final saved=await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
+     if(!saved)throw StateError('Podcast download index cleanup was not saved');
+    }catch(error){
+     downloadIndexCleanupSaved=false;
+     debugPrint('Podcast stale download cleanup save: $error');
+    }
    }
    // A process kill can leave a partial or completed file before its
    // download mapping is committed. Remove only unreferenced regular files
    // inside the dedicated podcast directory; never follow directory links.
-   try{
-    final retainedPaths=_downloads.values.map((path)=>File(path).absolute.path).toSet();
-    if(await podcastDirectory.exists()){
-     await for(final entity in podcastDirectory.list(followLinks:false)){
-      if(entity is! File)continue;
-      final path=entity.absolute.path;
-      if(path.endsWith('.part')||!retainedPaths.contains(path)){
-       try{await entity.delete();}catch(error){debugPrint('Podcast orphan file cleanup: $error');}
+   // If the sanitized index could not be saved, defer all orphan cleanup so
+   // a later restore can reconcile files against the persisted index.
+   if(downloadIndexCleanupSaved){
+    try{
+     final retainedPaths=_downloads.values.map((path)=>File(path).absolute.path).toSet();
+     if(await podcastDirectory.exists()){
+      await for(final entity in podcastDirectory.list(followLinks:false)){
+       if(entity is! File)continue;
+       final path=entity.absolute.path;
+       if(path.endsWith('.part')||!retainedPaths.contains(path)){
+        try{await entity.delete();}catch(error){debugPrint('Podcast orphan file cleanup: $error');}
+       }
       }
      }
-    }
-   }catch(error){debugPrint('Podcast download directory cleanup: $error');}
+    }catch(error){debugPrint('Podcast download directory cleanup: $error');}
+   }
    final restoredPlaylist=_decodePodcastRecords(
     p.getStringList('efir_podcast_playlist_v1')??[],
     PodcastEpisode.fromJson,'playlist',
