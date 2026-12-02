@@ -1436,7 +1436,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _msg('Загрузка удалена');
  }
  Future<void> _addPlaylist(PodcastEpisode e) async {
-  if(_playlist.any((x)=>x.guid==e.guid)){if(mounted)_msg('Уже есть в плейлисте');return;}
+  // RSS GUIDs are only unique within a feed; different shows can reuse them.
+  // The audio URL is the stable cross-feed identity used during queue restore.
+  if(_playlist.any((x)=>x.audioUrl==e.audioUrl)){
+   if(mounted)_msg('Уже есть в плейлисте');
+   return;
+  }
   _playlist.add(e);
   try{
    await _save();
