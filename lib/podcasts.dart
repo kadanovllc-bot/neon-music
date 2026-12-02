@@ -583,7 +583,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      debugPrint('Podcast speed restore skipped: invalid saved value');
     }
    }catch(error){debugPrint('Podcast speed restore: $error');}
-   final last=playbackSnapshot!=null?jsonEncode(playbackSnapshot['episode']):p.getString('efir_podcast_last_episode_v1');
+   final last=playbackSnapshot!=null?jsonEncode(playbackSnapshot['episode']):readPodcastString('efir_podcast_last_episode_v1');
    final savedAt=playbackSnapshot?['savedAtMs'] as int? ?? readPodcastInt('efir_podcast_saved_at_ms_v1');
    final now=DateTime.now().millisecondsSinceEpoch;
    // Legacy podcast state without a timestamp may restore its episode,
@@ -599,7 +599,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
     // A saved podcast episode is not the active item when the last session
     // belonged to music. Keep the podcast UI aligned with the shared player.
-    if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing){
+    if(readPodcastString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing){
     _playing=episode;
     final rawQueue=playbackSnapshot?['queue'];
     final restoredQueue=<PodcastEpisode>[];
