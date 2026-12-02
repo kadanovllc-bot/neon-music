@@ -209,7 +209,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      final savedAt=decoded['savedAtMs'];
      final episodeData=decoded['episode'];
      final now=DateTime.now().millisecondsSinceEpoch;
-     if(decoded['version']==1&&savedAt is int&&savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&episodeData is Map){
+     if((decoded['version']==1||decoded['version']==2)&&savedAt is int&&savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&episodeData is Map){
       playbackSnapshot=decoded;
      }
     }catch(e){debugPrint('Podcast snapshot restore: $e');}
