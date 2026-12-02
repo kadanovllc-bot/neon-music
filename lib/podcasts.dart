@@ -37,6 +37,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
  Timer? _playbackSaveTimer;
+ Future<void> _playbackWriteQueue=Future<void>.value();
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
  final Set<String> _subscribed={}; final List<PodcastShow> _shows=[];
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
