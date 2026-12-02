@@ -42,6 +42,7 @@ String? efirInterruptedMediaId;
 Color bg=Color(0xFFFFFFFF), surface=Color(0xFFF4F6F8), tile=Color(0xFFE9EEF2);
 Color ink=Color(0xFF17212B), muted=Color(0xFF707579), teal=Color(0xFF3390EC), line=Color(0xFFDDE3E8);
 final ValueNotifier<int> themeRevision=ValueNotifier<int>(0);
+final ValueNotifier<int> efirFavoritesRevision=ValueNotifier<int>(0);
 final ValueNotifier<bool?> efirBackgroundAudioReady=ValueNotifier<bool?>(null);
 String? wallpaperPath;
 final ValueNotifier<String?> efirProfileAvatar = ValueNotifier<String?>(null);
@@ -1011,7 +1012,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }catch(e){debugPrint('Queue update error: $e');}
   if(mounted)setState((){});
  }
- void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));unawaited(_persistLibrary());}
+ void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));efirFavoritesRevision.value++;unawaited(_persistLibrary());}
  Future<void> setTrackGenre(String path,String? genre) async {
   if(genre==null||genre.isEmpty){trackGenres.remove(path);}else{trackGenres[path]=genre;}
   await _persistLibrary();
@@ -1230,7 +1231,7 @@ class PlayerPage extends StatelessWidget{
       Expanded(child:InkWell(onTap:()async{efirPlaybackRestoreGuard.markUserInteraction();final d=audio.duration;final p=audio.position+Duration(seconds:10);await audio.seek(d!=null&&p>d?d:p);},child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.forward_10_rounded,color:teal,size:19),SizedBox(width:4),Text('+10 сек',style:TextStyle(color:ink,fontSize:9))]))),
      ])),
      SizedBox(height:12),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[
-      GestureDetector(onTap:onFavorite,child:Glyph('heart',color:fav?teal:muted,size:17)),
+      ValueListenableBuilder<int>(valueListenable:efirFavoritesRevision,builder:(context,revision,_)=>GestureDetector(onTap:onFavorite,child:Glyph('heart',color:(resolvedTrack!=null&&favorites.contains(resolvedTrack.path))?teal:muted,size:17))),
       if(resolvedTrack!=null)GestureDetector(onTap:()=>Share.shareXFiles([XFile(resolvedTrack.path)],text:'Слушай музыку вместе с Эфиром'),child:Glyph('share',color:muted,size:17)),
       GestureDetector(onTap:()=>ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Этот трек уже сохранён на устройстве'),duration:Duration(seconds:2))),child:Glyph('download',color:muted,size:17)),
       GestureDetector(onTap:()=>showModalBottomSheet<void>(context:c,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(ctx)=>SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(20,18,20,28),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Текст песни',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),SizedBox(height:8),Text(resolvedTrack?.title??'Нет выбранного трека',style:TextStyle(color:muted,fontSize:10)),SizedBox(height:18),Center(child:Text('Текст песни пока не добавлен',style:TextStyle(color:muted,fontSize:11))),SizedBox(height:8)])))),child:Text('Текст',style:TextStyle(color:muted,fontSize:10,fontWeight:FontWeight.w600))),
