@@ -137,6 +137,13 @@ jobs:
           android_ns = "{http://schemas.android.com/apk/res/android}"
           app = root.find("application")
           assert app is not None, "Android application node missing"
+          declared_permissions = {node.get(android_ns + "name") for node in root.findall("uses-permission")}
+          for required_permission in (
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.WAKE_LOCK",
+          ):
+              assert required_permission in declared_permissions, f"Required audio permission missing: {required_permission}"
           service_node = next((node for node in app.findall("service") if node.get(android_ns + "name") == "com.ryanheise.audioservice.AudioService"), None)
           receiver_node = next((node for node in app.findall("receiver") if node.get(android_ns + "name") == "com.ryanheise.audioservice.MediaButtonReceiver"), None)
           assert service_node is not None, "AudioService node missing"
@@ -144,6 +151,10 @@ jobs:
           assert service_node.get(android_ns + "exported") == "true", "AudioService must be exported"
           assert receiver_node is not None, "MediaButtonReceiver node missing"
           assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
+          service_actions = {action.get(android_ns + "name") for intent in service_node.findall("intent-filter") for action in intent.findall("action")}
+          receiver_actions = {action.get(android_ns + "name") for intent in receiver_node.findall("intent-filter") for action in intent.findall("action")}
+          assert "android.media.browse.MediaBrowserService" in service_actions, "AudioService browser action missing"
+          assert "android.intent.action.MEDIA_BUTTON" in receiver_actions, "MediaButtonReceiver media action missing"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if not activity.exists():
               raise SystemExit("Generated MainActivity.kt not found")
@@ -284,6 +295,13 @@ jobs:
           android_ns = "{http://schemas.android.com/apk/res/android}"
           app = root.find("application")
           assert app is not None, "Android application node missing"
+          declared_permissions = {node.get(android_ns + "name") for node in root.findall("uses-permission")}
+          for required_permission in (
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.WAKE_LOCK",
+          ):
+              assert required_permission in declared_permissions, f"Required audio permission missing: {required_permission}"
           service_node = next((node for node in app.findall("service") if node.get(android_ns + "name") == "com.ryanheise.audioservice.AudioService"), None)
           receiver_node = next((node for node in app.findall("receiver") if node.get(android_ns + "name") == "com.ryanheise.audioservice.MediaButtonReceiver"), None)
           assert service_node is not None, "AudioService node missing"
@@ -291,6 +309,10 @@ jobs:
           assert service_node.get(android_ns + "exported") == "true", "AudioService must be exported"
           assert receiver_node is not None, "MediaButtonReceiver node missing"
           assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
+          service_actions = {action.get(android_ns + "name") for intent in service_node.findall("intent-filter") for action in intent.findall("action")}
+          receiver_actions = {action.get(android_ns + "name") for intent in receiver_node.findall("intent-filter") for action in intent.findall("action")}
+          assert "android.media.browse.MediaBrowserService" in service_actions, "AudioService browser action missing"
+          assert "android.intent.action.MEDIA_BUTTON" in receiver_actions, "MediaButtonReceiver media action missing"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if not activity.exists():
               raise SystemExit("Generated MainActivity.kt not found")
@@ -417,6 +439,13 @@ jobs:
           android_ns = "{http://schemas.android.com/apk/res/android}"
           app = root.find("application")
           assert app is not None, "Android application node missing"
+          declared_permissions = {node.get(android_ns + "name") for node in root.findall("uses-permission")}
+          for required_permission in (
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.WAKE_LOCK",
+          ):
+              assert required_permission in declared_permissions, f"Required audio permission missing: {required_permission}"
           service_node = next((node for node in app.findall("service") if node.get(android_ns + "name") == "com.ryanheise.audioservice.AudioService"), None)
           receiver_node = next((node for node in app.findall("receiver") if node.get(android_ns + "name") == "com.ryanheise.audioservice.MediaButtonReceiver"), None)
           assert service_node is not None, "AudioService node missing"
@@ -424,6 +453,10 @@ jobs:
           assert service_node.get(android_ns + "exported") == "true", "AudioService must be exported"
           assert receiver_node is not None, "MediaButtonReceiver node missing"
           assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
+          service_actions = {action.get(android_ns + "name") for intent in service_node.findall("intent-filter") for action in intent.findall("action")}
+          receiver_actions = {action.get(android_ns + "name") for intent in receiver_node.findall("intent-filter") for action in intent.findall("action")}
+          assert "android.media.browse.MediaBrowserService" in service_actions, "AudioService browser action missing"
+          assert "android.intent.action.MEDIA_BUTTON" in receiver_actions, "MediaButtonReceiver media action missing"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if not activity.exists():
               raise SystemExit("Generated MainActivity.kt not found")
@@ -554,6 +587,13 @@ jobs:
           android_ns = "{http://schemas.android.com/apk/res/android}"
           app = root.find("application")
           assert app is not None, "Android application node missing"
+          declared_permissions = {node.get(android_ns + "name") for node in root.findall("uses-permission")}
+          for required_permission in (
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.WAKE_LOCK",
+          ):
+              assert required_permission in declared_permissions, f"Required audio permission missing: {required_permission}"
           service_node = next((node for node in app.findall("service") if node.get(android_ns + "name") == "com.ryanheise.audioservice.AudioService"), None)
           receiver_node = next((node for node in app.findall("receiver") if node.get(android_ns + "name") == "com.ryanheise.audioservice.MediaButtonReceiver"), None)
           assert service_node is not None, "AudioService node missing"
@@ -561,6 +601,10 @@ jobs:
           assert service_node.get(android_ns + "exported") == "true", "AudioService must be exported"
           assert receiver_node is not None, "MediaButtonReceiver node missing"
           assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
+          service_actions = {action.get(android_ns + "name") for intent in service_node.findall("intent-filter") for action in intent.findall("action")}
+          receiver_actions = {action.get(android_ns + "name") for intent in receiver_node.findall("intent-filter") for action in intent.findall("action")}
+          assert "android.media.browse.MediaBrowserService" in service_actions, "AudioService browser action missing"
+          assert "android.intent.action.MEDIA_BUTTON" in receiver_actions, "MediaButtonReceiver media action missing"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if not activity.exists():
               raise SystemExit("Generated MainActivity.kt not found")
