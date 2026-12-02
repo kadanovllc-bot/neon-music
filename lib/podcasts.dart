@@ -1149,9 +1149,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      }
     }
    }
-   // Disabling auto-download or unsubscribing is an expected cancellation,
-   // not a failed transfer. Keep real download errors visible in diagnostics.
-   if(!cancelled()){
+   // Suppress only the explicit cancellation raised by our stream loop.
+   // A socket/storage failure can race with page disposal or unsubscribe and
+   // must still be retained in diagnostics instead of being mistaken for it.
+   final expectedCancellation=err is StateError&&
+    err.message=='Automatic podcast download cancelled'&&cancelled();
+   if(!expectedCancellation){
     debugPrint('Podcast download: $err\n$stack');
     if(!silent&&mounted)_msg('Не удалось скачать: '+err.toString());
    }
