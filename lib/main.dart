@@ -1161,9 +1161,8 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     tracks:visibleQueue,
     audio:audio,
     currentIndex:visibleCurrent<0?0:visibleCurrent,
-    onPlay:(index){
-     if(index<0||index>=visibleQueue.length)return;
-     final libraryIndex=tracks.indexWhere((track)=>track.path==visibleQueue[index].path);
+    onPlay:(selectedTrack){
+     final libraryIndex=tracks.indexWhere((track)=>track.path==selectedTrack.path);
      if(libraryIndex>=0)play(libraryIndex);
     },
     onAdd:add,
@@ -1404,7 +1403,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
 }
 
 class QueuePage extends StatefulWidget{
- final List<Track> tracks;final AudioPlayer audio;final int currentIndex;final ValueChanged<int> onPlay;final VoidCallback onAdd;final ValueChanged<List<Track>> onChanged;
+ final List<Track> tracks;final AudioPlayer audio;final int currentIndex;final ValueChanged<Track> onPlay;final VoidCallback onAdd;final ValueChanged<List<Track>> onChanged;
  QueuePage({super.key,required this.tracks,required this.audio,required this.currentIndex,required this.onPlay,required this.onAdd,required this.onChanged});
  @override State<QueuePage> createState()=>_QueuePageState();
 }
@@ -1431,7 +1430,7 @@ class _QueuePageState extends State<QueuePage>{
    final liveIndex=activePath==null?widget.currentIndex:items.indexWhere((track)=>track.path==activePath);
    return Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Очередь воспроизведения',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),actions:[IconButton(onPressed:widget.onAdd,icon:Glyph('plus',color:teal,size:18))]),body:items.isEmpty?Center(child:Text('Очередь пуста',style:TextStyle(color:muted,fontSize:11))):ReorderableListView.builder(padding:EdgeInsets.fromLTRB(14,8,14,20),itemCount:items.length,onReorder:_reorder,itemBuilder:(context,index){
     final track=items[index];final isCurrent=liveIndex>=0&&liveIndex<items.length&&index==liveIndex;
-    return ListTile(key:ValueKey(track.path),dense:true,contentPadding:EdgeInsets.symmetric(horizontal:5),leading:Text('${index+1}'.padLeft(2,'0'),style:TextStyle(color:isCurrent?teal:muted,fontSize:10,fontWeight:FontWeight.w700)),title:Text(track.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:isCurrent?FontWeight.w700:FontWeight.w400)),subtitle:Text(isCurrent?'Воспроизводится сейчас':'Локальная библиотека',style:TextStyle(color:muted,fontSize:8)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>_remove(index),icon:Glyph('close',color:muted,size:13)),Glyph('reorder',color:muted,size:15)]),onTap:()=>widget.onPlay(index));
+    return ListTile(key:ValueKey(track.path),dense:true,contentPadding:EdgeInsets.symmetric(horizontal:5),leading:Text('${index+1}'.padLeft(2,'0'),style:TextStyle(color:isCurrent?teal:muted,fontSize:10,fontWeight:FontWeight.w700)),title:Text(track.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:isCurrent?FontWeight.w700:FontWeight.w400)),subtitle:Text(isCurrent?'Воспроизводится сейчас':'Локальная библиотека',style:TextStyle(color:muted,fontSize:8)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>_remove(index),icon:Glyph('close',color:muted,size:13)),Glyph('reorder',color:muted,size:15)]),onTap:()=>widget.onPlay(track));
    }));
   });
 }
