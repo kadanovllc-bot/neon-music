@@ -1053,7 +1053,33 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    try{await audio.setShuffleModeEnabled(next);shuffle=next;await _persistLibrary();if(mounted)setState((){});}
    catch(e){debugPrint('Shuffle mode error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось изменить перемешивание: $e')));}
   },
-  onQueue:()=>open(QueuePage(tracks:tracks,currentIndex:current,onPlay:play,onAdd:add,onChanged:replaceQueue)),
+  onQueue:(){
+   // Build the queue screen from the same AudioPlayer sequence used by
+   // Android MediaSession, rather than assuming the library list is identical.
+   final sequence=audio.sequenceState.sequence;
+   final mediaQueue=<Track>[];
+   for(final source in sequence){
+    final tag=source.tag;
+    if(tag is MediaItem){
+     final match=tracks.where((track)=>track.path==tag.id);
+     if(match.isNotEmpty)mediaQueue.add(match.first);
+    }
+   }
+   final visibleQueue=mediaQueue.isEmpty?List<Track>.from(tracks):mediaQueue;
+   final activePath=active?.path;
+   final visibleCurrent=activePath==null?0:visibleQueue.indexWhere((track)=>track.path==activePath);
+   open(QueuePage(
+    tracks:visibleQueue,
+    currentIndex:visibleCurrent<0?0:visibleCurrent,
+    onPlay:(index){
+     if(index<0||index>=visibleQueue.length)return;
+     final libraryIndex=tracks.indexWhere((track)=>track.path==visibleQueue[index].path);
+     if(libraryIndex>=0)play(libraryIndex);
+    },
+    onAdd:add,
+    onChanged:replaceQueue,
+   ));
+  },
   onLoop:()async{
    final next=loop==LoopMode.off?LoopMode.all:(loop==LoopMode.all?LoopMode.one:LoopMode.off);
    try{await audio.setLoopMode(next);loop=next;await _persistLibrary();if(mounted)setState((){});}
@@ -1307,7 +1333,7 @@ class _QueuePageState extends State<QueuePage>{
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('«${removed.title}» удалён из очереди')));
  }
  @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Очередь воспроизведения',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),actions:[IconButton(onPressed:widget.onAdd,icon:Glyph('plus',color:teal,size:18))]),body:items.isEmpty?Center(child:Text('Очередь пуста',style:TextStyle(color:muted,fontSize:11))):ReorderableListView.builder(padding:EdgeInsets.fromLTRB(14,8,14,20),itemCount:items.length,onReorder:_reorder,itemBuilder:(context,index){
-  final track=items[index];final isCurrent=track.path==widget.tracks[widget.currentIndex.clamp(0,widget.tracks.length-1)].path;
+  final track=items[index];final isCurrent=widget.currentIndex>=0&&widget.currentIndex<items.length&&index==widget.currentIndex;
   return ListTile(key:ValueKey(track.path),dense:true,contentPadding:EdgeInsets.symmetric(horizontal:5),leading:Text('${index+1}'.padLeft(2,'0'),style:TextStyle(color:isCurrent?teal:muted,fontSize:10,fontWeight:FontWeight.w700)),title:Text(track.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:isCurrent?FontWeight.w700:FontWeight.w400)),subtitle:Text(isCurrent?'Воспроизводится сейчас':'Локальная библиотека',style:TextStyle(color:muted,fontSize:8)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>_remove(index),icon:Glyph('close',color:muted,size:13)),Glyph('reorder',color:muted,size:15)]),onTap:()=>widget.onPlay(index));
  }));
 }
