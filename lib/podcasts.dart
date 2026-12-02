@@ -322,8 +322,17 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final req=await client.getUrl(uri).timeout(const Duration(seconds:15));
    final res=await req.close().timeout(const Duration(seconds:20));
    if(res.statusCode<200||res.statusCode>299)throw Exception('RSS недоступен (HTTP ${res.statusCode})');
-   if(res.contentLength>5*1024*1024)throw Exception('RSS-фид превышает допустимый размер 5 МБ');
-   final body=await res.transform(utf8.decoder).join().timeout(const Duration(seconds:30));
+   const maxFeedBytes=5*1024*1024;
+   if(res.contentLength>maxFeedBytes)throw Exception('RSS-фид превышает допустимый размер 5 МБ');
+   // Enforce the limit while streaming too: some servers omit Content-Length.
+   final bytes=<int>[];
+   await (() async {
+    await for(final chunk in res){
+     if(bytes.length+chunk.length>maxFeedBytes)throw Exception('RSS-фид превышает допустимый размер 5 МБ');
+     bytes.addAll(chunk);
+    }
+   })().timeout(const Duration(seconds:30));
+   final body=utf8.decode(bytes);
    final doc=XmlDocument.parse(body);
    final channel=doc.findAllElements('channel').firstOrNull;final items=channel?.findElements('item').toList()??doc.findAllElements('item').toList();final out=<PodcastEpisode>[];
    for(final item in items){
