@@ -275,7 +275,1221 @@ Future<void> main() async {
     await efirAudioPlayer.pause();
    }
   }().catchError((e){debugPrint('Pause after audio output disconnect: $e');}));
- });;
+ });
+
+ try { final prefs=await SharedPreferences.getInstance(); final savedAvatar=prefs.getString('efir_profile_avatar_path'); efirProfileAvatar.value=(savedAvatar==null||savedAvatar.isEmpty||!File(savedAvatar).existsSync())?null:savedAvatar; applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; chatWallpaperPreset=prefs.getInt('efir_chat_wallpaper_preset')??0; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
+ await ShorebirdUpdater.initialize(
+  navigatorKey: efirNavigatorKey,
+  config: const UpdaterConfig(
+   autoCheckOnLaunch: false,
+   forceUpdate: false,
+   updateMessage: 'Доступно обновление Эфира.',
+   downloadingMessage: 'Загружаем обновление. Музыка продолжит играть.',
+   restartMessage: 'Обновление загружено. Перезапустите Эфир, чтобы применить его.',
+   updateButtonText: 'Загрузить',
+   laterButtonText: 'Позже',
+   restartButtonText: 'Перезапустить',
+  ),
+ );
+ runApp(EfirApp());
+ unawaited(loadEfirRemoteConfig());
+}
+Future<void> loadEfirRemoteConfig() async {
+ final prefs=await SharedPreferences.getInstance();
+ try {
+  final client=HttpClient()..connectionTimeout=const Duration(seconds:4);
+  final request=await client.getUrl(Uri.parse(efirRemoteConfigUrl));
+  final response=await request.close().timeout(const Duration(seconds:5));
+  if(response.statusCode==200){
+   final body=await response.transform(utf8.decoder).join();
+   final data=jsonDecode(body) as Map<String,dynamic>;
+   if(!prefs.containsKey('editor_hero_title') && data['heroTitle'] is String) catalogHeroTitle=data['heroTitle'];
+   if(!prefs.containsKey('editor_genres') && data['showGenres'] is bool) showCatalogGenres=data['showGenres'];
+   if(!prefs.containsKey('editor_playlists') && data['showPlaylists'] is bool) showCatalogPlaylists=data['showPlaylists'];
+   if(!prefs.containsKey('editor_local_music') && data['showLocalMusic'] is bool) showCatalogLocalMusic=data['showLocalMusic'];
+  }
+  client.close(force:true);
+ } catch(e){debugPrint('Эфир remote config: $e');}
+ catalogHeroTitle=prefs.getString('editor_hero_title')??catalogHeroTitle;
+ showCatalogGenres=prefs.getBool('editor_genres')??showCatalogGenres;
+ showCatalogPlaylists=prefs.getBool('editor_playlists')??showCatalogPlaylists;
+ showCatalogLocalMusic=prefs.getBool('editor_local_music')??showCatalogLocalMusic;
+ themeRevision.value++;
+}
+Future<void> saveEditorConfig() async {
+ final p=await SharedPreferences.getInstance();
+ await p.setString('editor_hero_title',catalogHeroTitle);
+ await p.setBool('editor_genres',showCatalogGenres);
+ await p.setBool('editor_playlists',showCatalogPlaylists);
+ await p.setBool('editor_local_music',showCatalogLocalMusic);
+}
+class UserAvatar extends StatelessWidget {
+  final String label; final double radius; final bool group; final bool own;
+  const UserAvatar({super.key,required this.label,this.radius=20,this.group=false,this.own=false});
+  @override Widget build(BuildContext context)=>own
+    ?ValueListenableBuilder<String?>(valueListenable:efirProfileAvatar,builder:(c,path,_)=>CircleAvatar(radius:radius,backgroundColor:tile,backgroundImage:path!=null&&File(path).existsSync()?FileImage(File(path)):null,child:path==null?Icon(Icons.person_outline,color:teal,size:radius):null))
+    :CircleAvatar(radius:radius,backgroundColor:tile,child:group?Icon(Icons.groups_outlined,color:teal,size:radius):Text(label.trim().isEmpty?'?':label.trim().substring(0,1).toUpperCase(),style:TextStyle(color:teal,fontSize:radius*.78,fontWeight:FontWeight.w700)));
+}
+
+class CameraStoryPage extends StatefulWidget {
+  final bool avatarMode;
+  const CameraStoryPage({super.key,this.avatarMode=false});
+  @override State<CameraStoryPage> createState()=>_CameraStoryPageState();
+}
+class _CameraStoryPageState extends State<CameraStoryPage> {
+  CameraController? _camera; bool _initializing=true,_recording=false,_saving=false,_resumeMusicAfterRecording=false;
+  String _mode='photo'; String? _error;
+  @override void initState(){super.initState();_initCamera();}
+  Future<void> _initCamera() async {
+    try {
+      final cameras=await availableCameras();
+      if(cameras.isEmpty)throw CameraException('NoCamera','Камера не найдена');
+      final selected=cameras.firstWhere((c)=>c.lensDirection==CameraLensDirection.back,orElse:()=>cameras.first);
+      final prefs=await SharedPreferences.getInstance();
+    final savedPlayerVolume=prefs.getDouble('efir_player_volume_v1');
+    if(savedPlayerVolume!=null)await audio.setVolume(savedPlayerVolume.clamp(0.0,1.0).toDouble());
+      final microphoneEnabled=prefs.getBool('efir_chat_global_microphone')??true;
+      final controller=CameraController(selected,ResolutionPreset.high,enableAudio:microphoneEnabled);
+      await controller.initialize();
+      if(!mounted){await controller.dispose();return;}
+      setState(()=>_camera=controller);
+    } catch(e){_error='Не удалось открыть камеру. Проверьте разрешение камеры и микрофона.';debugPrint('Эфир camera: $e');}
+    finally{if(mounted)setState(()=>_initializing=false);}
+  }
+  Future<String> _saveMedia(String source,String ext) async {
+    final dir=await getApplicationDocumentsDirectory();
+    final targetDir=Directory('${dir.path}${Platform.pathSeparator}efir_media');
+    if(!await targetDir.exists())await targetDir.create(recursive:true);
+    final target='${targetDir.path}${Platform.pathSeparator}${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await File(source).copy(target);return target;
+  }
+  Future<void> _capture() async {
+    final camera=_camera;if(camera==null||!camera.value.isInitialized||_saving)return;
+    if(_mode=='live'){
+      await showDialog<void>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Прямой эфир',style:TextStyle(color:ink)),content:Text('Камера готова. Для подключения зрителей и запуска настоящей трансляции нужно подключить сервер прямых эфиров. Он пока не настроен.',style:TextStyle(color:muted,fontSize:12)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Понятно',style:TextStyle(color:teal)))]));
+      return;
+    }
+    if(_mode=='video'&&!_recording){
+      try{
+        final prefs=await SharedPreferences.getInstance();
+        if((prefs.getBool('efir_chat_global_pause_recording')??true)&&efirAudioPlayer.playing){_resumeMusicAfterRecording=true;await efirAudioPlayer.pause();}
+        await camera.startVideoRecording();
+        if(mounted)setState(()=>_recording=true);
+      }catch(e){
+        if(_resumeMusicAfterRecording){_resumeMusicAfterRecording=false;await efirAudioPlayer.play();}
+        _showError('Не удалось начать запись видео.');
+      }
+      return;
+    }
+    setState(()=>_saving=true);
+    try {
+      String path;
+      if(_mode=='photo'){final x=await camera.takePicture();path=await _saveMedia(x.path,'jpg');}
+      else {final x=await camera.stopVideoRecording();path=await _saveMedia(x.path,'mp4');}
+      if(_resumeMusicAfterRecording){_resumeMusicAfterRecording=false;await efirAudioPlayer.play();}
+      if(!mounted)return;
+      if(_recording)setState(()=>_recording=false);
+      Navigator.pop(context,path);
+    } catch(e){_showError('Не удалось сохранить материал.');}
+    finally{if(mounted)setState(()=>_saving=false);}
+  }
+  void _showError(String message){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));}
+  @override void dispose(){_camera?.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final camera=_camera;
+    return Scaffold(backgroundColor:Colors.black,body:SafeArea(child:Stack(fit:StackFit.expand,children:[
+      if(camera!=null&&camera.value.isInitialized)CameraPreview(camera) else Center(child:Text(_error??'Открываем камеру…',style:const TextStyle(color:Colors.white,fontSize:13))),
+      Positioned(top:8,left:12,right:12,child:Row(children:[IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close,color:Colors.white)),const Spacer(),if(_mode=='photo'&&!widget.avatarMode)const Text('ИСТОРИЯ',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700))])),
+      Positioned(left:0,right:0,bottom:20,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        if(!widget.avatarMode)Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          _modeButton('Фото','photo'),const SizedBox(width:24),_modeButton('Видео','video'),const SizedBox(width:24),_modeButton('Эфир','live'),
+        ]),
+        const SizedBox(height:22),
+        Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          GestureDetector(onTap:_capture,child:Container(width:76,height:76,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:Colors.white,width:4)),child:Center(child:Container(width:58,height:58,decoration:BoxDecoration(color:_recording?Colors.red:Colors.white,shape:BoxShape.circle))))),
+        ]),
+        const SizedBox(height:12),
+        Text(widget.avatarMode?'Сделать фото профиля':_recording?'Нажмите, чтобы завершить запись':_mode=='live'?'Подготовить прямой эфир':_mode=='video'?'Начать запись видео':'Снять фото',style:const TextStyle(color:Colors.white,fontSize:11)),
+      ])),
+      if(_saving||_initializing)const Center(child:CircularProgressIndicator(color:Colors.white)),
+    ])));
+  }
+  Widget _modeButton(String label,String mode)=>GestureDetector(onTap:()=>setState(()=>_mode=mode),child:Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:8),decoration:BoxDecoration(color:_mode==mode?Colors.white.withOpacity(.24):Colors.transparent,borderRadius:BorderRadius.circular(20)),child:Text(label,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:_mode==mode?FontWeight.w700:FontWeight.w400))));
+}
+
+class StoryRingPainter extends CustomPainter {
+  final int segments; StoryRingPainter({required this.segments});
+  @override void paint(Canvas canvas,Size size){
+    final count=segments<=0?1:segments;final rect=Offset.zero&size;final paint=Paint()..style=PaintingStyle.stroke..strokeWidth=2.2..strokeCap=StrokeCap.round..color=segments>0?teal:muted;
+    const gap=.10;final sweep=(2*3.141592653589793/count)-gap;
+    for(int i=0;i<count;i++){final start=-3.141592653589793/2+i*(sweep+gap);canvas.drawArc(rect.deflate(1.5),start,sweep,false,paint);}
+  }
+  @override bool shouldRepaint(covariant StoryRingPainter old)=>old.segments!=segments;
+}
+class EfirInAppBrowserPage extends StatefulWidget {
+ final String url;
+ const EfirInAppBrowserPage({super.key,required this.url});
+ @override State<EfirInAppBrowserPage> createState()=>_EfirInAppBrowserPageState();
+}
+class _EfirInAppBrowserPageState extends State<EfirInAppBrowserPage> {
+ late final WebViewController controller;
+ bool loading=true;
+ @override void initState(){
+  super.initState();
+  controller=WebViewController()
+   ..setJavaScriptMode(JavaScriptMode.unrestricted)
+   ..setNavigationDelegate(NavigationDelegate(
+    onPageStarted:(_){if(mounted)setState(()=>loading=true);},
+    onPageFinished:(_){if(mounted)setState(()=>loading=false);},
+    onWebResourceError:(e){if(mounted)setState(()=>loading=false);},
+   ))
+   ..loadRequest(Uri.parse(widget.url));
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  backgroundColor:bg,
+  appBar:AppBar(
+   backgroundColor:bg,
+   leading:IconButton(onPressed:()=>Navigator.pop(context),icon:Icon(Icons.close,color:ink)),
+   title:Text('Браузер',style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w600)),
+   actions:[IconButton(onPressed:()=>controller.reload(),icon:Icon(Icons.refresh,color:teal))],
+  ),
+  body:Stack(children:[
+   WebViewWidget(controller:controller),
+   if(loading)LinearProgressIndicator(minHeight:2,color:teal,backgroundColor:line),
+  ]),
+ );
+}
+
+class StoryViewerPage extends StatefulWidget {
+  final List<String> paths; const StoryViewerPage({super.key,required this.paths});
+  @override State<StoryViewerPage> createState()=>_StoryViewerPageState();
+}
+class _StoryViewerPageState extends State<StoryViewerPage> {
+  int index=0;Timer? timer;VideoPlayerController? video;bool _resumeMusicAfterVideo=false;bool mediaSwipeEnabled=true;
+  @override void initState(){super.initState();_loadMediaPreference();_load();}
+  Future<void> _loadMediaPreference() async {final p=await SharedPreferences.getInstance();if(mounted)setState(()=>mediaSwipeEnabled=p.getBool('efir_chat_global_media_swipe')??true);}
+  Future<void> _load() async {
+    timer?.cancel();await video?.dispose();video=null;
+    if(index>=widget.paths.length){if(mounted)Navigator.pop(context);return;}
+    final path=widget.paths[index];
+    if(path.toLowerCase().endsWith('.mp4')){
+      final v=VideoPlayerController.file(File(path));video=v;
+      try{if(!_resumeMusicAfterVideo)_resumeMusicAfterVideo=await _pauseMusicForMedia();await v.initialize();await v.play();v.addListener(_videoTick);if(mounted)setState((){});}catch(e){_next();}
+    }else{
+      await _resumeMusicAfterMedia(_resumeMusicAfterVideo);_resumeMusicAfterVideo=false;
+      if(mounted)setState((){});
+      timer=Timer(const Duration(seconds:5),_next);
+    }
+  }
+  void _videoTick(){final v=video;if(v!=null&&v.value.isInitialized&&v.value.position>=v.value.duration&&!v.value.isPlaying)_next();}
+  void _next(){if(!mounted)return;setState(()=>index++);_load();}
+  void _previous(){if(index<=0)return;setState(()=>index--);_load();}
+  @override void dispose(){timer?.cancel();video?.removeListener(_videoTick);video?.dispose();_resumeMusicAfterMedia(_resumeMusicAfterVideo);super.dispose();}
+  @override
+  Widget build(BuildContext context) {
+    final path = widget.paths[index.clamp(0, widget.paths.length - 1).toInt()];
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: GestureDetector(
+        onTapDown: (d) {
+          if (!mediaSwipeEnabled) return;
+          if (d.localPosition.dx < MediaQuery.of(context).size.width * .35) {
+            _previous();
+          } else {
+            _next();
+          }
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (path.toLowerCase().endsWith('.mp4') && video != null && video!.value.isInitialized)
+              Center(child: AspectRatio(aspectRatio: video!.value.aspectRatio, child: VideoPlayer(video!)))
+            else
+              Center(child: Image.file(File(path), fit: BoxFit.contain)),
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 10,
+              left: 12,
+              right: 12,
+              child: Row(
+                children: List.generate(
+                  widget.paths.length,
+                  (i) => Expanded(
+                    child: Container(
+                      height: 3,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        color: i <= index ? Colors.white : Colors.white24,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 22,
+              right: 8,
+              child: IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, color: Colors.white),
+              ),
+            ),
+            const Positioned(
+              bottom: 28,
+              left: 16,
+              child: Text('Моя история', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class Track { String title; final String path; String? artist,album,year,artworkPath; Track(this.title,this.path,{this.artist,this.album,this.year,this.artworkPath}); String get displayArtist=>artist??'Локальный файл'; }
+
+late final AndroidEqualizer efirEqualizer;
+late final AudioPlayer efirAudioPlayer;
+
+Future<Uri>? _efirDefaultArtworkFuture;
+Future<Uri> _efirDefaultArtworkUri() {
+ return _efirDefaultArtworkFuture ??= () async {
+  final directory=await getApplicationSupportDirectory();
+  final artwork=File('${directory.path}/efir_default_media_artwork.jpg');
+  if(!await artwork.exists()){
+   final data=await rootBundle.load('assets/mountain_cover.jpg');
+   await artwork.writeAsBytes(data.buffer.asUint8List(),flush:true);
+  }
+  return artwork.uri;
+ }();
+}
+
+Future<bool> _pauseMusicForMedia() async {
+ final prefs=await SharedPreferences.getInstance();
+ if(!(prefs.getBool('efir_chat_global_pause_media')??false))return false;
+ if(!efirAudioPlayer.playing)return false;
+ await efirAudioPlayer.pause();
+ return true;
+}
+Future<void> _resumeMusicAfterMedia(bool shouldResume) async {
+ if(shouldResume&&!efirAudioPlayer.playing)await efirAudioPlayer.play();
+}
+class EfirApp extends StatelessWidget {
+ EfirApp({super.key});
+ @override Widget build(BuildContext c)=>AnimatedBuilder(animation:themeRevision,builder:(context,_)=>
+  MaterialApp(navigatorKey:efirNavigatorKey,title:'Эфир',debugShowCheckedModeBanner:false,
+   theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:Colors.transparent,colorScheme:ColorScheme.fromSeed(seedColor:teal,brightness:selectedTheme==1?Brightness.dark:Brightness.light).copyWith(primary:teal,secondary:teal,surface:surface,onSurface:ink,outline:line),dividerColor:line,iconTheme:IconThemeData(color:muted,size:22),appBarTheme:AppBarTheme(backgroundColor:bg,foregroundColor:ink,elevation:0,centerTitle:false),inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:tile,border:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:BorderSide.none),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:BorderSide.none),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:BorderSide(color:teal,width:1.2)),hintStyle:TextStyle(color:muted)),snackBarTheme:SnackBarThemeData(backgroundColor:selectedTheme==1?Color(0xFF303B47):Color(0xFF263746),contentTextStyle:TextStyle(color:Colors.white),behavior:SnackBarBehavior.floating),visualDensity:VisualDensity(horizontal:0,vertical:0),fontFamily:'Roboto'),
+   builder:(context,child){final media=MediaQuery.of(context);return Stack(fit:StackFit.expand,children:[ColoredBox(color:bg),if(wallpaperPath!=null&&File(wallpaperPath!).existsSync())Image.file(File(wallpaperPath!),fit:BoxFit.cover),if(wallpaperPath!=null)ColoredBox(color:bg.withOpacity(wallpaperDim)),MediaQuery(data:media.copyWith(textScaler:TextScaler.linear(interfaceTextScale)),child:EfirLifecycleLock(child:child??SizedBox.shrink()))]);},
+   home:SplashGate()));
+ }
+class EfirLockScreen extends StatefulWidget {
+ final VoidCallback onUnlocked;
+ const EfirLockScreen({super.key,required this.onUnlocked});
+ @override State<EfirLockScreen> createState()=>_EfirLockScreenState();
+}
+class _EfirLockScreenState extends State<EfirLockScreen> {
+ final _pin=TextEditingController();bool _busy=false;String? _error;bool _biometricAvailable=false;
+ @override void initState(){super.initState();_checkBiometrics();}
+ Future<void> _checkBiometrics()async{try{final supported=await efirLocalAuth.isDeviceSupported();if(mounted)setState(()=>_biometricAvailable=supported);}catch(_){}}
+ Future<void> _unlockPin()async{
+  if(_busy)return;final entered=_pin.text;
+  if(entered.length<4||entered.length>6){setState(()=>_error='Введите PIN-код из 4–6 цифр');return;}
+  setState((){_busy=true;_error=null;});
+  try{final saved=await efirSecureStorage.read(key:'efir_app_pin');if(saved!=null&&saved==entered){widget.onUnlocked();}else{setState(()=>_error='Неверный PIN-код');_pin.clear();}}
+  catch(_){setState(()=>_error='Не удалось проверить PIN-код. Попробуйте ещё раз.');}
+  finally{if(mounted)setState(()=>_busy=false);}
+ }
+ Future<void> _unlockBiometric()async{
+  if(_busy)return;setState((){_busy=true;_error=null;});efirBiometricInProgress=true;
+  try{final ok=await efirLocalAuth.authenticate(localizedReason:'Подтвердите личность для доступа к Эфиру',options:const AuthenticationOptions(biometricOnly:false,stickyAuth:true));if(ok)widget.onUnlocked();else if(mounted)setState(()=>_error='Подтверждение не выполнено');}
+  catch(_){if(mounted)setState(()=>_error='Биометрия недоступна. Используйте PIN-код.');}
+  finally{efirBiometricInProgress=false;if(mounted)setState(()=>_busy=false);}
+ }
+ @override void dispose(){_pin.dispose();super.dispose();}
+ @override Widget build(BuildContext c)=>Scaffold(backgroundColor:bg,body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:340),child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
+  Icon(Icons.lock_outline_rounded,color:teal,size:32),const SizedBox(height:18),
+  Text('Эфир заблокирован',style:TextStyle(color:ink,fontSize:18,fontWeight:FontWeight.w700)),
+  const SizedBox(height:7),Text('Введите PIN-код для продолжения',style:TextStyle(color:muted,fontSize:11)),
+  const SizedBox(height:22),
+  TextField(controller:_pin,obscureText:true,keyboardType:TextInputType.number,inputFormatters:[FilteringTextInputFormatter.digitsOnly],maxLength:6,textAlign:TextAlign.center,style:TextStyle(color:ink,fontSize:22,letterSpacing:8),decoration:InputDecoration(counterText:'',hintText:'••••',hintStyle:TextStyle(color:muted),filled:true,fillColor:surface,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide(color:line)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide(color:line))),onSubmitted:(_)=>_unlockPin()),
+  if(_error!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text(_error!,style:TextStyle(color:Colors.red.shade700,fontSize:10),textAlign:TextAlign.center)),
+  const SizedBox(height:14),SizedBox(width:double.infinity,child:FilledButton(onPressed:_busy?null:_unlockPin,style:FilledButton.styleFrom(backgroundColor:teal),child:_busy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Text('Разблокировать'))),
+  if(_biometricAvailable)TextButton.icon(onPressed:_busy?null:_unlockBiometric,icon:Icon(Icons.fingerprint,color:teal),label:Text('Биометрия / PIN телефона',style:TextStyle(color:teal,fontSize:11))),
+ ]))))));
+}
+ 
+class EfirLifecycleLock extends StatefulWidget {
+ final Widget child;
+ const EfirLifecycleLock({super.key,required this.child});
+ @override State<EfirLifecycleLock> createState()=>_EfirLifecycleLockState();
+}
+class _EfirLifecycleLockState extends State<EfirLifecycleLock> with WidgetsBindingObserver {
+ bool _ready=false,_locked=false,_enabled=false,_backgrounded=false;
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);efirAppLockState.addListener(_onLockSetting);_loadLock();}
+ Future<void> _loadLock()async{
+  final p=await SharedPreferences.getInstance();var enabled=p.getBool('efir_app_lock_enabled')??false;
+  final pin=await efirSecureStorage.read(key:'efir_app_pin');
+  if(enabled&&(pin==null||pin.isEmpty)){enabled=false;await p.setBool('efir_app_lock_enabled',false);}
+  efirAppLockState.value=enabled;
+  if(mounted)setState((){_ready=true;_enabled=enabled;_locked=enabled;});
+ }
+ void _onLockSetting(){if(!mounted)return;setState((){_enabled=efirAppLockState.value;if(!_enabled)_locked=false;});}
+ @override void didChangeAppLifecycleState(AppLifecycleState state){
+  if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused){if(!efirBiometricInProgress)_backgrounded=true;}
+  if(state==AppLifecycleState.resumed&&_backgrounded){_backgrounded=false;if(_enabled&&!efirBiometricInProgress&&mounted)setState(()=>_locked=true);}
+ }
+ @override void dispose(){WidgetsBinding.instance.removeObserver(this);efirAppLockState.removeListener(_onLockSetting);super.dispose();}
+ @override Widget build(BuildContext c)=>Stack(fit:StackFit.expand,children:[
+  widget.child,
+  if(!_ready)Positioned.fill(child:Scaffold(backgroundColor:bg,body:Center(child:CircularProgressIndicator(color:teal)))),
+  if(_ready&&_locked)Positioned.fill(child:EfirLockScreen(onUnlocked:(){if(mounted)setState(()=>_locked=false);})),
+ ]);
+}
+
+class SplashGate extends StatefulWidget {
+  SplashGate({super.key});
+  @override
+  State<SplashGate> createState() => _SplashGateState();
+}
+class _SplashGateState extends State<SplashGate> {
+  int phase = 0;
+  @override
+  void initState() {
+    super.initState();
+    _showBranding();
+  }
+  Future<void> _showBranding() async {
+    await Future.delayed(Duration(milliseconds: 900));
+    if (!mounted) return;
+    setState(() => phase = 1);
+    await Future.delayed(Duration(milliseconds: 750));
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => EfirHome()));
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: bg,
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(left: -125, top: -135, child: Container(
+          width: 360, height: 360,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Color(0x66FFFFFF), width: 28)),
+        )),
+        Positioned(right: -150, bottom: -180, child: Container(
+          width: 410, height: 410,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Color(0x55FFFFFF), width: 34)),
+        )),
+        SafeArea(child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Spacer(),
+            Glyph('eq', color: teal, size: 43),
+            SizedBox(height: 17),
+            Text('Э Ф И Р', style: TextStyle(color: ink, fontSize: 27, letterSpacing: 7, fontWeight: FontWeight.w400)),
+            SizedBox(height: 10),
+            Text(
+              phase == 0 ? 'Музыка. Подкасты. Shorts.' : 'СЛУШАЙ. ДУМАЙ. ЖИВИ.',
+              style: TextStyle(color: muted, fontSize: 10, letterSpacing: 1.1),
+            ),
+            Spacer(),
+            Container(width: 56, height: 2, decoration: BoxDecoration(color: teal.withOpacity(.55), borderRadius: BorderRadius.circular(2))),
+            SizedBox(height: 38),
+          ],
+        )),
+      ],
+    ),
+  );
+}
+
+class EfirHome extends StatefulWidget { EfirHome({super.key}); @override State<EfirHome> createState()=>_EfirHomeState(); }
+class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
+ final audio=efirAudioPlayer; final tracks=<Track>[]; final favorites=<String>{};
+ final musicCatalog=MusicCatalogRepository();
+ final playlists=<String,List<String>>{}; final recentHistory=<String>[]; final listeningStats=<String,Map<String,dynamic>>{}; final trackGenres=<String,String>{};
+ Duration? _lastStatsPosition; DateTime? _lastStatsWallClock; Timer? _statsSaveTimer;
+ int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
+ Timer? _persistTimer,_restoreIndexTimer;
+ StreamSubscription<int?>? _indexSubscription;
+ StreamSubscription<Duration>? _positionSubscription;
+ StreamSubscription<PlayerState>? _playerStateSubscription;
+ StreamSubscription<bool>? _shuffleModeSubscription;
+ StreamSubscription<LoopMode>? _loopModeSubscription;
+ bool _playbackTouched=false;
+ int? _restoreExpectedIndex;
+ bool get _isMusicSource { final tag=audio.sequenceState.currentSource?.tag; return tag is MediaItem && tag.album=='Эфир'; }
+ Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
+ @override void initState(){
+  super.initState();
+  efirPlaybackRestoreGuard.beginSession();
+  WidgetsBinding.instance.addObserver(this);
+  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;final switchedPath=active?.path;if(switchedPath!=null&&(recentHistory.isEmpty||recentHistory.first!=switchedPath)){if(audio.playing)_recordTrackPlay(switchedPath);recentHistory.remove(switchedPath);recentHistory.insert(0,switchedPath);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());}if(_restoreExpectedIndex!=null){if(_restoreExpectedIndex==i){_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();}else{_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}}else{_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}_schedulePlaybackSave();if(mounted)setState((){});}});
+  _positionSubscription=audio.positionStream.listen((position) {if(_isMusicSource){_recordListeningProgress(position);_schedulePlaybackSave();}else{_lastStatsPosition=null;}});
+  _playerStateSubscription=audio.playerStateStream.listen((_) {if(_isMusicSource){if(audio.playing){_schedulePlaybackSave();}else{unawaited(_persistPlaybackState());}}});
+  _shuffleModeSubscription=audio.shuffleModeEnabledStream.listen((enabled){if(!_isMusicSource||shuffle==enabled)return;shuffle=enabled;unawaited(_persistLibrary());_schedulePlaybackSave();if(mounted)setState((){});});
+  _loopModeSubscription=audio.loopModeStream.listen((mode){if(!_isMusicSource||loop==mode)return;loop=mode;unawaited(_persistLibrary());_schedulePlaybackSave();if(mounted)setState((){});});
+  unawaited(_restoreLibrary());
+ }
+ @override void dispose(){
+  WidgetsBinding.instance.removeObserver(this);
+  _persistTimer?.cancel();_restoreIndexTimer?.cancel();_statsSaveTimer?.cancel();
+  unawaited(_persistPlaybackState());
+  _indexSubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();_shuffleModeSubscription?.cancel();_loopModeSubscription?.cancel();
+  // Keep the process-wide player alive for background playback.
+  super.dispose();
+ }
+ @override void didChangeAppLifecycleState(AppLifecycleState state){
+  // Flush the latest playback position as soon as Android backgrounds the app.
+  // A debounce alone can lose the final seek position when the process is reclaimed.
+  if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused||state==AppLifecycleState.detached){
+   _persistTimer?.cancel();
+   unawaited(_persistPlaybackState());
+  }
+  if(state==AppLifecycleState.resumed){
+   // Re-anchor progress after Android resumes; avoid counting a suspended
+   // position-stream gap as playback or as a seek.
+   _lastStatsPosition=audio.position;
+   _lastStatsWallClock=DateTime.now();
+   _schedulePlaybackSave();
+   if(mounted)setState((){});
+  }
+  if(state==AppLifecycleState.paused){
+   unawaited(() async {
+    final prefs=await SharedPreferences.getInstance();
+    // Respect the user's per-service background playback preference.
+    // Re-check lifecycle and source after the async preference read to avoid
+    // pausing audio after the user has already returned to the app.
+    if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
+       _isMusicSource && audio.playing &&
+       !(prefs.getBool('efir_music_background_playback')??true)){
+     // The background-playback preference is an explicit playback policy.
+     // Invalidate a pending interruption auto-resume before pausing so a
+     // completed call cannot restart audio while background playback is off.
+     efirPlaybackRestoreGuard.markUserInteraction();
+     await audio.pause();
+     await _persistPlaybackState();
+    }
+   }());
+  }
+ }
+ Future<void> _restoreLibrary() async {
+  final restoreRevision=efirPlaybackRestoreGuard.beginRestore();
+  try {
+   final p=await SharedPreferences.getInstance();
+   // Prefer the single-key v3 snapshot: unlike a series of independent
+   // preference writes, it cannot expose a half-updated playback state.
+   Map<String,dynamic>? snapshot;
+   final snapshotRaw=p.getString('efir_playback_snapshot_v3');
+   if(snapshotRaw!=null){
+    try{
+     final decoded=Map<String,dynamic>.from(jsonDecode(snapshotRaw) as Map);
+     final savedAt=decoded['savedAtMs'];
+     final paths=decoded['trackPaths'];
+     final queue=decoded['queuePaths'];
+     final version=decoded['version'];
+     final now=DateTime.now().millisecondsSinceEpoch;
+     final valid=version==3&&savedAt is int&&savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&paths is List&&paths.every((v)=>v is String)&&queue is List&&queue.every((v)=>v is String);
+     if(valid){snapshot=decoded;}else{debugPrint('Playback snapshot v3 rejected: invalid version, timestamp or path lists');}
+    }catch(e){debugPrint('Playback snapshot v3: $e');}
+   }
+   // Retain an old library/queue, but never autoplay or seek to a stale
+   // position after a long period without a saved playback update.
+   final snapshotSavedAt=snapshot?['savedAtMs'] as int?;
+   final playbackSavedAt=snapshotSavedAt??p.getInt('efir_playback_saved_at_ms');
+   final playbackStateIsFresh=playbackSavedAt!=null&&DateTime.now().millisecondsSinceEpoch-playbackSavedAt<=const Duration(days:30).inMilliseconds;
+   final savedTrackPaths=(snapshot?['trackPaths'] as List?)?.whereType<String>().toList()??p.getStringList('efir_track_paths')??[];
+   final paths=savedTrackPaths.where((path)=>File(path).existsSync()).toList();
+   tracks.addAll(paths.map((path)=>Track(path.split(Platform.pathSeparator).last,path)));
+   // Restore the last saved queue order; retain any library files added later.
+   if(p.getBool('efir_music_remember_queue')??true){
+    final savedQueue=(snapshot?['queuePaths'] as List?)?.whereType<String>().toList()??p.getStringList('efir_music_queue_paths')??[];
+    if(savedQueue.isNotEmpty){
+     final byPath={for(final track in tracks)track.path:track};
+     final restoredQueue=savedQueue.where(byPath.containsKey).map((path)=>byPath.remove(path)!).toList();
+     tracks..clear()..addAll(restoredQueue)..addAll(byPath.values);
+    }
+   }
+   favorites.addAll(p.getStringList('efir_favorites')??[]);
+   final savedArtwork=p.getString('efir_track_artwork_v1');if(savedArtwork!=null){try{final map=Map<String,String>.from(jsonDecode(savedArtwork) as Map);for(final track in tracks){final path=map[track.path];if(path!=null&&File(path).existsSync())track.artworkPath=path;}}catch(e){debugPrint('Artwork restore: $e');}}
+   final savedGenres=p.getString('efir_track_genres_v1');if(savedGenres!=null){try{trackGenres.addAll(Map<String,String>.from(jsonDecode(savedGenres) as Map));}catch(e){debugPrint('Track genres restore: $e');}}
+   final savedPlaylists=p.getString('efir_playlists_v1');
+   if(savedPlaylists!=null){final decoded=jsonDecode(savedPlaylists) as Map<String,dynamic>;playlists.addAll(decoded.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
+   recentHistory.addAll(p.getStringList('efir_recent_history')??[]);
+    final statsRaw=p.getString('efir_listening_stats_v1');if(statsRaw!=null){try{final decoded=jsonDecode(statsRaw) as Map<String,dynamic>;for(final entry in decoded.entries){if(entry.value is Map)listeningStats[entry.key]=Map<String,dynamic>.from(entry.value as Map);}}catch(e){debugPrint('Listening stats restore: $e');}}
+   shuffle=(snapshot?['shuffle'] as bool?)??p.getBool('efir_shuffle')??false;
+   final savedLoop=(snapshot?['loopMode'] as int?)??p.getInt('efir_loop_mode');
+   loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
+   if(tracks.isNotEmpty){
+    final savedTrackPath=(snapshot?['currentTrackPath'] as String?)??p.getString('efir_current_track_path');
+    final pathIndex=savedTrackPath==null?-1:tracks.indexWhere((track)=>track.path==savedTrackPath);
+    current=pathIndex>=0?pathIndex:(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
+    // Do not let a late disk restore replace playback started during startup.
+    if(mounted&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&p.getString('efir_last_audio_type_v1')!='podcast'){
+     final artworkUri=await _efirDefaultArtworkUri();
+     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri))).toList();
+     _restoreExpectedIndex=current;
+     _restoreIndexTimer?.cancel();
+     _restoreIndexTimer=Timer(const Duration(seconds:3),(){_restoreExpectedIndex=null;});
+     try {
+      final savedPosition=Duration(milliseconds:playbackStateIsFresh?((snapshot?['positionMs'] as int?)??p.getInt('efir_position_ms')??0).clamp(0,1<<62):0);
+      await audio.setAudioSources(sources,initialIndex:current,initialPosition:savedPosition);
+      // Some source files may have been replaced or shortened since the last
+      // session. Clamp the restored seek to the prepared track's duration.
+      final restoredDuration=audio.duration;
+      if(restoredDuration!=null&&audio.position>restoredDuration){
+       await audio.seek(restoredDuration);
+      }
+     } catch (_) {
+      _restoreExpectedIndex=null;_restoreIndexTimer?.cancel();
+      rethrow;
+     }
+     // A user can start another source while Android/just_audio is preparing
+     // the restored playlist. Do not apply stale modes or resume over it.
+     if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
+     await audio.setShuffleModeEnabled(shuffle);
+     if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
+     await audio.setLoopMode(loop);
+     if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
+     await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
+     if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
+     if(playbackStateIsFresh&&((snapshot?['wasPlaying'] as bool?)??p.getBool('efir_was_playing')??false)){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
+    }
+   }
+  } catch(e){debugPrint('Library restore: $e');}
+  if(mounted)setState((){});
+  unawaited(_scanMissingTrackGenres());
+ }
+ Future<void> _scanMissingTrackGenres([List<Track>? candidates]) async {
+  final pending=(candidates??tracks).where((track)=>!trackGenres.containsKey(track.path)||track.artist==null||track.album==null||track.year==null).toList();
+  var changed=false;
+  for(final track in pending){
+   try{
+    final metadata=await readAudioFileMetadata(track.path);
+    if(metadata.title!=null&&metadata.title!.isNotEmpty&&track.title!=metadata.title){track.title=metadata.title!;changed=true;}
+    if(metadata.artist!=null&&metadata.artist!.isNotEmpty&&track.artist!=metadata.artist){track.artist=metadata.artist;changed=true;}
+    if(metadata.album!=null&&metadata.album!.isNotEmpty&&track.album!=metadata.album){track.album=metadata.album;changed=true;}
+    if(metadata.year!=null&&metadata.year!.isNotEmpty&&track.year!=metadata.year){track.year=metadata.year;changed=true;}
+    if(metadata.genre!=null&&metadata.genre!.isNotEmpty&&!trackGenres.containsKey(track.path)){trackGenres[track.path]=metadata.genre!;changed=true;}
+    if(metadata.artwork!=null&&track.artworkPath==null){final dir=await getApplicationSupportDirectory();final artDir=Directory('${dir.path}/efir_album_artwork');if(!await artDir.exists())await artDir.create(recursive:true);final artFile=File('${artDir.path}/${track.path.hashCode.abs()}.img');await artFile.writeAsBytes(metadata.artwork!,flush:true);track.artworkPath=artFile.path;changed=true;}
+   }catch(e){debugPrint('Audio metadata ${track.path}: $e');}
+  }
+  if(changed){await _persistLibrary();if(mounted)setState((){});}
+ }
+ Future<void> _persistLibrary() async {
+  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setString('efir_listening_stats_v1',jsonEncode(listeningStats));await p.setString('efir_track_genres_v1',jsonEncode(trackGenres));await p.setString('efir_track_artwork_v1',jsonEncode({for(final t in tracks)if(t.artworkPath!=null)t.path:t.artworkPath}));await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
+ }
+ void _schedulePlaybackSave(){
+  _persistTimer?.cancel();
+  _persistTimer=Timer(const Duration(seconds:2),()=>unawaited(_persistPlaybackState()));
+ }
+ Future<void> _persistPlaybackState() {
+  if(!_isMusicSource)return Future<void>.value();
+  return enqueuePlaybackStateWrite(_writePlaybackState,label:'Music');
+ }
+ Future<void> _writePlaybackState() async {
+  if(!_isMusicSource)return;
+  try {
+   final p=await SharedPreferences.getInstance();
+   // Read the playback snapshot only after storage is ready: the track or
+   // source may have changed while SharedPreferences was initializing.
+   if(!_isMusicSource)return;
+   final trackPaths=tracks.map((t)=>t.path).toList();
+   // currentIndex can be ambiguous when shuffle is enabled. Persist the
+   // identity supplied by the active MediaItem, then resolve its index in the
+   // restored queue by path on the next launch.
+   final currentTag=audio.sequenceState.currentSource?.tag;
+   final currentPath=currentTag is MediaItem&&currentTag.album=='Эфир'
+    ?currentTag.id
+    :(active?.path??'');
+   final index=currentPath.isEmpty?current:trackPaths.indexOf(currentPath);
+   if(index>=0&&index<tracks.length)current=index;
+   final position=audio.position.inMilliseconds;
+   final playing=audio.playing;
+   final shuffleEnabled=shuffle;
+   final loopMode=loop;
+   final rememberQueue=p.getBool('efir_music_remember_queue')??true;
+   final queuePaths=audio.sequenceState.sequence
+    .map((source)=>source.tag)
+    .whereType<MediaItem>()
+    .where((item)=>item.album=='Эфир')
+    .map((item)=>item.id)
+    .where((path)=>trackPaths.contains(path))
+    .toSet()
+    .toList();
+   final savedFavorites=favorites.toList();
+   await p.setInt('efir_playback_snapshot_version',2);
+   await p.setString('efir_current_track_path',currentPath);
+   await p.setInt('efir_current_index',index);
+   await p.setInt('efir_position_ms',position);
+   await p.setInt('efir_playback_saved_at_ms',DateTime.now().millisecondsSinceEpoch);
+   await p.setBool('efir_was_playing',playing);
+   await p.setBool('efir_shuffle',shuffleEnabled);
+   await p.setInt('efir_loop_mode',loopMode.index);
+   await p.setBool('efir_loop_one',loopMode==LoopMode.one);
+   await p.setStringList('efir_track_paths',trackPaths);
+   if(rememberQueue){
+    await p.setStringList('efir_music_queue_paths',queuePaths.isEmpty?trackPaths:queuePaths);
+   }else{
+    await p.remove('efir_music_queue_paths');
+   }
+   await p.setStringList('efir_favorites',savedFavorites);
+   // Commit a complete playback snapshot in one preference value. Legacy
+   // keys above remain for compatibility with older app versions.
+   await p.setString('efir_playback_snapshot_v3',jsonEncode({
+    'version':3,
+    'savedAtMs':DateTime.now().millisecondsSinceEpoch,
+    'trackPaths':trackPaths,
+    'queuePaths':rememberQueue?(queuePaths.isEmpty?trackPaths:queuePaths):trackPaths,
+    'currentTrackPath':currentPath,
+    'currentIndex':index,
+    'positionMs':position,
+    'wasPlaying':playing,
+    'shuffle':shuffleEnabled,
+    'loopMode':loopMode.index,
+   }));
+   // Mark music as the last owner only if a podcast/source switch did not
+   // happen while the snapshot was being written.
+   if(_isMusicSource)await p.setString('efir_last_audio_type_v1','music');
+  } catch(e){debugPrint('Playback state save: $e');}
+ }
+ void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
+ void switchTab(int value){Navigator.of(context).pop();setState(()=>tab=value);}
+ Future<void> add() async {
+  try {
+   final result=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true,withReadStream:true,withData:true);
+   if(result==null)return;
+   final directory=await getApplicationDocumentsDirectory();
+   final musicDirectory=Directory('${directory.path}${Platform.pathSeparator}efir_music');
+   await musicDirectory.create(recursive:true);
+   final known=tracks.map((e)=>e.path).toSet();
+   final added=<Track>[];
+   for(var i=0;i<result.files.length;i++){
+    final picked=result.files[i];
+    final safeName=picked.name.replaceAll(RegExp(r'[^A-Za-z0-9А-Яа-яЁё._ -]'),'_');
+    final destination='${musicDirectory.path}${Platform.pathSeparator}${DateTime.now().microsecondsSinceEpoch}_${i}_$safeName';
+    final target=File(destination);
+    try {
+     final stream=picked.readStream;
+     if(picked.bytes!=null && picked.bytes!.isNotEmpty){
+      await target.writeAsBytes(picked.bytes!,flush:true);
+     } else if(stream!=null){
+      final output=target.openWrite();
+      try { await for(final chunk in stream){output.add(chunk);} await output.flush(); }
+      finally { await output.close(); }
+     } else if(picked.path!=null) {
+      await File(picked.path!).copy(destination);
+     } else {
+      throw StateError('Android не передал данные выбранного файла');
+     }
+     if(!await target.exists()||await target.length()==0)throw StateError('Выбранный файл пуст или недоступен');
+     if(!known.contains(destination))added.add(Track(picked.name,destination));
+    } catch(e) {
+     if(await target.exists())await target.delete();
+     debugPrint('Import audio ${picked.name}: $e');
+    }
+   }
+   if(added.isEmpty){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось импортировать аудио. Попробуйте выбрать один файл и проверьте, что это MP3, M4A, AAC, WAV или FLAC.')));
+    return;
+   }
+   setState(()=>tracks.addAll(added));
+   await _scanMissingTrackGenres(added);
+   await _persistLibrary();
+   if(tracks.length==added.length)await play(0);
+  } catch(e) {
+   debugPrint('File picker error: $e');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть аудиофайл. Попробуйте выбрать его ещё раз.')));
+  }
+ }
+ void _recordListeningProgress(Duration position) {
+  final track=active;final now=DateTime.now();
+  if(track==null||!audio.playing){_lastStatsPosition=position;_lastStatsWallClock=now;return;}
+  final previous=_lastStatsPosition;final previousWall=_lastStatsWallClock;
+  _lastStatsPosition=position;_lastStatsWallClock=now;
+  if(previous==null||previousWall==null)return;
+  final seconds=(position-previous).inSeconds;
+  final elapsed=now.difference(previousWall).inSeconds;
+  // Android may throttle position events in background. Accept delayed ticks
+  // while rejecting forward seeks that exceed elapsed wall time materially.
+  if(seconds<=0||seconds>60||seconds>elapsed+3)return;
+  final stats=listeningStats.putIfAbsent(track.path,()=>{'plays':0,'seconds':0,'lastPlayed':''});
+  stats['seconds']=(stats['seconds'] as int? ?? 0)+seconds;
+  _statsSaveTimer?.cancel();
+  _statsSaveTimer=Timer(const Duration(seconds:3),()=>unawaited(_persistLibrary()));
+ }
+ void _recordTrackPlay(String path) {
+  final stats=listeningStats.putIfAbsent(path,()=>{'plays':0,'seconds':0,'lastPlayed':''});
+  stats['plays']=(stats['plays'] as int? ?? 0)+1;
+  stats['lastPlayed']=DateTime.now().toIso8601String();
+  _lastStatsPosition=null;_lastStatsWallClock=DateTime.now();
+ }
+ Future<void> play(int i) async {
+  if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();_playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);_recordTrackPlay(path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
+  try {
+   final artworkUri=await _efirDefaultArtworkUri();
+   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri))).toList();
+   if(audio.playing)await audio.pause();
+   await audio.setAudioSources(sources,initialIndex:current,preload:true);
+   await _persistPlaybackState();
+   await audio.setShuffleModeEnabled(shuffle);
+   await audio.setLoopMode(loop);
+   unawaited(audio.play().catchError((e){debugPrint('Playback start error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось запустить музыку: $e')));}));
+   _schedulePlaybackSave();
+  } catch(e){debugPrint('Playback error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ошибка воспроизведения: $e')));}
+  if(mounted)setState((){});
+ }
+ Future<void> toggle() async {
+  if(!_isMusicSource){if(active!=null){await play(current);}else{await add();}return;}
+  efirPlaybackRestoreGuard.markUserInteraction();
+  _playbackTouched=true;
+  if(active==null){await add();return;}
+  try{
+   if(audio.playing){await audio.pause();}
+   else{unawaited(audio.play().catchError((e){debugPrint('Toggle playback error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось запустить музыку: $e')));}));}
+   _schedulePlaybackSave();
+  }catch(e){debugPrint('Playback toggle error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ошибка управления плеером: $e')));}
+  if(mounted)setState((){});
+ }
+ Future<void> skip(int d) async {
+  if(tracks.isEmpty||d==0)return;
+  // Keep the existing MediaSession queue intact. Android Bluetooth/headset
+  // transport buttons and the in-app controls must advance the same sequence,
+  // preserving shuffle, repeat and the current playback position semantics.
+  if(_isMusicSource&&audio.sequenceState.sequence.isNotEmpty&&d.abs()==1){
+   efirPlaybackRestoreGuard.markUserInteraction();
+   _playbackTouched=true;
+   try{
+    if(d>0){
+     await audio.seekToNext();
+    }else{
+     await audio.seekToPrevious();
+    }
+    _schedulePlaybackSave();
+   }catch(e){
+    debugPrint('Media skip failed: $e');
+   }
+   if(mounted)setState((){});
+   return;
+  }
+  await play(current+d);
+ }
+ Future<void> replaceQueue(List<Track> next) async {
+  if(next.isEmpty)return;
+  // Keep the currently playing item and its position when it survives a queue
+  // edit. If it was removed, continue from the nearest valid item at 0:00.
+  final wasPlaying=audio.playing;
+  final previousPosition=audio.position;
+  final activePath=_isMusicSource?active?.path:null;
+  final previousIndex=current;
+  final retainedIndex=activePath==null?-1:next.indexWhere((t)=>t.path==activePath);
+  final nextIndex=retainedIndex>=0?retainedIndex:previousIndex.clamp(0,next.length-1).toInt();
+  final nextPosition=retainedIndex>=0?previousPosition:Duration.zero;
+  efirPlaybackRestoreGuard.markUserInteraction();
+  _playbackTouched=true;
+  tracks..clear()..addAll(next);
+  current=nextIndex;
+  try{
+   final artworkUri=await _efirDefaultArtworkUri();
+   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri))).toList();
+   await audio.setAudioSources(sources,initialIndex:current,initialPosition:nextPosition,preload:true);
+   await audio.setShuffleModeEnabled(shuffle);
+   await audio.setLoopMode(loop);
+   await _persistLibrary();
+   await _persistPlaybackState();
+   if(wasPlaying)unawaited(audio.play().catchError((e){debugPrint('Queue resume error: $e');}));
+  }catch(e){debugPrint('Queue update error: $e');}
+  if(mounted)setState((){});
+ }
+ void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));efirFavoritesRevision.value++;unawaited(_persistLibrary());}
+ Future<void> setTrackGenre(String path,String? genre) async {
+  if(genre==null||genre.isEmpty){trackGenres.remove(path);}else{trackGenres[path]=genre;}
+  await _persistLibrary();
+  if(mounted)setState((){});
+ }
+ Future<void> playCollection(List<Track> collection) async {
+  if(collection.isEmpty)return;
+  await replaceQueue(collection);
+  await play(0);
+ }
+ Future<void> playPlaylist(String name) async {
+  final paths=playlists[name]??[];
+  final queue=paths.map((path){for(final track in tracks){if(track.path==path)return track;}return null;}).whereType<Track>().toList();
+  if(queue.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('В плейлисте пока нет доступных треков')));return;}
+  await replaceQueue(queue);
+  await play(0);
+ }
+ Future<void> createPlaylist(String name) async {final n=name.trim();if(n.isEmpty||playlists.containsKey(n))return;playlists[n]=[];await _persistLibrary();if(mounted)setState((){});}
+ Future<void> addToPlaylist(String name,int index) async {if(index<0||index>=tracks.length)return;final path=tracks[index].path;final list=playlists.putIfAbsent(name,()=>[]);if(!list.contains(path))list.add(path);await _persistLibrary();if(mounted){setState((){});ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Добавлено в «$name»')));}}
+ void player(){if(!_isMusicSource){if(active!=null)unawaited(play(current));return;}open(PlayerPage(audio:audio,equalizer:efirEqualizer,track:active,queueTracks:tracks,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
+  onShuffle:()async{
+   final next=!shuffle;
+   try{await audio.setShuffleModeEnabled(next);shuffle=next;await _persistLibrary();if(mounted)setState((){});}
+   catch(e){debugPrint('Shuffle mode error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось изменить перемешивание: $e')));}
+  },
+  onQueue:(){
+   // Build the queue screen from the same AudioPlayer sequence used by
+   // Android MediaSession, rather than assuming the library list is identical.
+   final sequence=audio.sequenceState.sequence;
+   final mediaQueue=<Track>[];
+   for(final source in sequence){
+    final tag=source.tag;
+    if(tag is MediaItem){
+     final match=tracks.where((track)=>track.path==tag.id);
+     if(match.isNotEmpty)mediaQueue.add(match.first);
+    }
+   }
+   final visibleQueue=mediaQueue.isEmpty?List<Track>.from(tracks):mediaQueue;
+   final activePath=active?.path;
+   final visibleCurrent=activePath==null?0:visibleQueue.indexWhere((track)=>track.path==activePath);
+   open(QueuePage(
+    tracks:visibleQueue,
+    currentIndex:visibleCurrent<0?0:visibleCurrent,
+    onPlay:(index){
+     if(index<0||index>=visibleQueue.length)return;
+     final libraryIndex=tracks.indexWhere((track)=>track.path==visibleQueue[index].path);
+     if(libraryIndex>=0)play(libraryIndex);
+    },
+    onAdd:add,
+    onChanged:replaceQueue,
+   ));
+  },
+  onLoop:()async{
+   final next=loop==LoopMode.off?LoopMode.all:(loop==LoopMode.all?LoopMode.one:LoopMode.off);
+   try{await audio.setLoopMode(next);loop=next;await _persistLibrary();if(mounted)setState((){});}
+   catch(e){debugPrint('Loop mode error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось изменить повтор: $e')));}
+  },
+  onEqualizer:()=>open(EqualizerPage(equalizer:efirEqualizer))));}
+ @override Widget build(BuildContext c){
+  final pages=<Widget>[
+   CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,listeningStats:listeningStats,trackGenres:trackGenres,onSetGenre:setTrackGenre,onPlay:play,onPlayCollection:playCollection,onTabChanged:switchTab))),
+   PodcastsPage(player:audio,onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab,onBeforePlayback:()async{_playbackTouched=true;if(efirAudioPlayer.playing)await efirAudioPlayer.pause();}),ShortsPage(),ChatsPage(),
+   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onServiceSettings:()=>open(const EfirServiceSettingsHubPage()),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirWorkspaceHubPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,listeningStats:listeningStats,onPlay:play,onPlayPlaylist:playPlaylist,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
+  ];
+  return Scaffold(body:SafeArea(child:Column(children:[
+   Expanded(child:IndexedStack(index:tab,children:pages)),
+   if(active!=null&&miniPlayerVisible&&_isMusicSource)MiniPlayer(track:active!,audio:audio,onTap:player,onToggle:toggle,onPrevious:()=>skip(-1),onNext:()=>skip(1),onDismiss:()=>setState(()=>miniPlayerVisible=false)),
+   BottomBar(index:tab,onChange:(v)=>setState(()=>tab=v)),
+  ])));
+ }
+}
+
+class Glyph extends StatelessWidget {
+ final String name;final Color? color;final double size;
+ Glyph(this.name,{super.key,this.color,this.size=18});
+ @override Widget build(BuildContext c)=>CustomPaint(size:Size.square(size*1.1),painter:_GlyphPainter(name,(color??ink)));
+}
+class _GlyphPainter extends CustomPainter {
+ final String n;final Color c;_GlyphPainter(this.n,this.c);
+ @override void paint(Canvas canvas,Size s){
+  final p=Paint()..color=c..style=PaintingStyle.stroke..strokeWidth=1.6..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
+  final f=Paint()..color=c;final w=s.width,h=s.height;final a=Path();
+  switch(n){
+   case 'music':a.moveTo(w*.4,h*.75);a.lineTo(w*.4,h*.23);a.lineTo(w*.78,h*.15);a.lineTo(w*.78,h*.65);canvas.drawPath(a,p);canvas.drawOval(Rect.fromCenter(center:Offset(w*.27,h*.77),width:w*.28,height:h*.18),f);canvas.drawOval(Rect.fromCenter(center:Offset(w*.66,h*.68),width:w*.28,height:h*.18),f);break;
+   case 'mic':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.36,h*.1,w*.28,h*.54),Radius.circular(w*.15)),p);a.moveTo(w*.2,h*.42);a.quadraticBezierTo(w*.2,h*.8,w*.5,h*.8);a.quadraticBezierTo(w*.8,h*.8,w*.8,h*.42);a.moveTo(w*.5,h*.8);a.lineTo(w*.5,h*.95);canvas.drawPath(a,p);break;
+   case 'shorts':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.2,h*.1,w*.6,h*.8),Radius.circular(3)),p);a.moveTo(w*.42,h*.32);a.lineTo(w*.68,h*.5);a.lineTo(w*.42,h*.68);a.close();canvas.drawPath(a,p);break;
+   case 'chat':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.12,h*.13,w*.76,h*.62),Radius.circular(3)),p);a.moveTo(w*.3,h*.75);a.lineTo(w*.22,h*.9);a.lineTo(w*.5,h*.75);canvas.drawPath(a,p);break;
+   case 'user':canvas.drawCircle(Offset(w*.5,h*.3),w*.18,p);a.moveTo(w*.14,h*.9);a.quadraticBezierTo(w*.16,h*.58,w*.5,h*.58);a.quadraticBezierTo(w*.84,h*.58,w*.86,h*.9);canvas.drawPath(a,p);break;
+   case 'search':canvas.drawCircle(Offset(w*.42,h*.42),w*.27,p);a.moveTo(w*.62,h*.62);a.lineTo(w*.9,h*.9);canvas.drawPath(a,p);break;
+   case 'back':a.moveTo(w*.72,h*.14);a.lineTo(w*.3,h*.5);a.lineTo(w*.72,h*.86);canvas.drawPath(a,p);break;
+   case 'play':a.moveTo(w*.34,h*.18);a.lineTo(w*.8,h*.5);a.lineTo(w*.34,h*.82);a.close();canvas.drawPath(a,f);break;
+   case 'pause':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.25,h*.18,w*.17,h*.64),Radius.circular(1)),f);canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.58,h*.18,w*.17,h*.64),Radius.circular(1)),f);break;
+   case 'heart':a.moveTo(w*.5,h*.86);a.cubicTo(w*.27,h*.68,w*.08,h*.49,w*.12,h*.3);a.cubicTo(w*.17,h*.08,w*.43,h*.1,w*.5,h*.3);a.cubicTo(w*.63,h*.08,w*.88,h*.1,w*.9,h*.3);a.cubicTo(w*.94,h*.51,w*.7,h*.7,w*.5,h*.86);canvas.drawPath(a,p);break;
+   case 'download':a.moveTo(w*.5,h*.12);a.lineTo(w*.5,h*.68);a.moveTo(w*.28,h*.47);a.lineTo(w*.5,h*.7);a.lineTo(w*.72,h*.47);a.moveTo(w*.17,h*.86);a.lineTo(w*.83,h*.86);canvas.drawPath(a,p);break;
+   case 'share':for(final o in [Offset(w*.76,h*.2),Offset(w*.24,h*.5),Offset(w*.76,h*.8)])canvas.drawCircle(o,w*.1,p);a.moveTo(w*.34,h*.45);a.lineTo(w*.65,h*.25);a.moveTo(w*.34,h*.55);a.lineTo(w*.65,h*.75);canvas.drawPath(a,p);break;
+   case 'list':for(int i=0;i<3;i++){canvas.drawCircle(Offset(w*.16,h*(.25+i*.25)),w*.04,f);canvas.drawLine(Offset(w*.32,h*(.25+i*.25)),Offset(w*.88,h*(.25+i*.25)),p);}break;
+   case 'eq':for(int i=0;i<4;i++){final x=w*(.2+i*.2);canvas.drawLine(Offset(x,h*.75),Offset(x,h*(.25+(i%2)*.2)),p);}break;
+   case 'check':a.moveTo(w*.18,h*.52);a.lineTo(w*.4,h*.73);a.lineTo(w*.83,h*.25);canvas.drawPath(a,p);break;
+   case 'settings':canvas.drawCircle(Offset(w*.5,h*.5),w*.33,p);canvas.drawCircle(Offset(w*.5,h*.5),w*.12,p);for(int i=0;i<8;i++){final angle=i*3.14159/4;canvas.drawCircle(Offset(w*.5+_cos(angle)*w*.4,h*.5+_sin(angle)*h*.4),w*.035,f);}break;
+   case 'plus':a.moveTo(w*.5,h*.18);a.lineTo(w*.5,h*.82);a.moveTo(w*.18,h*.5);a.lineTo(w*.82,h*.5);canvas.drawPath(a,p);break;
+   case 'chevron':a.moveTo(w*.34,h*.18);a.lineTo(w*.67,h*.5);a.lineTo(w*.34,h*.82);canvas.drawPath(a,p);break;
+   case 'previous':a.moveTo(w*.72,h*.18);a.lineTo(w*.38,h*.5);a.lineTo(w*.72,h*.82);a.moveTo(w*.22,h*.18);a.lineTo(w*.22,h*.82);canvas.drawPath(a,p);break;
+   case 'next':a.moveTo(w*.28,h*.18);a.lineTo(w*.62,h*.5);a.lineTo(w*.28,h*.82);a.moveTo(w*.78,h*.18);a.lineTo(w*.78,h*.82);canvas.drawPath(a,p);break;
+   case 'close':a.moveTo(w*.22,h*.22);a.lineTo(w*.78,h*.78);a.moveTo(w*.78,h*.22);a.lineTo(w*.22,h*.78);canvas.drawPath(a,p);break;
+   case 'shuffle':a.moveTo(w*.14,h*.28);a.lineTo(w*.32,h*.28);a.quadraticBezierTo(w*.43,h*.28,w*.56,h*.7);a.quadraticBezierTo(w*.68,h*.86,w*.82,h*.72);a.moveTo(w*.67,h*.57);a.lineTo(w*.84,h*.72);a.lineTo(w*.67,h*.86);a.moveTo(w*.14,h*.72);a.lineTo(w*.32,h*.72);a.quadraticBezierTo(w*.43,h*.72,w*.56,h*.3);a.quadraticBezierTo(w*.68,h*.14,w*.82,h*.28);a.moveTo(w*.67,h*.13);a.lineTo(w*.84,h*.28);a.lineTo(w*.67,h*.43);canvas.drawPath(a,p);break;
+   case 'repeat':a.moveTo(w*.18,h*.38);a.lineTo(w*.18,h*.25);a.lineTo(w*.8,h*.25);a.lineTo(w*.8,h*.45);a.moveTo(w*.68,h*.34);a.lineTo(w*.8,h*.46);a.lineTo(w*.92,h*.34);a.moveTo(w*.82,h*.62);a.lineTo(w*.82,h*.75);a.lineTo(w*.2,h*.75);a.lineTo(w*.2,h*.55);a.moveTo(w*.32,h*.66);a.lineTo(w*.2,h*.54);a.lineTo(w*.08,h*.66);canvas.drawPath(a,p);break;
+   case 'repeat_one':a.moveTo(w*.18,h*.38);a.lineTo(w*.18,h*.25);a.lineTo(w*.8,h*.25);a.lineTo(w*.8,h*.45);a.moveTo(w*.68,h*.34);a.lineTo(w*.8,h*.46);a.lineTo(w*.92,h*.34);a.moveTo(w*.82,h*.62);a.lineTo(w*.82,h*.75);a.lineTo(w*.2,h*.75);a.lineTo(w*.2,h*.55);a.moveTo(w*.32,h*.66);a.lineTo(w*.2,h*.54);a.lineTo(w*.08,h*.66);canvas.drawPath(a,p);canvas.drawLine(Offset(w*.5,h*.4),Offset(w*.5,h*.62),p);break;
+   case 'bell':a.moveTo(w*.2,h*.73);a.quadraticBezierTo(w*.31,h*.6,w*.31,h*.38);a.quadraticBezierTo(w*.5,h*.02,w*.69,h*.38);a.quadraticBezierTo(w*.69,h*.6,w*.8,h*.73);a.close();canvas.drawPath(a,p);break;
+   case 'lock':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.2,h*.42,w*.6,h*.46),Radius.circular(3)),p);canvas.drawArc(Rect.fromLTWH(w*.31,h*.1,w*.38,h*.58),3.14,3.14,false,p);break;
+   case 'info':canvas.drawCircle(Offset(w*.5,h*.5),w*.37,p);canvas.drawCircle(Offset(w*.5,h*.29),w*.035,f);canvas.drawLine(Offset(w*.5,h*.43),Offset(w*.5,h*.72),p);break;
+   case 'group':canvas.drawCircle(Offset(w*.36,h*.32),w*.14,p);canvas.drawCircle(Offset(w*.7,h*.38),w*.11,p);a.moveTo(w*.1,h*.86);a.quadraticBezierTo(w*.13,h*.57,w*.39,h*.57);a.quadraticBezierTo(w*.64,h*.57,w*.68,h*.86);canvas.drawPath(a,p);break;
+   case 'clock':canvas.drawCircle(Offset(w*.5,h*.5),w*.36,p);a.moveTo(w*.5,h*.25);a.lineTo(w*.5,h*.5);a.lineTo(w*.68,h*.62);canvas.drawPath(a,p);break;
+   case 'compose':canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w*.12,h*.12,w*.76,h*.76),Radius.circular(3)),p);a.moveTo(w*.35,h*.65);a.lineTo(w*.68,h*.32);canvas.drawPath(a,p);break;
+   case 'send':a.moveTo(w*.12,h*.5);a.lineTo(w*.88,h*.14);a.lineTo(w*.68,h*.88);a.lineTo(w*.48,h*.57);a.close();a.moveTo(w*.48,h*.57);a.lineTo(w*.88,h*.14);canvas.drawPath(a,p);break;
+   default:canvas.drawCircle(Offset(w*.5,h*.5),w*.3,p);
+  }
+ }
+ @override bool shouldRepaint(covariant _GlyphPainter old)=>old.n!=n||old.c!=c;
+}
+double _cos(double x){const pi=3.141592653589793;x=x%(2*pi);double t=1,s=1;for(int i=1;i<=8;i++){t*=-x*x/((2*i-1)*(2*i));s+=t;}return s;}
+double _sin(double x)=>_cos(1.5707963267948966-x);
+
+class Header extends StatelessWidget{
+ final String title;final VoidCallback? search,back;final Widget? action;
+ Header(this.title,{super.key,this.search,this.back,this.action});
+ @override Widget build(BuildContext c)=>Padding(padding:EdgeInsets.fromLTRB(16,14,16,12),child:Row(children:[
+  if(back!=null)...[GestureDetector(onTap:back,child:Glyph('back',size:18)),SizedBox(width:13)],
+  Expanded(child:Text(title,style:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w700))),
+  if(search!=null)GestureDetector(onTap:search,child:Glyph('search',size:18)),if(action!=null)action!,
+ ]));
+}
+class Cover extends StatelessWidget{
+ final String asset;final double size;final double radius;
+ Cover(this.asset,{super.key,this.size=50,this.radius=9});
+ @override Widget build(BuildContext c){final file=asset.startsWith('/')?File(asset):null;final image=file!=null?Image.file(file,width:size*1.1,height:size*1.1,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_fallback()):Image.asset(asset,width:size*1.1,height:size*1.1,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_fallback());return ClipRRect(borderRadius:BorderRadius.circular(radius),child:image);}
+ Widget _fallback()=>Container(width:size,height:size,color:tile,child:Center(child:Glyph('music',color:teal)));
+}
+class CardSurface extends StatelessWidget{
+ final Widget child;final EdgeInsets padding;
+ CardSurface({super.key,required this.child,this.padding=const EdgeInsets.all(9)});
+ @override Widget build(BuildContext c)=>Container(padding:padding,decoration:BoxDecoration(color:surface.withOpacity(wallpaperPath==null?1:.94),borderRadius:BorderRadius.circular(cardCornerRadius.clamp(10.0,18.0)),border:Border.all(color:line.withOpacity(.72),width:.7)),child:child);
+}
+class Section extends StatelessWidget{
+ final String title;final String? right;
+ Section(this.title,{super.key,this.right});
+ @override Widget build(BuildContext c)=>Padding(padding:EdgeInsets.fromLTRB(19,14,19,7),child:Row(children:[Expanded(child:Text(title,style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),if(right!=null)Text(right!,style:TextStyle(color:muted,fontSize:9))]));
+}
+class BottomBar extends StatelessWidget{
+ final int index;final ValueChanged<int> onChange;BottomBar({super.key,required this.index,required this.onChange});
+ static const labels=['Музыка','Подкаст','Shorts','Чаты','Профиль'],icons=['music','mic','shorts','chat','user'];
+ @override Widget build(BuildContext c)=>Container(height:64,decoration:BoxDecoration(color:bg,border:Border(top:BorderSide(color:line,width:.8))),child:Row(children:List.generate(5,(i)=>Expanded(child:InkWell(onTap:()=>onChange(i),borderRadius:BorderRadius.circular(12),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(icons[i],size:21,color:index==i?teal:muted),SizedBox(height:4),Text(labels[i],style:TextStyle(fontSize:10,color:index==i?teal:muted,fontWeight:index==i?FontWeight.w600:FontWeight.w400))]))))));
+}
+class CatalogPage extends StatelessWidget{
+ final List<Track> tracks;final int onlineSourceCount;final VoidCallback onAdd,onPlayer,onSearch,onShowMiniPlayer;final ValueChanged<int> onPlay;final bool miniPlayerHidden;
+ CatalogPage({super.key,required this.tracks,required this.onlineSourceCount,required this.onAdd,required this.onPlayer,required this.onSearch,required this.onPlay,required this.miniPlayerHidden,required this.onShowMiniPlayer});
+ @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.zero,children:[
+  Header('Эфир',search:onSearch),
+  if(miniPlayerHidden)Padding(padding:EdgeInsets.fromLTRB(18,0,18,8),child:Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:onShowMiniPlayer,icon:Glyph('music',color:teal,size:14),label:Text('Сейчас играет · показать плеер',style:TextStyle(color:teal,fontSize:10))))),
+  Padding(padding:EdgeInsets.symmetric(horizontal:16),child:GestureDetector(onTap:onPlayer,child:ClipRRect(borderRadius:BorderRadius.circular(16),child:SizedBox(height:168,child:Stack(fit:StackFit.expand,children:[
+   Image.asset('assets/deep_vibes.jpg',fit:BoxFit.cover),
+   DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0x990D2028)]))),
+   Positioned(left:13,bottom:12,child:Text(catalogHeroTitle,style:TextStyle(color:Colors.white,fontSize:14,height:1.12,fontWeight:FontWeight.w700))),
+   Positioned(right:10,bottom:10,child:Container(width:25,height:25,decoration:BoxDecoration(color:Color(0xFFF7F8F8),shape:BoxShape.circle),child:Center(child:Glyph('play',color:teal,size:11)))),
+  ]))))),
+  Section('Онлайн-каталог'),
+  Padding(padding:EdgeInsets.symmetric(horizontal:17),child:CardSurface(padding:EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:teal.withOpacity(.12),borderRadius:BorderRadius.circular(10)),child:Center(child:Glyph('music',color:teal,size:19))),SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Каталог Эфира',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),Text('Подборки, новые релизы, альбомы и исполнители',style:TextStyle(color:muted,fontSize:9))]))]),
+   SizedBox(height:10),Container(height:1,color:line),SizedBox(height:9),
+   Row(children:[Glyph('cloud',color:muted,size:14),SizedBox(width:7),Expanded(child:Text('Собственный каталог: источник ещё не настроен',style:TextStyle(color:muted,fontSize:9))),Text('Ожидает',style:TextStyle(color:muted,fontSize:8,fontWeight:FontWeight.w700))]),
+   SizedBox(height:7),Row(children:[Glyph('headphones',color:muted,size:14),SizedBox(width:7),Expanded(child:Text('Сторонние сервисы: подключено $onlineSourceCount',style:TextStyle(color:muted,fontSize:9))),Text('Ожидает',style:TextStyle(color:muted,fontSize:8,fontWeight:FontWeight.w700))]),
+  ]))),
+  if(showCatalogGenres) Section('Жанры',right:'Все ›'),
+  if(showCatalogGenres) Padding(padding:EdgeInsets.symmetric(horizontal:17),child:LayoutBuilder(builder:(c,b)=>Wrap(spacing:7,runSpacing:7,children:[
+   _genre('Поп','music',b.maxWidth),_genre('Рок','eq',b.maxWidth),_genre('Электроника','eq',b.maxWidth),_genre('Хип-хоп','music',b.maxWidth),_genre('Джаз','music',b.maxWidth),_genre('Relax','eq',b.maxWidth),
+  ]))),
+  if(showCatalogPlaylists) Section('Плейлисты',right:'Все ›'),
+  if(showCatalogPlaylists) Padding(padding:EdgeInsets.symmetric(horizontal:17),child:Row(children:[
+   Expanded(child:_playlist('Top-100','Эфир','assets/mountain_cover.jpg',onPlayer)),SizedBox(width:8),Expanded(child:_playlist('Dreamer','NEON MUSIC','assets/chill_morning.jpg',onPlayer)),
+  ])),
+  if(showCatalogLocalMusic) Section('Музыка с телефона'),
+  if(showCatalogLocalMusic && tracks.isEmpty)Padding(padding:EdgeInsets.fromLTRB(17,0,17,12),child:CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Glyph('music',color:teal),title:Text('Музыка с телефона',style:TextStyle(fontSize:11,color:ink)),subtitle:Text('Файлы хранятся отдельно внутри приложения',style:TextStyle(fontSize:9,color:muted)),trailing:TextButton(onPressed:onAdd,child:Text('Добавить',style:TextStyle(fontSize:10,color:teal))))))
+  else if(showCatalogLocalMusic)Padding(padding:EdgeInsets.symmetric(horizontal:17),child:CardSurface(padding:EdgeInsets.symmetric(vertical:4),child:Column(children:tracks.asMap().entries.map((e)=>ListTile(dense:true,contentPadding:EdgeInsets.symmetric(horizontal:7),leading:Cover(e.value.artworkPath??'assets/mountain_cover.jpg',size:39),title:Text(e.value.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,color:ink,fontWeight:FontWeight.w600)),subtitle:Text('Файл телефона · локальная библиотека',style:TextStyle(fontSize:9,color:muted)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:Glyph('play',color:teal,size:16)))).toList()))),
+  SizedBox(height:10),
+ ]);
+ Widget _genre(String label,String glyph,double width)=>Container(width:(width-14)/3,height:54,decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(12),border:Border.all(color:line)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(glyph,color:teal,size:14),SizedBox(height:3),Text(label,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w500))]));
+ Widget _playlist(String title,String sub,String image,VoidCallback tap)=>GestureDetector(onTap:tap,child:CardSurface(padding:EdgeInsets.all(6),child:Row(children:[Cover(image,size:36,radius:7),SizedBox(width:6),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:TextStyle(fontSize:12,color:ink,fontWeight:FontWeight.w600)),Text(sub,style:TextStyle(fontSize:10,color:muted))])),Glyph('play',color:teal,size:13)])));
+}
+class MiniPlayer extends StatelessWidget{
+ final Track track;final AudioPlayer audio;final VoidCallback onTap,onToggle,onPrevious,onNext,onDismiss;
+ MiniPlayer({super.key,required this.track,required this.audio,required this.onTap,required this.onToggle,required this.onPrevious,required this.onNext,required this.onDismiss});
+ @override Widget build(BuildContext c)=>GestureDetector(
+  onTap:onTap,
+  onHorizontalDragEnd:(details){if((details.primaryVelocity??0)<-250)onDismiss();},
+  child:Container(height:58,color:surface,padding:EdgeInsets.symmetric(horizontal:9),child:Row(children:[
+   Cover(track.artworkPath??'assets/chill_morning.jpg',size:36,radius:6),SizedBox(width:8),
+   Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(track.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),Text(track.displayArtist,style:TextStyle(color:muted,fontSize:8))])),
+   IconButton(tooltip:'Предыдущий трек',visualDensity:VisualDensity.compact,constraints:BoxConstraints.tightFor(width:34,height:42),padding:EdgeInsets.zero,onPressed:onPrevious,icon:Glyph('previous',color:ink,size:15)),
+   StreamBuilder<PlayerState>(stream:audio.playerStateStream,builder:(c,s)=>IconButton(tooltip:s.data?.playing==true?'Пауза':'Воспроизвести',visualDensity:VisualDensity.compact,constraints:BoxConstraints.tightFor(width:38,height:42),padding:EdgeInsets.zero,onPressed:onToggle,icon:Glyph(s.data?.playing==true?'pause':'play',color:teal,size:18))),
+   IconButton(tooltip:'Следующий трек',visualDensity:VisualDensity.compact,constraints:BoxConstraints.tightFor(width:34,height:42),padding:EdgeInsets.zero,onPressed:onNext,icon:Glyph('next',color:ink,size:15)),
+   IconButton(tooltip:'Скрыть мини-плеер',visualDensity:VisualDensity.compact,constraints:BoxConstraints.tightFor(width:28,height:42),padding:EdgeInsets.zero,onPressed:onDismiss,icon:Glyph('close',color:muted,size:13)),
+  ])));
+}
+class PlayerPage extends StatelessWidget{
+ final AudioPlayer audio;final AndroidEqualizer equalizer;final Track? track;final List<Track> queueTracks;final Set<String> favorites;final VoidCallback onToggle,onFavorite,onAdd,onShuffle,onLoop,onQueue,onEqualizer;final ValueChanged<int> onSkip;final bool shuffle;final LoopMode loop;
+ PlayerPage({super.key,required this.audio,required this.equalizer,required this.track,required this.queueTracks,required this.favorites,required this.onToggle,required this.onFavorite,required this.onAdd,required this.onShuffle,required this.onLoop,required this.onQueue,required this.onEqualizer,required this.onSkip,required this.shuffle,required this.loop});
+ String _time(Duration d)=>d.inMinutes.toString()+':'+(d.inSeconds%60).toString().padLeft(2,'0');
+ @override Widget build(BuildContext c)=>StreamBuilder<SequenceState?>(
+  stream:audio.sequenceStateStream,
+  initialData:audio.sequenceState,
+  builder:(context,sequenceSnapshot){
+   final tag=sequenceSnapshot.data?.currentSource?.tag;
+   final mediaId=tag is MediaItem?tag.id:null;
+   final resolvedTrack=mediaId==null?track:queueTracks.cast<Track?>().firstWhere((item)=>item?.path==mediaId,orElse:()=>null);
+   final fav=resolvedTrack!=null&&favorites.contains(resolvedTrack.path);
+   return Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
+   Header('',back:()=>Navigator.pop(c),action:Row(mainAxisSize:MainAxisSize.min,children:[GestureDetector(onTap:onQueue,child:Padding(padding:EdgeInsets.symmetric(horizontal:10,vertical:6),child:Glyph('list',color:teal,size:18))),GestureDetector(onTap:onAdd,child:Glyph('compose',size:17))])),
+   Expanded(child:LayoutBuilder(builder:(c,b){
+    final art=(b.maxWidth-32).clamp(210.0,310.0).toDouble();
+    return ListView(padding:EdgeInsets.fromLTRB(16,0,16,12),children:[
+     Center(child:Cover(resolvedTrack?.artworkPath??'assets/mountain_cover.jpg',size:art,radius:12)),SizedBox(height:18),
+     Center(child:Text(resolvedTrack?.title??'Bequem_-_Sit_Back...',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700))),
+     SizedBox(height:3),Center(child:Text(resolvedTrack?.displayArtist??'Локальный файл',style:TextStyle(color:muted,fontSize:10))),SizedBox(height:12),
+     StreamBuilder<Duration>(stream:audio.positionStream,builder:(c,s){
+      final pos=s.data??Duration.zero;final dur=audio.duration??Duration.zero;final max=dur.inMilliseconds.toDouble();
+      final v=max<=0?0.0:pos.inMilliseconds.clamp(0,dur.inMilliseconds).toDouble();
+      return Column(children:[
+       SliderTheme(data:SliderTheme.of(c).copyWith(trackHeight:2,thumbShape:RoundSliderThumbShape(enabledThumbRadius:3.5),overlayShape:RoundSliderOverlayShape(overlayRadius:8)),child:Slider(value:v,max:max<=0?1:max,onChanged:max<=0?null:(x){efirPlaybackRestoreGuard.markUserInteraction();audio.seek(Duration(milliseconds:x.round()));},activeColor:teal,inactiveColor:line)),
+       Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(_time(pos),style:TextStyle(fontSize:9,color:ink)),Text(_time(dur),style:TextStyle(fontSize:9,color:ink))]),
+      ]);
+     }),
+     SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+      StreamBuilder<bool>(stream:audio.shuffleModeEnabledStream,initialData:shuffle,builder:(c,s)=>GestureDetector(onTap:onShuffle,child:Glyph('shuffle',color:(s.data??shuffle)?teal:muted,size:17))),GestureDetector(onTap:()=>onSkip(-1),child:Glyph('back',size:20)),
+      StreamBuilder<PlayerState>(stream:audio.playerStateStream,builder:(c,s)=>GestureDetector(onTap:onToggle,child:Container(width:48,height:48,decoration:BoxDecoration(color:teal,shape:BoxShape.circle),child:Center(child:Glyph(s.data?.playing==true?'pause':'play',color:Colors.white,size:18))))),
+      GestureDetector(onTap:()=>onSkip(1),child:Transform.rotate(angle:3.14159,child:Glyph('back',size:20))),StreamBuilder<LoopMode>(stream:audio.loopModeStream,initialData:loop,builder:(c,s){final mode=s.data??loop;return GestureDetector(onTap:onLoop,child:Glyph(mode==LoopMode.one?'repeat_one':'repeat',color:mode==LoopMode.off?muted:teal,size:17));}),
+     ]),
+     SizedBox(height:12),
+     CardSurface(padding:EdgeInsets.symmetric(horizontal:10,vertical:7),child:Row(children:[
+      Expanded(child:InkWell(onTap:()async{efirPlaybackRestoreGuard.markUserInteraction();final p=audio.position;await audio.seek(p-Duration(seconds:10)<Duration.zero?Duration.zero:p-Duration(seconds:10));},child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.replay_10_rounded,color:teal,size:19),SizedBox(width:4),Text('−10 сек',style:TextStyle(color:ink,fontSize:9))]))),
+      Container(width:1,height:23,color:line),
+      Expanded(child:Center(child:PopupMenuButton<double>(tooltip:'Скорость воспроизведения',initialValue:audio.speed,onSelected:(v)async{efirPlaybackRestoreGuard.markUserInteraction();await audio.setSpeed(v);final p=await SharedPreferences.getInstance();await p.setDouble('efir_playback_speed',v);},itemBuilder:(_)=>[0.75,1.0,1.25,1.5,1.75,2.0].map((v)=>PopupMenuItem<double>(value:v,child:Text('${v}×',style:TextStyle(color:ink,fontSize:11)))).toList(),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph('eq',color:teal,size:14),SizedBox(width:5),Text('${audio.speed}×',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),Icon(Icons.expand_more,color:muted,size:15)])))),
+      Container(width:1,height:23,color:line),
+      Expanded(child:InkWell(onTap:()async{efirPlaybackRestoreGuard.markUserInteraction();final d=audio.duration;final p=audio.position+Duration(seconds:10);await audio.seek(d!=null&&p>d?d:p);},child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.forward_10_rounded,color:teal,size:19),SizedBox(width:4),Text('+10 сек',style:TextStyle(color:ink,fontSize:9))]))),
+     ])),
+     SizedBox(height:12),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[
+      ValueListenableBuilder<int>(valueListenable:efirFavoritesRevision,builder:(context,revision,_)=>GestureDetector(onTap:onFavorite,child:Glyph('heart',color:(resolvedTrack!=null&&favorites.contains(resolvedTrack.path))?teal:muted,size:17))),
+      if(resolvedTrack!=null)GestureDetector(onTap:()=>Share.shareXFiles([XFile(resolvedTrack.path)],text:'Слушай музыку вместе с Эфиром'),child:Glyph('share',color:muted,size:17)),
+      GestureDetector(onTap:()=>ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Этот трек уже сохранён на устройстве'),duration:Duration(seconds:2))),child:Glyph('download',color:muted,size:17)),
+      GestureDetector(onTap:()=>showModalBottomSheet<void>(context:c,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(ctx)=>SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(20,18,20,28),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Текст песни',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),SizedBox(height:8),Text(resolvedTrack?.title??'Нет выбранного трека',style:TextStyle(color:muted,fontSize:10)),SizedBox(height:18),Center(child:Text('Текст песни пока не добавлен',style:TextStyle(color:muted,fontSize:11))),SizedBox(height:8)])))),child:Text('Текст',style:TextStyle(color:muted,fontSize:10,fontWeight:FontWeight.w600))),
+     ]),
+     SizedBox(height:12),Row(children:[Glyph('music',color:muted,size:14),Expanded(child:StreamBuilder<double>(stream:audio.volumeStream,builder:(c,s)=>Slider(value:(s.data??.7).clamp(0,1).toDouble(),onChanged:(v){audio.setVolume(v);SharedPreferences.getInstance().then((prefs)=>prefs.setDouble('efir_player_volume_v1',v));},activeColor:teal,inactiveColor:line))),IconButton(tooltip:'Эквалайзер',onPressed:onEqualizer,icon:Glyph('eq',color:teal,size:18))]),
+    ]);
+   })),
+  ])));
+  }
+ );
+ }
+}
+
+class EqualizerPage extends StatefulWidget {
+ final AndroidEqualizer equalizer;
+ const EqualizerPage({super.key,required this.equalizer});
+ @override State<EqualizerPage> createState()=>_EqualizerPageState();
+}
+class _EqualizerPageState extends State<EqualizerPage> {
+ late final Future<AndroidEqualizerParameters> _parameters;
+ @override void initState(){super.initState();_parameters=widget.equalizer.parameters.timeout(const Duration(seconds:6));}
+ @override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
+  Header('Эквалайзер',back:()=>Navigator.pop(context)),
+  Expanded(child:FutureBuilder<AndroidEqualizerParameters>(future:_parameters,builder:(context,snapshot){
+   if(snapshot.hasError)return Center(child:Padding(padding:const EdgeInsets.all(22),child:Text('Эквалайзер недоступен на этом устройстве: ${snapshot.error}',style:TextStyle(color:muted,fontSize:11),textAlign:TextAlign.center)));
+   if(!snapshot.hasData)return Center(child:CircularProgressIndicator(color:teal));
+   final params=snapshot.data!;
+   return ListView(padding:const EdgeInsets.fromLTRB(18,8,18,24),children:[
+    CardSurface(child:Row(children:[Expanded(child:Text('Влияние на звук',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),StreamBuilder<bool>(stream:widget.equalizer.enabledStream,initialData:widget.equalizer.enabled,builder:(c,s)=>Switch(value:s.data??false,activeColor:teal,onChanged:(v)=>widget.equalizer.setEnabled(v))) ])),
+    SizedBox(height:12),
+    ...params.bands.map((band)=>CardSurface(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),child:Column(children:[
+     Row(children:[Expanded(child:Text(band.centerFrequency>=1000?'${(band.centerFrequency/1000).toStringAsFixed(1)} kHz':'${band.centerFrequency.round()} Hz',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600))),StreamBuilder<double>(stream:band.gainStream,initialData:band.gain,builder:(c,s)=>Text('${(s.data??band.gain).toStringAsFixed(1)} dB',style:TextStyle(color:teal,fontSize:9,fontWeight:FontWeight.w700)))]),
+     StreamBuilder<double>(stream:band.gainStream,initialData:band.gain,builder:(c,s)=>Slider(value:(s.data??band.gain).clamp(params.minDecibels,params.maxDecibels).toDouble(),min:params.minDecibels,max:params.maxDecibels,activeColor:teal,inactiveColor:line,onChanged:(v)=>widget.equalizer.setEnabled(true).then((_)=>band.setGain(v))))
+    ]))),
+    Text('Ползунки изменяют частотные полосы аудиосигнала плеера на Android.',style:TextStyle(color:muted,fontSize:9)),
+   ]);
+  }))
+ ])));
+}
+
+class QueuePage extends StatefulWidget{
+ final List<Track> tracks;final int currentIndex;final ValueChanged<int> onPlay;final VoidCallback onAdd;final ValueChanged<List<Track>> onChanged;
+ QueuePage({super.key,required this.tracks,required this.currentIndex,required this.onPlay,required this.onAdd,required this.onChanged});
+ @override State<QueuePage> createState()=>_QueuePageState();
+}
+class _QueuePageState extends State<QueuePage>{
+ late List<Track> items;
+ @override void initState(){super.initState();items=List<Track>.from(widget.tracks);}
+ void _reorder(int oldIndex,int newIndex){
+  if(newIndex>oldIndex)newIndex--;
+  final item=items.removeAt(oldIndex);items.insert(newIndex,item);
+  setState((){});widget.onChanged(List<Track>.from(items));
+ }
+ void _remove(int index){
+  if(items.length<=1)return;
+  final removed=items.removeAt(index);setState((){});
+  widget.onChanged(List<Track>.from(items));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('«${removed.title}» удалён из очереди')));
+ }
+ @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Очередь воспроизведения',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),actions:[IconButton(onPressed:widget.onAdd,icon:Glyph('plus',color:teal,size:18))]),body:items.isEmpty?Center(child:Text('Очередь пуста',style:TextStyle(color:muted,fontSize:11))):ReorderableListView.builder(padding:EdgeInsets.fromLTRB(14,8,14,20),itemCount:items.length,onReorder:_reorder,itemBuilder:(context,index){
+  final track=items[index];final isCurrent=widget.currentIndex>=0&&widget.currentIndex<items.length&&index==widget.currentIndex;
+  return ListTile(key:ValueKey(track.path),dense:true,contentPadding:EdgeInsets.symmetric(horizontal:5),leading:Text('${index+1}'.padLeft(2,'0'),style:TextStyle(color:isCurrent?teal:muted,fontSize:10,fontWeight:FontWeight.w700)),title:Text(track.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:isCurrent?FontWeight.w700:FontWeight.w400)),subtitle:Text(isCurrent?'Воспроизводится сейчас':'Локальная библиотека',style:TextStyle(color:muted,fontSize:8)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>_remove(index),icon:Glyph('close',color:muted,size:13)),Glyph('reorder',color:muted,size:15)]),onTap:()=>widget.onPlay(index));
+ }));
+}
+class ShortsPage extends StatefulWidget{ShortsPage({super.key});@override State<ShortsPage> createState()=>_ShortsPageState();}
+class _ShortsPageState extends State<ShortsPage>{
+ int index=0;
+ bool shortsMuted=true, seekingForward=false, seekingBackward=false;
+ final liked=<int>{},saved=<int>{};
+ final comments=<int,List<Map<String,dynamic>>>{};
+ final List<String> videoPaths=[];
+ VideoPlayerController? _video;
+ bool _resumeMusicAfterShort=false;
+ Timer? _seekTimer;
+ static const images=['assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/chill_morning.jpg'];
+ static const captions=['В каждом мгновении\nсвоя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
+ int get _count=>images.length+videoPaths.length;
+ bool get _isVideo=>index>=images.length;
+ String get _caption=>_isVideo?'Моё видео':captions[index];
+ @override void initState(){super.initState();_restoreVideos();}
+ Future<void> _restoreVideos() async{
+  final prefs=await SharedPreferences.getInstance();
+  final paths=prefs.getStringList('efir_shorts_local_videos_v1')??[];
+  final rawComments=prefs.getString('efir_shorts_comments_v2');
+  if(rawComments!=null){
+   try{
+    final decoded=jsonDecode(rawComments) as Map<String,dynamic>;
+    for(final entry in decoded.entries){
+     final key=int.tryParse(entry.key);
+     if(key!=null&&entry.value is List){
+      comments[key]=List<Map<String,dynamic>>.from((entry.value as List).map((v)=>Map<String,dynamic>.from(v as Map)));
+     }
+    }
+   }catch(e){debugPrint('Shorts comments restore: $e');}
+  }
+  if(!mounted)return;
+  setState(()=>videoPaths.addAll(paths.where((p)=>File(p).existsSync())));
+ }
+ Future<void> _saveComments() async{
+  try{
+   final prefs=await SharedPreferences.getInstance();
+   await prefs.setString('efir_shorts_comments_v2',jsonEncode(comments.map((k,v)=>MapEntry(k.toString(),v))));
+  }catch(e){debugPrint('Shorts comments save: $e');}
+ }
+ String _commentTime(dynamic value){
+  final date=DateTime.tryParse(value?.toString()??'');
+  if(date==null)return '';
+  final diff=DateTime.now().difference(date);
+  if(diff.inSeconds<60)return 'только что';
+  if(diff.inMinutes<60)return '${diff.inMinutes} мин. назад';
+  if(diff.inHours<24)return '${diff.inHours} ч. назад';
+  if(diff.inDays<7)return '${diff.inDays} дн. назад';
+  final local=date.toLocal();
+  return '${local.day.toString().padLeft(2,'0')}.${local.month.toString().padLeft(2,'0')}.${local.year}';
+ }
+ void _voteComment(Map<String,dynamic> item,String vote){
+  final currentVote=(item['vote']??'').toString();
+  if(currentVote==vote){
+   final key=vote=='like'?'likes':'dislikes';
+   item[key]=((item[key] as num?)?.toInt()??0)-1;
+   item['vote']='';
+  }else{
+   if(currentVote=='like')item['likes']=((item['likes'] as num?)?.toInt()??0)-1;
+   if(currentVote=='dislike')item['dislikes']=((item['dislikes'] as num?)?.toInt()??0)-1;
+   final key=vote=='like'?'likes':'dislikes';
+   item[key]=((item[key] as num?)?.toInt()??0)+1;
+   item['vote']=vote;
+  }
+  _saveComments();
+ }
+ void _addComment(TextEditingController input,{Map<String,dynamic>? parent,required StateSetter refresh}){
+  final value=input.text.trim();
+  if(value.isEmpty)return;
+  final item=<String,dynamic>{
+   'id':DateTime.now().microsecondsSinceEpoch.toString(),
+   'text':value,
+   'time':DateTime.now().toIso8601String(),
+   'likes':0,'dislikes':0,'vote':'',
+   'replies':<Map<String,dynamic>>[],
+  };
+  setState((){
+   if(parent==null){comments.putIfAbsent(index,()=>[]).add(item);}
+   else{(parent['replies'] as List).add(item);}
+  });
   input.clear();
   _saveComments();
   refresh((){});
