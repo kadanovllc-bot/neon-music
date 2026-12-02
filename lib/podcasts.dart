@@ -250,7 +250,21 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    ));
    _bookmarks.addAll(_decodePodcastRecords(
     p.getStringList('efir_podcast_bookmarks_v1')??[],
-    (value)=>value,'bookmark',
+    (value){
+     final episode=value['episode'];
+     final position=value['position'];
+     if(episode is! Map||position is! num||!position.isFinite||position<0){
+      throw const FormatException('Invalid bookmark structure');
+     }
+     final normalizedEpisode=Map<String,dynamic>.from(episode);
+     // Validate the nested episode now, rather than allowing a malformed
+     // bookmark to fail later while the saved-items screen is being built.
+     PodcastEpisode.fromJson(normalizedEpisode);
+     return <String,dynamic>{
+      'episode':normalizedEpisode,
+      'position':position.round(),
+     };
+    },'bookmark',
    ));
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
    final savedSleepDeadline=p.getInt('efir_podcast_sleep_deadline_ms_v1');
