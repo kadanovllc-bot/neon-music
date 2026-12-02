@@ -305,7 +305,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
       writeIntentRevision!=efirPlaybackRestoreGuard.revision)return;
    // Snapshot position and playback flags after storage is ready. The shared
    // player may have switched to music while preferences were initializing.
-   final rememberPosition=prefs.getBool('efir_podcasts_remember_position')??true;
+   bool rememberPosition=true;
+   try{
+    rememberPosition=prefs.getBool('efir_podcasts_remember_position')??true;
+   }catch(error){
+    // A malformed preference must not prevent the playback snapshot from
+    // being saved; default to retaining the current episode position.
+    debugPrint('Podcast remember-position preference ignored: $error');
+   }
    final position=rememberPosition?_player.position.inMilliseconds:0;
    final wasPlaying=_player.playing;
    final speed=_speed;
