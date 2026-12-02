@@ -1044,7 +1044,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final claimedPath=_downloads[e.audioUrl];
    if(claimedPath!=null&&claimedPath!=old){
     try{
-     if(await File(claimedPath).exists()){
+     final claimedFileExists=await File(claimedPath).exists();
+     if(cancelled())return;
+     // The path can be replaced while the filesystem lookup is pending.
+     // Do not report or act on a file that this download no longer owns.
+     if(_downloads[e.audioUrl]!=claimedPath)return;
+     if(claimedFileExists){
       if(!silent&&mounted)_msg('Уже скачано');
       return;
      }
