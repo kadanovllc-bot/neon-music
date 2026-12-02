@@ -1149,8 +1149,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      }
     }
    }
-   debugPrint('Podcast download: $err\n$stack');
-   if(!silent&&mounted)_msg('Не удалось скачать: '+err.toString());
+   // Disabling auto-download or unsubscribing is an expected cancellation,
+   // not a failed transfer. Keep real download errors visible in diagnostics.
+   if(!cancelled()){
+    debugPrint('Podcast download: $err\n$stack');
+    if(!silent&&mounted)_msg('Не удалось скачать: '+err.toString());
+   }
   }finally{
    if(client!=null)_autoDownloadClients.remove(client);
    client?.close(force:true);_downloadingUrls.remove(e.audioUrl);
