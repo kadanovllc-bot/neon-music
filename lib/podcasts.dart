@@ -1221,13 +1221,23 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final previousSpeed=_speed;
   final applyToPlayer=_isPodcastSource;
   efirPlaybackRestoreGuard.markUserInteraction();
+  final speedIntentRevision=efirPlaybackRestoreGuard.revision;
+  final speedMediaTag=_player.sequenceState.currentSource?.tag;
+  final speedMediaId=speedMediaTag is MediaItem?speedMediaTag.id:null;
+  bool stillOwnsPodcastSpeed() {
+   final currentTag=_player.sequenceState.currentSource?.tag;
+   final currentId=currentTag is MediaItem?currentTag.id:null;
+   return applyToPlayer&&speedIntentRevision==efirPlaybackRestoreGuard.revision&&
+    _isPodcastSource&&speedMediaId!=null&&currentId==speedMediaId;
+  }
   _speed=v;
   try{
-   if(applyToPlayer)await _player.setSpeed(v);
+   if(stillOwnsPodcastSpeed())await _player.setSpeed(v);
    await _save();
   }catch(err){
    _speed=previousSpeed;
-   if(applyToPlayer){
+   // Do not roll back a newer track's playback speed after an async save.
+   if(stillOwnsPodcastSpeed()){
     try{await _player.setSpeed(previousSpeed);}catch(rollbackError){debugPrint('Podcast speed rollback: $rollbackError');}
    }
    debugPrint('Podcast speed save: $err');
