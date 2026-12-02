@@ -334,6 +334,13 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    // Re-check immediately before taking ownership of the shared player:
    // another screen may have started playback during feed/prefs preparation.
    if(!stillOwnsPlayIntent())return;
+   // Podcasts use chronological episode order and must not inherit the
+   // music player's shuffle/repeat settings from the shared AudioPlayer.
+   // Music restores its own persisted modes when music playback starts again.
+   await _player.setShuffleModeEnabled(false);
+   if(!stillOwnsPlayIntent())return;
+   await _player.setLoopMode(LoopMode.off);
+   if(!stillOwnsPlayIntent())return;
    if(!sameEpisode){
     _activeQueue=queue;
     await _player.setAudioSources(sources,initialIndex:initialIndex<0?0:initialIndex,preload:true);
