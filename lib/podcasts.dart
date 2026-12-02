@@ -151,6 +151,17 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   });
   _restore();
  }
+ @override void dispose(){
+  // The persisted absolute deadline is authoritative; cancel the in-process
+  // timer when this screen is removed and re-arm it if the screen is reopened.
+  _sleepTimer?.cancel();
+  _playbackSaveTimer?.cancel();
+  _connectivitySubscription.cancel();
+  _positionSubscription.cancel();
+  _playerStateSubscription.cancel();
+  _indexSubscription.cancel();
+  super.dispose();
+ }
  @override void didChangeAppLifecycleState(AppLifecycleState state){
   if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused||state==AppLifecycleState.detached){
    _playbackSaveTimer?.cancel();
