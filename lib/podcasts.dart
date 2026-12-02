@@ -640,6 +640,13 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _searchClient=client;
    final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:15),responseTimeout:const Duration(seconds:15));
    if(res.statusCode<200||res.statusCode>299)throw Exception('Каталог недоступен (HTTP ${res.statusCode})');
+   final catalogMimeType=res.headers.contentType?.mimeType.toLowerCase();
+   if(catalogMimeType!=null&&
+      catalogMimeType!='application/json'&&
+      catalogMimeType!='text/json'&&
+      !catalogMimeType.endsWith('+json')){
+    throw Exception('Каталог вернул неподдерживаемый тип содержимого: $catalogMimeType');
+   }
    const maxCatalogBytes=5*1024*1024;
    if(res.contentLength>maxCatalogBytes)throw Exception('Ответ каталога превышает 5 МБ');
    final bytes=<int>[];
