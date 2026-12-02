@@ -13,6 +13,11 @@ import 'core/audio/playback_write_queue.dart';
 const _bg=Color(0xFFD8DADB),_surface=Color(0xFFF0F2F3),_tile=Color(0xFFE8ECEE),_ink=Color(0xFF203643),_muted=Color(0xFF788991),_teal=Color(0xFF5B858B);
 extension _FirstOrNull<T> on Iterable<T> { T? get firstOrNull => isEmpty ? null : first; }
 
+bool _isEfirPodcastMediaItem(Object? value) {
+ if(value is! MediaItem)return false;
+ return value.extras?['efir_source']=='podcast'||value.album=='Подкасты';
+}
+
 class PodcastShow {
  final String title,author,feedUrl,artwork,genre;
  PodcastShow({required this.title,required this.author,required this.feedUrl,required this.artwork,required this.genre});
@@ -34,7 +39,7 @@ class PodcastsPage extends StatefulWidget {
 class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver {
  final _search=TextEditingController();
  AudioPlayer get _player=>widget.player;
- bool get _isPodcastSource {final tag=_player.sequenceState.currentSource?.tag;return tag is MediaItem&&tag.album=='Подкасты';}
+ bool get _isPodcastSource => _isEfirPodcastMediaItem(_player.sequenceState.currentSource?.tag);
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
  StreamSubscription<int?>? _indexSubscription;
@@ -82,7 +87,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
        initialEpisodeId!=null&&latestEpisodeId==initialEpisodeId&&
        initialMediaId!=null&&latestMediaId==initialMediaId&&
-       latestMediaTag is MediaItem&&latestMediaTag.album=='Подкасты'&&
+       _isEfirPodcastMediaItem(latestMediaTag)&&
        intentRevision==efirPlaybackRestoreGuard.revision&&
        _isPodcastSource&&_player.playing&&
        !(prefs.getBool('efir_podcasts_background_playback')??true)){
@@ -112,8 +117,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final latestMediaTag=_player.sequenceState.currentSource?.tag;
    final latestMediaId=latestMediaTag is MediaItem?latestMediaTag.id:null;
    if(episode==null||!_isPodcastSource||writeMediaId==null||
-      writeMediaId!=latestMediaId||latestMediaTag is! MediaItem||
-      latestMediaTag.album!='Подкасты'||
+      writeMediaId!=latestMediaId||!_isEfirPodcastMediaItem(latestMediaTag)||
       writeIntentRevision!=efirPlaybackRestoreGuard.revision)return;
    // Snapshot position and playback flags after storage is ready. The shared
    // player may have switched to music while preferences were initializing.
@@ -187,7 +191,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     // belonged to music. Keep the podcast UI aligned with the shared player.
     if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing){
     _playing=episode;
-    final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork));
+    final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork),extras:const {'efir_source':'podcast'});
     final local=_downloads[episode.audioUrl];
     if(local!=null&&File(local).existsSync()){
      await _player.setAudioSource(AudioSource.file(local,tag:media));
@@ -313,7 +317,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
    final initialIndex=queue.indexWhere((item)=>item.audioUrl==e.audioUrl);
    final sources=queue.map((episode){
-    final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork));
+    final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork),extras:const {'efir_source':'podcast'});
     final path=_downloads[episode.audioUrl];
     return path!=null&&File(path).existsSync()?AudioSource.file(path,tag:media):AudioSource.uri(Uri.parse(episode.audioUrl),tag:media);
    }).toList();
