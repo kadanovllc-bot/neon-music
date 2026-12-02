@@ -128,8 +128,16 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _connectivitySubscription=Connectivity().onConnectivityChanged.listen((results){
    if(!mounted)return;
    final online=results.any((result)=>result!=ConnectivityResult.none);
+   final wifiAvailable=results.contains(ConnectivityResult.wifi);
+   // Enforce Wi-Fi-only during an active transfer too, not just before the
+   // next episode starts. Closing these clients aborts their partial downloads;
+   // _download removes the temporary file in its normal cleanup path.
+   if(_auto&&_wifi&&!wifiAvailable){
+    for(final client in _autoDownloadClients.toList()){
+     client.close(force:true);
+    }
+   }
    // Feed refresh is independent of auto-download and its Wi-Fi-only policy.
-   // _autoDownload applies those preferences separately to file transfers.
    if(online)unawaited(_refresh());
   },onError:(Object error,StackTrace stack){
    // Connectivity is an optional refresh trigger; a plugin stream failure
