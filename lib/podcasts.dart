@@ -932,7 +932,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   try{
    final prefs=await SharedPreferences.getInstance();
    if(expiryRevision!=_sleepTimerRevision)return;
-   await prefs.remove('efir_podcast_sleep_deadline_ms_v1');
+   final removed=await prefs.remove('efir_podcast_sleep_deadline_ms_v1');
+   if(!removed)throw StateError('Expired podcast sleep timer was not cleared');
   }catch(error){debugPrint('Podcast sleep timer cleanup: $error');}
   if(mounted)setState((){});
  }
