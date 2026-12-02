@@ -138,7 +138,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
    }
    // Feed refresh is independent of auto-download and its Wi-Fi-only policy.
-   if(online)unawaited(_refresh());
+   if(online)unawaited(_refresh().catchError((Object error,StackTrace stack){debugPrint('Podcast connectivity refresh task: $error');}));
   },onError:(Object error,StackTrace stack){
    // Connectivity is an optional refresh trigger; a plugin stream failure
    // must not become an uncaught asynchronous error or interrupt playback.
@@ -208,7 +208,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    // Connectivity may remain unchanged while Android suspends the app, so
    // its stream may emit nothing on return. Refresh feeds independently of
    // auto-download; that preference only controls downloading new files.
-   if(mounted)unawaited(_refresh());
+   if(mounted)unawaited(_refresh().catchError((Object error,StackTrace stack){debugPrint('Podcast resume refresh task: $error');}));
   }
   if(state==AppLifecycleState.paused){
    unawaited(() async {
