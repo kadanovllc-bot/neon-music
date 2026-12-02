@@ -231,11 +231,16 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final p=await SharedPreferences.getInstance();
    final sharedVolume=p.getDouble('efir_player_volume_v1');
    if(sharedVolume!=null)await _player.setVolume(sharedVolume.clamp(0.0,1.0).toDouble());
-   _shows.addAll(_decodePodcastRecords(
+   final restoredShows=_decodePodcastRecords(
     p.getStringList('efir_podcast_subscriptions_v1')??[],
     PodcastShow.fromJson,'subscription',
-   ));
-   _subscribed.addAll(_shows.map((s)=>s.feedUrl));
+   );
+   for(final show in restoredShows){
+    if(!_isSafePodcastHttpUri(Uri.tryParse(show.feedUrl))||
+       _shows.any((saved)=>saved.feedUrl==show.feedUrl))continue;
+    _shows.add(show);
+    _subscribed.add(show.feedUrl);
+   }
    final raw=p.getString('efir_podcast_downloads_v1');
    if(raw!=null){
     try{
@@ -272,11 +277,16 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
     }catch(error){debugPrint('Podcast stale download cleanup save: $error');}
    }
-   _playlist.addAll(_decodePodcastRecords(
+   final restoredPlaylist=_decodePodcastRecords(
     p.getStringList('efir_podcast_playlist_v1')??[],
     PodcastEpisode.fromJson,'playlist',
-   ));
-   _bookmarks.addAll(_decodePodcastRecords(
+   );
+   for(final episode in restoredPlaylist){
+    if(!_isSafePodcastHttpUri(Uri.tryParse(episode.audioUrl))||
+       _playlist.any((saved)=>saved.audioUrl==episode.audioUrl))continue;
+    _playlist.add(episode);
+   }
+   final restoredBookmarks=_decodePodcastRecords(
     p.getStringList('efir_podcast_bookmarks_v1')??[],
     (value){
      final episode=value['episode'];
@@ -285,15 +295,22 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
       throw const FormatException('Invalid bookmark structure');
      }
      final normalizedEpisode=Map<String,dynamic>.from(episode);
-     // Validate the nested episode now, rather than allowing a malformed
-     // bookmark to fail later while the saved-items screen is being built.
-     PodcastEpisode.fromJson(normalizedEpisode);
+     final decodedEpisode=PodcastEpisode.fromJson(normalizedEpisode);
+     if(!_isSafePodcastHttpUri(Uri.tryParse(decodedEpisode.audioUrl))){
+      throw const FormatException('Invalid bookmark episode URL');
+     }
      return <String,dynamic>{
       'episode':normalizedEpisode,
       'position':position.round(),
      };
     },'bookmark',
-   ));
+   );
+   for(final bookmark in restoredBookmarks){
+    final episode=Map<String,dynamic>.from(bookmark['episode'] as Map);
+    final audioUrl=episode['audioUrl'] as String;
+    if(_bookmarks.any((saved)=>(saved['episode'] as Map)['audioUrl']==audioUrl&&saved['position']==bookmark['position']))continue;
+    _bookmarks.add(bookmark);
+   }
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
    final savedSleepDeadline=p.getInt('efir_podcast_sleep_deadline_ms_v1');
    if(savedSleepDeadline!=null){_sleepDeadlineMs=savedSleepDeadline;_armSleepTimer();}
