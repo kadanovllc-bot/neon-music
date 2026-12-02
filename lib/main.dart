@@ -310,8 +310,27 @@ Future<void> loadEfirRemoteConfig() async {
   final request=await client.getUrl(Uri.parse(efirRemoteConfigUrl));
   final response=await request.close().timeout(const Duration(seconds:5));
   if(response.statusCode==200){
-   final body=await response.transform(utf8.decoder).join();
-   final data=jsonDecode(body) as Map<String,dynamic>;
+   const maxConfigBytes=64*1024;
+   final mime=response.headers.contentType?.mimeType.toLowerCase();
+   // GitHub raw serves JSON files as text/plain; reject HTML and other
+   // unexpected payloads before attempting to decode remote configuration.
+   if(mime!=null&&mime!='application/json'&&mime!='text/plain'&&!mime.endsWith('+json')){
+    throw FormatException('Unexpected remote config content type: $mime');
+   }
+   if(response.contentLength>maxConfigBytes){
+    throw const FormatException('Remote config exceeds 64 KB');
+   }
+   final bytes=BytesBuilder(copy:false);
+   var received=0;
+   final bodyStarted=Stopwatch()..start();
+   await for(final chunk in response.timeout(const Duration(seconds:5))){
+    received+=chunk.length;
+    if(received>maxConfigBytes||bodyStarted.elapsed>const Duration(seconds:10)){
+     throw const FormatException('Remote config response limit exceeded');
+    }
+    bytes.add(chunk);
+   }
+   final data=jsonDecode(utf8.decode(bytes.takeBytes())) as Map<String,dynamic>;
    if(!prefs.containsKey('editor_hero_title') && data['heroTitle'] is String) catalogHeroTitle=data['heroTitle'];
    if(!prefs.containsKey('editor_genres') && data['showGenres'] is bool) showCatalogGenres=data['showGenres'];
    if(!prefs.containsKey('editor_playlists') && data['showPlaylists'] is bool) showCatalogPlaylists=data['showPlaylists'];
