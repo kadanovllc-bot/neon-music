@@ -672,14 +672,17 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  Future<void> _autoDownload(PodcastShow s) async {
   if(!mounted||!_auto||!_subscribed.contains(s.feedUrl))return;
-  if(_wifi){
-   try{
-    final connectivity=await Connectivity().checkConnectivity();
-    if(!mounted||!connectivity.contains(ConnectivityResult.wifi))return;
-   }catch(_){return;}
-  }
   for(final e in (_feeds[s.feedUrl]??[]).take(3)){
    if(!mounted||!_auto||!_subscribed.contains(s.feedUrl))break;
+   // Re-check before every episode: the connection may switch from Wi-Fi
+   // to mobile data while a previous download is running.
+   if(_wifi){
+    try{
+     final connectivity=await Connectivity().checkConnectivity();
+     if(!mounted||!_auto||!_subscribed.contains(s.feedUrl)||
+        !connectivity.contains(ConnectivityResult.wifi))return;
+    }catch(_){return;}
+   }
    final savedPath=_downloads[e.audioUrl];
    if(savedPath!=null){
     if(await File(savedPath).exists())continue;
