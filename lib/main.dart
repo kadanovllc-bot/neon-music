@@ -2330,68 +2330,135 @@ class _ChatPageState2 extends State<ChatPage> {
 class ProfilePage extends StatelessWidget{
  final int trackCount,favoriteCount;
  final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio;
- ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio});
- @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.fromLTRB(16,14,16,28),children:[
-  Center(
-   child: GestureDetector(
-    onTap: () async {
-     final path = await Navigator.push<String>(c, MaterialPageRoute(builder: (_) => const CameraStoryPage(avatarMode: true)));
-     if (path != null) {
-      efirProfileAvatar.value = path;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('efir_profile_avatar_path', path);
-     }
+ const ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio});
+
+ Widget _group(String title,String subtitle,List<Widget> children)=>Padding(
+  padding:const EdgeInsets.only(top:18),
+  child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Padding(padding:const EdgeInsets.only(left:3,bottom:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(title,style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800,letterSpacing:.35)),
+    const SizedBox(height:3),Text(subtitle,style:TextStyle(color:muted,fontSize:9)),
+   ])),
+   CardSurface(padding:const EdgeInsets.symmetric(horizontal:12,vertical:4),child:Column(children:children)),
+  ]),
+ );
+ Widget _row(String icon,String title,String subtitle,VoidCallback action,{bool last=false,String? badge})=>InkWell(
+  onTap:action,
+  child:Padding(padding:const EdgeInsets.symmetric(vertical:11),child:Row(children:[
+   Container(width:36,height:36,decoration:BoxDecoration(color:teal.withOpacity(.10),borderRadius:BorderRadius.circular(10)),child:Center(child:Glyph(icon,color:teal,size:18))),
+   const SizedBox(width:11),
+   Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
+    const SizedBox(height:3),Text(subtitle,style:TextStyle(color:muted,fontSize:9)),
+   ])),
+   if(badge!=null)Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:4),decoration:BoxDecoration(color:tile,borderRadius:BorderRadius.circular(7)),child:Text(badge,style:TextStyle(color:muted,fontSize:8))),
+   const SizedBox(width:5),Glyph('chevron',color:muted,size:14),
+  ])),
+ );
+
+ @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.fromLTRB(16,14,16,30),children:[
+  CardSurface(padding:const EdgeInsets.all(15),child:Column(children:[
+   Center(child:GestureDetector(
+    onTap:()async{
+     final path=await Navigator.push<String>(c,MaterialPageRoute(builder:(_)=>const CameraStoryPage(avatarMode:true)));
+     if(path!=null){efirProfileAvatar.value=path;final prefs=await SharedPreferences.getInstance();await prefs.setString('efir_profile_avatar_path',path);}
     },
-    child: ValueListenableBuilder<String?>(
-     valueListenable: efirProfileAvatar,
-     builder: (context, path, _) => Container(
-      width: 88,
-      height: 88,
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: teal, width: 2)),
-      child: ClipOval(
-       child: path != null && File(path).existsSync()
-        ? Image.file(File(path), fit: BoxFit.cover)
-        : Image.asset('assets/mountain_cover.jpg', fit: BoxFit.cover),
-      ),
-     ),
-    ),
-   ),
-  ),
-  SizedBox(height:8),
-  Center(child:Text('Eugeni Che',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),Center(child:Text('● В сети',style:TextStyle(color:teal,fontSize:9))),
-  SizedBox(height:18),CardSurface(padding:EdgeInsets.symmetric(vertical:14,horizontal:8),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[_stat(trackCount.toString(),'Треков'),_stat(favoriteCount.toString(),'Избранное'),_stat('12','Друзей')])),SizedBox(height:8),
-  Section('МОЯ БИБЛИОТЕКА'),
-  _menu('list','Мои плейлисты',onPlaylists),
-  _menu('heart','Избранное',onPlaylists),
-  Section('МОЙ КОНТЕНТ'),
-  _menu('shorts','Мои Shorts',onStudio),
-  _menu('music','Моя музыка',onStudio),
-  _menu('mic','Мои подкасты',onStudio),
-  _menu('group','Мои группы и чаты',onStudio),
-  Section('БИЗНЕС И ПРОДВИЖЕНИЕ'),
-  CardSurface(child:InkWell(onTap:onStudio,child:Row(children:[
-   Container(width:42,height:42,decoration:BoxDecoration(color:teal.withOpacity(.12),borderRadius:BorderRadius.circular(11)),child:Center(child:Glyph('compose',color:teal,size:20))),
-   SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Text('Эфир — Студия',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)),
-    SizedBox(height:3),Text('Создание контента, продвижение и реклама',style:TextStyle(color:muted,fontSize:9)),
-   ])),Glyph('chevron',color:muted,size:14),
-  ]))),
-  _menu('trophy','Статистика и доходы',onStudio),
-  Section('НАСТРОЙКИ'),
-  _menu('settings','Общие настройки',onSettings),
-  _menu('shorts','Настройки Shorts',onShortsSettings),
-  _menu('music','Настройки музыки и подкастов',onSettings),
-  _menu('chat','Настройки чатов',onSettings),
-  _menu('bell','Уведомления',onSettings),
-  _menu('lock','Конфиденциальность',onSettings),
-  Section('О ПРИЛОЖЕНИИ'),
-  _menu('info','О приложении',onSettings),
+    child:ValueListenableBuilder<String?>(valueListenable:efirProfileAvatar,builder:(context,path,_)=>Container(
+     width:82,height:82,padding:const EdgeInsets.all(2),
+     decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:teal,width:2)),
+     child:ClipOval(child:path!=null&&File(path).existsSync()?Image.file(File(path),fit:BoxFit.cover):Image.asset('assets/mountain_cover.jpg',fit:BoxFit.cover)),
+    )),
+   )),
+   const SizedBox(height:9),
+   Text('Eugeni Che',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w800)),
+   const SizedBox(height:3),Text('● В сети',style:TextStyle(color:teal,fontSize:9)),
+   const SizedBox(height:13),
+   Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+    _stat(trackCount.toString(),'Треков'),_stat(favoriteCount.toString(),'Избранное'),_stat('12','Друзей'),
+   ]),
+   const SizedBox(height:12),
+   SizedBox(width:double.infinity,child:OutlinedButton(
+    onPressed:onSettings,style:OutlinedButton.styleFrom(foregroundColor:teal,side:BorderSide(color:line),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10))),
+    child:const Text('Редактировать профиль',style:TextStyle(fontSize:10,fontWeight:FontWeight.w600)),
+   )),
+  ])),
+  _group('МОЯ МЕДИАТЕКА','Личные коллекции и сохранённый контент',[
+   _row('list','Плейлисты','Созданные и сохранённые подборки',onPlaylists),
+   Divider(height:1,color:line),
+   _row('heart','Избранное','Любимые треки и материалы',onPlaylists),
+   Divider(height:1,color:line),
+   _row('download','Мои загрузки','Сохранённые материалы на устройстве',onPlaylists),
+  ]),
+  _group('МОИ ПРОЕКТЫ','Управление публикациями и каналами',[
+   _row('music','Музыка','Мои треки, релизы и альбомы',onStudio),
+   Divider(height:1,color:line),
+   _row('mic','Подкасты','Шоу, выпуски и подписки',onStudio),
+   Divider(height:1,color:line),
+   _row('shorts','Shorts','Мои короткие видео и публикации',onStudio),
+   Divider(height:1,color:line),
+   _row('group','Сообщества','Группы, каналы и чаты',onStudio),
+  ]),
+  _group('НАСТРОЙКИ СЕРВИСОВ','Каждый раздел будет иметь собственные категории и параметры',[
+   _row('music','Музыка','Плеер, качество, загрузки и библиотека',onSettings,badge:'Настроить'),
+   Divider(height:1,color:line),
+   _row('mic','Подкасты','Воспроизведение, подписки и уведомления',onSettings,badge:'Настроить'),
+   Divider(height:1,color:line),
+   _row('shorts','Shorts','Лента, автозапуск, трафик и публикации',onShortsSettings),
+   Divider(height:1,color:line),
+   _row('chat','Чаты','Сообщения, медиа, фон и поведение',onSettings),
+  ]),
+  _group('ДЛЯ АВТОРОВ И КОМПАНИЙ','Отдельные рабочие пространства и инструменты',[
+   _row('compose','Кабинет автора','Публикации, аудитория и инструменты автора',onStudio),
+   Divider(height:1,color:line),
+   _row('briefcase','Рекламный кабинет','Кампании, размещения и рекламные материалы',onStudio),
+   Divider(height:1,color:line),
+   _row('chart','Монетизация и доходы','Статистика, начисления и выплаты',onStudio),
+  ]),
+  _group('ФИНАНСЫ','Платежи, баланс и история операций',[
+   _row('wallet','Кошелёк Эфира','Баланс и способы оплаты',()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const EfirWalletPage()))),
+   Divider(height:1,color:line),
+   _row('card','Платежи и подписки','История операций и активные подписки',()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const EfirWalletPage()))),
+  ]),
+  _group('АККАУНТ И ПРИЛОЖЕНИЕ','Личные данные, безопасность и общие параметры',[
+   _row('user','Профиль и личные данные','Имя, фотография и информация о себе',onSettings),
+   Divider(height:1,color:line),
+   _row('lock','Конфиденциальность','Безопасность и доступ к аккаунту',onSettings),
+   Divider(height:1,color:line),
+   _row('settings','Общие настройки','Оформление, уведомления и память',onSettings),
+  ]),
  ]);
- Widget _stat(String n,String t)=>Column(children:[Text(n,style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700)),Text(t,style:TextStyle(color:muted,fontSize:9))]);
- Widget _menu(String i,String t,VoidCallback f)=>InkWell(onTap:f,child:Padding(padding:EdgeInsets.symmetric(vertical:10,horizontal:3),child:Row(children:[Glyph(i,color:teal,size:16),SizedBox(width:13),Expanded(child:Text(t,style:TextStyle(color:ink,fontSize:10.5))),Glyph('chevron',color:muted,size:13)])));
+ Widget _stat(String n,String t)=>Column(children:[
+  Text(n,style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w800)),
+  const SizedBox(height:2),Text(t,style:TextStyle(color:muted,fontSize:9)),
+ ]);
 }
 
+class EfirWalletPage extends StatelessWidget{
+ const EfirWalletPage({super.key});
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Кошелёк и платежи',style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700))),
+  body:ListView(padding:const EdgeInsets.fromLTRB(16,10,16,24),children:[
+   CardSurface(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text('КОШЕЛЁК ЭФИРА',style:TextStyle(color:muted,fontSize:9,fontWeight:FontWeight.w700,letterSpacing:1)),
+    const SizedBox(height:12),Text('Платёжный раздел готовится',style:TextStyle(color:ink,fontSize:17,fontWeight:FontWeight.w800)),
+    const SizedBox(height:6),Text('Баланс, пополнение и выплаты появятся после подключения платёжного провайдера и серверной финансовой системы.',style:TextStyle(color:muted,fontSize:10,height:1.45)),
+   ])),
+   const SizedBox(height:16),Section('УПРАВЛЕНИЕ ФИНАНСАМИ'),
+   CardSurface(child:Column(children:[
+    ListTile(leading:Glyph('card',color:teal,size:19),title:Text('Способы оплаты',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Банковские карты и другие методы',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>_info(c)),
+    Divider(height:1,color:line),
+    ListTile(leading:Glyph('history',color:teal,size:19),title:Text('История операций',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Платежи, возвраты и начисления',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>_info(c)),
+    Divider(height:1,color:line),
+    ListTile(leading:Glyph('chart',color:teal,size:19),title:Text('Доходы и выплаты',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Для авторов и компаний',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>_info(c)),
+   ])),
+  ]),
+ );
+ Future<void> _info(BuildContext c)=>showDialog<void>(context:c,builder:(_)=>AlertDialog(
+  backgroundColor:surface,title:Text('Раздел готовится',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
+  content:Text('Финансовые операции пока не выполняются. Для них потребуется защищённый сервер и подключение платёжного провайдера.',style:TextStyle(color:muted,fontSize:10,height:1.4)),
+  actions:[TextButton(onPressed:()=>Navigator.pop(c),child:Text('Понятно',style:TextStyle(color:teal)))],
+ ));
+}
 class EfirStudioPage extends StatefulWidget{
  const EfirStudioPage({super.key});
  @override State<EfirStudioPage> createState()=>_EfirStudioPageState();
