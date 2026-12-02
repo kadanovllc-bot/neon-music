@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
@@ -154,6 +155,8 @@ Future<void> main() async {
  } catch(e) {
   debugPrint('Audio service initialization failed: $e');
  }
+ final audioSession=await AudioSession.instance;
+ await audioSession.configure(const AudioSessionConfiguration.music());
  efirEqualizer=AndroidEqualizer();
  efirAudioPlayer=AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
  try { final prefs=await SharedPreferences.getInstance(); final savedAvatar=prefs.getString('efir_profile_avatar_path'); efirProfileAvatar.value=(savedAvatar==null||savedAvatar.isEmpty||!File(savedAvatar).existsSync())?null:savedAvatar; applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; chatWallpaperPreset=prefs.getInt('efir_chat_wallpaper_preset')??0; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
