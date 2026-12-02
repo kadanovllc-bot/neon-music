@@ -125,9 +125,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   super.initState();
   WidgetsBinding.instance.addObserver(this);
   _connectivitySubscription=Connectivity().onConnectivityChanged.listen((results){
-   if(!_auto||!mounted)return;
+   if(!mounted)return;
    final online=results.any((result)=>result!=ConnectivityResult.none);
-   if(online&&(!_wifi||results.contains(ConnectivityResult.wifi)))unawaited(_refresh());
+   // Feed refresh is independent of auto-download and its Wi-Fi-only policy.
+   // _autoDownload applies those preferences separately to file transfers.
+   if(online)unawaited(_refresh());
   },onError:(Object error,StackTrace stack){
    // Connectivity is an optional refresh trigger; a plugin stream failure
    // must not become an uncaught asynchronous error or interrupt playback.
@@ -192,8 +194,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(state==AppLifecycleState.resumed){
    unawaited(_checkSleepDeadline());
    // Connectivity may remain unchanged while Android suspends the app, so
-   // its stream may emit nothing on return. Refresh subscriptions on resume.
-   if(_auto&&mounted)unawaited(_refresh());
+   // its stream may emit nothing on return. Refresh feeds independently of
+   // auto-download; that preference only controls downloading new files.
+   if(mounted)unawaited(_refresh());
   }
   if(state==AppLifecycleState.paused){
    unawaited(() async {
