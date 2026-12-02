@@ -348,6 +348,15 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   try {
    final p=await SharedPreferences.getInstance();
    if(!mounted)return;
+   String? readPodcastString(String key){
+    try{return p.getString(key);}
+    catch(error){
+     // A wrong-type preference must not abort restoration of other
+     // podcast state such as subscriptions and offline downloads.
+     debugPrint('Podcast preference $key ignored: $error');
+     return null;
+    }
+   }
    // A damaged shared volume preference must not abort podcast
    // subscriptions, downloads, or playback restoration.
    try{
@@ -371,7 +380,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
    var invalidDownloadRecords=false;
    final staleDownloads=<String>[];
-   final raw=p.getString('efir_podcast_downloads_v1');
+   final raw=readPodcastString('efir_podcast_downloads_v1');
    if(raw!=null){
     try{
      final decoded=jsonDecode(raw);
@@ -512,7 +521,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
    }
    Map<String,dynamic>? playbackSnapshot;
-   final snapshotRaw=p.getString('efir_podcast_playback_snapshot_v1');
+   final snapshotRaw=readPodcastString('efir_podcast_playback_snapshot_v1');
    if(snapshotRaw!=null){
     try{
      final decoded=Map<String,dynamic>.from(jsonDecode(snapshotRaw) as Map);
