@@ -106,6 +106,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
  bool _loading=false,_auto=false,_wifi=true,_skipSilence=false,_playbackTouched=false; int _tab=0; double _speed=1;
  int _searchRevision=0;
+ int _sleepTimerRevision=0;
  Timer? _sleepTimer; int? _sleepDeadlineMs; String _sleepLabel='Выкл.';
  @override void initState(){
   super.initState();
@@ -812,28 +813,34 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  void _armSleepTimer(){
   _sleepTimer?.cancel();
+  final revision=++_sleepTimerRevision;
   final deadline=_sleepDeadlineMs;
   if(deadline==null){_sleepLabel='Выкл.';return;}
   final remaining=deadline-DateTime.now().millisecondsSinceEpoch;
-  if(remaining<=0){unawaited(_expireSleepTimer());return;}
+  if(remaining<=0){unawaited(_expireSleepTimer(expectedRevision:revision));return;}
   _sleepLabel='${(remaining/60000).ceil()} мин';
-  _sleepTimer=Timer(Duration(milliseconds:remaining),()=>unawaited(_expireSleepTimer()));
+  _sleepTimer=Timer(Duration(milliseconds:remaining),()=>unawaited(_expireSleepTimer(expectedRevision:revision)));
  }
- Future<void> _expireSleepTimer() async {
+ Future<void> _expireSleepTimer({int? expectedRevision}) async {
+  if(expectedRevision!=null&&expectedRevision!=_sleepTimerRevision)return;
+  final expiryRevision=++_sleepTimerRevision;
   _sleepTimer?.cancel();_sleepTimer=null;_sleepDeadlineMs=null;_sleepLabel='Выкл.';
   // Expiry must stop audio even if preference storage is temporarily unavailable.
   try{
    if(_isPodcastSource&&_player.playing)await _player.pause();
   }catch(error){debugPrint('Podcast sleep timer pause: $error');}
+  // A replacement timer may have been saved while pause() was awaiting.
+  if(expiryRevision!=_sleepTimerRevision)return;
   try{
    final prefs=await SharedPreferences.getInstance();
+   if(expiryRevision!=_sleepTimerRevision)return;
    await prefs.remove('efir_podcast_sleep_deadline_ms_v1');
   }catch(error){debugPrint('Podcast sleep timer cleanup: $error');}
   if(mounted)setState((){});
  }
  Future<void> _checkSleepDeadline() async {
   final deadline=_sleepDeadlineMs;
-  if(deadline!=null&&DateTime.now().millisecondsSinceEpoch>=deadline){await _expireSleepTimer();}
+  if(deadline!=null&&DateTime.now().millisecondsSinceEpoch>=deadline){await _expireSleepTimer(expectedRevision:_sleepTimerRevision);}
   else if(deadline!=null&&mounted){_armSleepTimer();setState((){});}
  }
  Future<void> _sleepDialog() async {
