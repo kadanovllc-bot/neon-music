@@ -84,7 +84,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(episode==null||!_isPodcastSource)return;
    // Snapshot position and playback flags after storage is ready. The shared
    // player may have switched to music while preferences were initializing.
-   final position=_player.position.inMilliseconds;
+   final rememberPosition=prefs.getBool('efir_podcasts_remember_position')??true;
+   final position=rememberPosition?_player.position.inMilliseconds:0;
    final wasPlaying=_player.playing;
    final speed=_speed;
    final encodedEpisode=jsonEncode(episode.toJson());
@@ -134,7 +135,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     // A user may choose another source while setAudioSource is in flight.
     // Never let the remainder of this restore seek or resume over that choice.
     if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
-     final savedPosition=p.getInt('efir_podcast_position_ms_v1')??0;
+     // Respect the service preference: disabling position memory always
+     // starts a restored episode from the beginning.
+     final rememberPosition=p.getBool('efir_podcasts_remember_position')??true;
+     final savedPosition=rememberPosition?(p.getInt('efir_podcast_position_ms_v1')??0):0;
      if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
      if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
       await _player.setSpeed(_speed);
