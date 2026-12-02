@@ -190,7 +190,7 @@ jobs:
         run: |
           cd project
           set +e
-          flutter analyze lib/main.dart lib/core/access/efir_access.dart --no-pub 2>&1 | tee "$RUNNER_TEMP/efir-analysis.log"
+          flutter analyze lib/main.dart lib/podcasts.dart lib/core/access/efir_access.dart --no-pub 2>&1 | tee "$RUNNER_TEMP/efir-analysis.log"
           analyze_status=${PIPESTATUS[0]}
           set -e
           cat "$RUNNER_TEMP/efir-analysis.log" >> "$GITHUB_STEP_SUMMARY"
