@@ -144,15 +144,17 @@ jobs:
           assert receiver_node is not None, "MediaButtonReceiver node missing"
           assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
-          if activity.exists():
-              a = activity.read_text()
-              # The app needs FragmentActivity for local_auth and the audio_service
-              # base activity for reliable media-button/background-service integration.
-              a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
-              a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
-              a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
-              a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
-              activity.write_text(a)
+          if not activity.exists():
+              raise SystemExit("Generated MainActivity.kt not found")
+          a = activity.read_text()
+          # Keep biometric FragmentActivity support and audio_service media controls.
+          a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+          a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+          a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
+          a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
+          if "com.ryanheise.audioservice.AudioServiceFragmentActivity" not in a or "class MainActivity" not in a or "AudioServiceFragmentActivity()" not in a:
+              raise SystemExit("MainActivity is not configured for audio_service FragmentActivity")
+          activity.write_text(a)
           PY
       - name: Resolve dependencies and normalize plugin SDK
         run: |
@@ -280,15 +282,17 @@ jobs:
           assert receiver_node is not None, "MediaButtonReceiver node missing"
           assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
-          if activity.exists():
-              a = activity.read_text()
-              # Keep biometric FragmentActivity support and audio_service media controls
-              # identical in validation, patch, and release builds.
-              a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
-              a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
-              a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
-              a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
-              activity.write_text(a)
+          if not activity.exists():
+              raise SystemExit("Generated MainActivity.kt not found")
+          a = activity.read_text()
+          # Keep biometric FragmentActivity support and audio_service media controls.
+          a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+          a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+          a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
+          a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
+          if "com.ryanheise.audioservice.AudioServiceFragmentActivity" not in a or "class MainActivity" not in a or "AudioServiceFragmentActivity()" not in a:
+              raise SystemExit("MainActivity is not configured for audio_service FragmentActivity")
+          activity.write_text(a)
           PY
           flutter pub get
           python3 - <<'PY'
@@ -411,15 +415,17 @@ jobs:
           assert receiver_node is not None, "MediaButtonReceiver node missing"
           assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
-          if activity.exists():
-              a = activity.read_text()
-              # Keep biometric FragmentActivity support and audio_service media controls
-              # identical in validation, patch, and release builds.
-              a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
-              a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
-              a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
-              a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
-              activity.write_text(a)
+          if not activity.exists():
+              raise SystemExit("Generated MainActivity.kt not found")
+          a = activity.read_text()
+          # Keep biometric FragmentActivity support and audio_service media controls.
+          a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+          a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+          a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
+          a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
+          if "com.ryanheise.audioservice.AudioServiceFragmentActivity" not in a or "class MainActivity" not in a or "AudioServiceFragmentActivity()" not in a:
+              raise SystemExit("MainActivity is not configured for audio_service FragmentActivity")
+          activity.write_text(a)
           PY
           flutter pub get
           python3 - <<'PY'
@@ -546,15 +552,17 @@ jobs:
           assert receiver_node is not None, "MediaButtonReceiver node missing"
           assert receiver_node.get(android_ns + "exported") == "true", "MediaButtonReceiver must be exported"
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
-          if activity.exists():
-              a = activity.read_text()
-              # Keep biometric FragmentActivity support and audio_service media controls
-              # identical in validation, patch, and release builds.
-              a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
-              a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
-              a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
-              a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
-              activity.write_text(a)
+          if not activity.exists():
+              raise SystemExit("Generated MainActivity.kt not found")
+          a = activity.read_text()
+          # Keep biometric FragmentActivity support and audio_service media controls.
+          a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+          a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+          a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
+          a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
+          if "com.ryanheise.audioservice.AudioServiceFragmentActivity" not in a or "class MainActivity" not in a or "AudioServiceFragmentActivity()" not in a:
+              raise SystemExit("MainActivity is not configured for audio_service FragmentActivity")
+          activity.write_text(a)
           PY
           flutter pub get
           python3 - <<'PY'
