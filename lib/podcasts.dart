@@ -562,6 +562,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    // before XML parsing so otherwise valid feeds are accepted consistently.
    final body=utf8.decode(bytes).replaceFirst('\uFEFF','');
    final doc=XmlDocument.parse(body);
+   final rootName=doc.rootElement.name.local.toLowerCase();
+   if(rootName!='rss'&&rootName!='rdf'){
+    throw FormatException('Неподдерживаемый корневой элемент RSS: $rootName');
+   }
    final channel=doc.findAllElements('channel').firstOrNull;
    final items=channel?.findElements('item').toList()??doc.findAllElements('item').toList();
    if(channel==null&&items.isEmpty){
