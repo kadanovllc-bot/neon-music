@@ -990,6 +990,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }finally{await sink.close();}
    if(cancelled())throw StateError('Automatic podcast download cancelled');
    if(receivedBytes==0||!await partial.exists()||await partial.length()==0)throw Exception('Загруженный файл пуст');
+   final storedBytes=await partial.length();
+   if(storedBytes!=receivedBytes){
+    throw Exception('Ошибка сохранения: записано $storedBytes байт из $receivedBytes полученных');
+   }
    if(cancelled())throw StateError('Automatic podcast download cancelled');
    completedFile=await partial.rename(file.path);
    if(cancelled())throw StateError('Automatic podcast download cancelled');
