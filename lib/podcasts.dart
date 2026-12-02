@@ -937,6 +937,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     // File-system checks and preference writes yield to the event loop. The
     // user may disable auto-download or unsubscribe while either is pending.
     if(!mounted||!_auto||!_subscribed.contains(s.feedUrl))return;
+    // A manual download or restore may have replaced this path while the
+    // filesystem check was pending. Never remove the newer mapping.
+    if(_downloads[e.audioUrl]!=savedPath)continue;
     if(savedFileExists)continue;
     // A file can disappear after restore (for example, storage cleanup).
     // Remove its stale index before attempting a fresh automatic download.
@@ -944,7 +947,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     try{
      await _save();
     }catch(error){
-     _downloads[e.audioUrl]=savedPath;
+     // Restore the old entry only if no newer operation has populated it.
+     if(!_downloads.containsKey(e.audioUrl))_downloads[e.audioUrl]=savedPath;
      debugPrint('Podcast stale download cleanup: $error');
      continue;
     }
