@@ -283,12 +283,12 @@ Future<void> main() async {
    // lookup can yield while the user switches tracks or services.
    final initialTag=efirAudioPlayer.sequenceState.currentSource?.tag;
    final initialId=initialTag is MediaItem?initialTag.id:null;
-   final initialIsPodcast=initialTag is MediaItem&&initialTag.album=='Подкасты';
+   final initialIsPodcast=initialTag is MediaItem&&(initialTag.extras?['efir_source']=='podcast'||initialTag.album=='Подкасты');
    final intentRevision=efirPlaybackRestoreGuard.revision;
    final prefs=await SharedPreferences.getInstance();
    final currentTag=efirAudioPlayer.sequenceState.currentSource?.tag;
    final currentId=currentTag is MediaItem?currentTag.id:null;
-   final currentIsPodcast=currentTag is MediaItem&&currentTag.album=='Подкасты';
+   final currentIsPodcast=currentTag is MediaItem&&(currentTag.extras?['efir_source']=='podcast'||currentTag.album=='Подкасты');
    final key=initialIsPodcast?'efir_podcasts_pause_on_disconnect':'efir_music_pause_on_disconnect';
    // Never pause a newly selected source because of a delayed disconnect
    // event belonging to the previous source.
