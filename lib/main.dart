@@ -853,9 +853,23 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      final paths=decoded['trackPaths'];
      final queue=decoded['queuePaths'];
      final version=decoded['version'];
+     final currentTrackPath=decoded['currentTrackPath'];
+     final currentIndex=decoded['currentIndex'];
+     final positionMs=decoded['positionMs'];
+     final wasPlaying=decoded['wasPlaying'];
+     final shuffleValue=decoded['shuffle'];
+     final loopMode=decoded['loopMode'];
      final now=DateTime.now().millisecondsSinceEpoch;
-     final valid=version==3&&savedAt is int&&savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&paths is List&&paths.every((v)=>v is String)&&queue is List&&queue.every((v)=>v is String);
-     if(valid){snapshot=decoded;}else{debugPrint('Playback snapshot v3 rejected: invalid version, timestamp or path lists');}
+     final valid=version==3&&
+      savedAt is int&&savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&
+      paths is List&&paths.every((v)=>v is String&&v.isNotEmpty)&&paths.toSet().length==paths.length&&
+      queue is List&&queue.every((v)=>v is String&&v.isNotEmpty)&&queue.toSet().length==queue.length&&
+      currentTrackPath is String&&currentTrackPath.isNotEmpty&&
+      currentIndex is int&&currentIndex>=0&&currentIndex<paths.length&&
+      positionMs is int&&positionMs>=0&&
+      wasPlaying is bool&&shuffleValue is bool&&
+      loopMode is int&&loopMode>=0&&loopMode<LoopMode.values.length;
+     if(valid){snapshot=decoded;}else{debugPrint('Playback snapshot v3 rejected: invalid fields or inconsistent track lists');}
     }catch(e){debugPrint('Playback snapshot v3: $e');}
    }
    // Retain an old library/queue, but never autoplay or seek to a stale
