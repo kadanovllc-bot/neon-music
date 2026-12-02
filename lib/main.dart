@@ -712,7 +712,7 @@ class _EfirHomeState extends State<EfirHome>{
   final pages=<Widget>[
    CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
    PodcastsPage(onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),ShortsPage(),ChatsPage(),
-   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
+   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onServiceSettings:()=>open(const EfirServiceSettingsHubPage()),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
   return Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
@@ -2329,8 +2329,8 @@ class _ChatPageState2 extends State<ChatPage> {
 
 class ProfilePage extends StatelessWidget{
  final int trackCount,favoriteCount;
- final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio;
- const ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio});
+ final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio,onServiceSettings;
+ const ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio,required this.onServiceSettings});
 
  Widget _group(String title,String subtitle,List<Widget> children)=>Padding(
   padding:const EdgeInsets.only(top:18),
@@ -2399,13 +2399,13 @@ class ProfilePage extends StatelessWidget{
    _row('group','Сообщества','Группы, каналы и чаты',onStudio),
   ]),
   _group('НАСТРОЙКИ СЕРВИСОВ','Каждый раздел будет иметь собственные категории и параметры',[
-   _row('music','Музыка','Плеер, качество, загрузки и библиотека',onSettings,badge:'Настроить'),
+   _row('music','Музыка','Плеер, воспроизведение и библиотека',onServiceSettings,badge:'Настроить'),
    Divider(height:1,color:line),
-   _row('mic','Подкасты','Воспроизведение, подписки и уведомления',onSettings,badge:'Настроить'),
+   _row('mic','Подкасты','Выпуски, воспроизведение и подписки',onServiceSettings,badge:'Настроить'),
    Divider(height:1,color:line),
    _row('shorts','Shorts','Лента, автозапуск, трафик и публикации',onShortsSettings),
    Divider(height:1,color:line),
-   _row('chat','Чаты','Сообщения, медиа, фон и поведение',onSettings),
+   _row('chat','Чаты','Сообщения, медиа, фон и поведение',onServiceSettings),
   ]),
   _group('ДЛЯ АВТОРОВ И КОМПАНИЙ','Отдельные рабочие пространства и инструменты',[
    _row('compose','Кабинет автора','Публикации, аудитория и инструменты автора',onStudio),
@@ -2431,6 +2431,82 @@ class ProfilePage extends StatelessWidget{
   Text(n,style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w800)),
   const SizedBox(height:2),Text(t,style:TextStyle(color:muted,fontSize:9)),
  ]);
+}
+
+class EfirServiceSettingsHubPage extends StatelessWidget{
+ const EfirServiceSettingsHubPage({super.key});
+ Widget _item(BuildContext c,String icon,String title,String subtitle,Widget page)=>Padding(
+  padding:const EdgeInsets.only(bottom:9),
+  child:CardSurface(child:InkWell(onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>page)),
+   child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:13),child:Row(children:[
+    Container(width:40,height:40,decoration:BoxDecoration(color:teal.withOpacity(.10),borderRadius:BorderRadius.circular(11)),child:Center(child:Glyph(icon,color:teal,size:19))),
+    const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
+     const SizedBox(height:3),Text(subtitle,style:TextStyle(color:muted,fontSize:9)),
+    ])),Glyph('chevron',color:muted,size:14),
+   ]))),
+  ),
+ );
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки сервисов',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,24),children:[
+   Text('У каждого направления «Эфира» — собственные параметры и управление.',style:TextStyle(color:muted,fontSize:10,height:1.45)),
+   const SizedBox(height:16),Section('МЕДИА И КОНТЕНТ'),
+   _item(c,'music','Музыка','Воспроизведение, управление библиотекой и загрузками',const EfirMediaPreferencesPage(service:'music')),
+   _item(c,'mic','Подкасты','Выпуски, подписки и параметры прослушивания',const EfirMediaPreferencesPage(service:'podcasts')),
+   _item(c,'shorts','Shorts','Лента, автозапуск, трафик и публикации',const ShortsSettingsPage()),
+   const SizedBox(height:7),Section('ОБЩЕНИЕ'),
+   _item(c,'chat','Чаты','Оформление, уведомления, медиа и поведение',const EfirChatSettingsPage()),
+  ]),
+ );
+}
+
+class EfirMediaPreferencesPage extends StatefulWidget{
+ final String service;
+ const EfirMediaPreferencesPage({super.key,required this.service});
+ @override State<EfirMediaPreferencesPage> createState()=>_EfirMediaPreferencesPageState();
+}
+class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
+ late final Map<String,bool> values;
+ late final Map<String,String> labels;
+ bool loading=true;
+ bool get isMusic=>widget.service=='music';
+ String get prefix=>'efir_${widget.service}_';
+ @override void initState(){
+  super.initState();
+  values=isMusic
+   ?{'background_playback':true,'resume_after_calls':true,'auto_next':true,'download_wifi_only':false,'normalize_volume':false,'remember_queue':true}
+   :{'background_playback':true,'auto_next_episode':false,'download_wifi_only':true,'new_episode_alerts':true,'remember_position':true,'auto_remove_finished':false};
+  labels=isMusic
+   ?{'background_playback':'Фоновое воспроизведение','resume_after_calls':'Возобновлять после звонка','auto_next':'Автоматически включать следующий трек','download_wifi_only':'Загружать только по Wi-Fi','normalize_volume':'Выравнивание громкости','remember_queue':'Запоминать очередь'}
+   :{'background_playback':'Фоновое воспроизведение','auto_next_episode':'Автоматически включать следующий выпуск','download_wifi_only':'Загружать только по Wi-Fi','new_episode_alerts':'Уведомлять о новых выпусках','remember_position':'Запоминать позицию прослушивания','auto_remove_finished':'Удалять прослушанные выпуски'};
+  _load();
+ }
+ Future<void> _load()async{
+  final prefs=await SharedPreferences.getInstance();
+  for(final k in values.keys){values[k]=prefs.getBool(prefix+k)??values[k]!;}
+  if(mounted)setState(()=>loading=false);
+ }
+ Future<void> _set(String key,bool value)async{
+  setState(()=>values[key]=value);
+  final prefs=await SharedPreferences.getInstance();
+  await prefs.setBool(prefix+key,value);
+ }
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text(isMusic?'Настройки музыки':'Настройки подкастов',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:loading?Center(child:CircularProgressIndicator(color:teal)):ListView(padding:const EdgeInsets.fromLTRB(16,8,16,24),children:[
+   Text(isMusic?'Параметры музыкального плеера и управления библиотекой.':'Параметры прослушивания подкастов и управления выпусками.',style:TextStyle(color:muted,fontSize:10,height:1.45)),
+   const SizedBox(height:16),Section('ВОСПРОИЗВЕДЕНИЕ'),
+   CardSurface(child:Column(children:[
+    for(final key in values.keys.take(3))SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),activeThumbColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(labels[key]!,style:TextStyle(color:ink,fontSize:10))),
+   ])),
+   const SizedBox(height:16),Section(isMusic?'БИБЛИОТЕКА И ЗВУК':'ЗАГРУЗКИ И УВЕДОМЛЕНИЯ'),
+   CardSurface(child:Column(children:[
+    for(final key in values.keys.skip(3))SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),activeThumbColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(labels[key]!,style:TextStyle(color:ink,fontSize:10))),
+   ])),
+   const SizedBox(height:12),Text('Настройки сохраняются на этом устройстве. Подключение отдельных параметров к воспроизведению и загрузкам будет выполняться поэтапно.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
+  ]),
+ );
 }
 
 class EfirWalletPage extends StatelessWidget{
