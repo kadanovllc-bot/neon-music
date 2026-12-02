@@ -1388,12 +1388,16 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }
   final nextPosition=retainedIndex>=0?previousPosition:Duration.zero;
   efirPlaybackRestoreGuard.markUserInteraction();
+  final queueIntentRevision=efirPlaybackRestoreGuard.revision;
   _playbackTouched=true;
-  tracks..clear()..addAll(next);
-  current=nextIndex;
   try{
    final artworkUri=await _efirDefaultArtworkUri();
-   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
+   // Artwork lookup is asynchronous. Do not let an older queue tap replace
+   // audio after the user has switched sources or requested another restore.
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
+   final sources=next.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
+   tracks..clear()..addAll(next);
+   current=nextIndex;
    await audio.setAudioSources(sources,initialIndex:current,initialPosition:nextPosition,preload:true);
    // Queue edits can happen after switching from podcasts; re-apply the
    // persisted music speed instead of inheriting the podcast playback rate.
