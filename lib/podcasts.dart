@@ -1199,9 +1199,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
       // Check offline files asynchronously so slow storage never blocks the UI.
       final offlineFileExists=await File(path).exists();
       if(!stillOwnsPlayIntent())return;
-      if(offlineFileExists){
+      // A newer download may replace this mapping while File.exists()
+      // is awaiting storage. Never bind playback to the stale path result.
+      if(offlineFileExists&&_downloads[episode.audioUrl]==path){
        source=AudioSource.file(path,tag:media);
-      }else if(_downloads[episode.audioUrl]==path){
+      }else if(!offlineFileExists&&_downloads[episode.audioUrl]==path){
        // A stale offline index must not keep presenting a missing file as
        // downloaded. Fall back to streaming and repair the saved index.
        _downloads.remove(episode.audioUrl);
