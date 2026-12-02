@@ -722,7 +722,9 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final savedLoop=p.getInt('efir_loop_mode');
    loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
    if(tracks.isNotEmpty){
-    current=(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
+    final savedTrackPath=p.getString('efir_current_track_path');
+    final pathIndex=savedTrackPath==null?-1:tracks.indexWhere((track)=>track.path==savedTrackPath);
+    current=pathIndex>=0?pathIndex:(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
     // Do not let a late disk restore replace playback started during startup.
     if(mounted&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&p.getString('efir_last_audio_type_v1')!='podcast'){
      final artworkUri=await _efirDefaultArtworkUri();
@@ -731,7 +733,14 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      _restoreIndexTimer?.cancel();
      _restoreIndexTimer=Timer(const Duration(seconds:3),(){_restoreExpectedIndex=null;});
      try {
-      await audio.setAudioSources(sources,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
+      final savedPosition=Duration(milliseconds:(p.getInt('efir_position_ms')??0).clamp(0,1<<62));
+      await audio.setAudioSources(sources,initialIndex:current,initialPosition:savedPosition);
+      // Some source files may have been replaced or shortened since the last
+      // session. Clamp the restored seek to the prepared track's duration.
+      final restoredDuration=audio.duration;
+      if(restoredDuration!=null&&audio.position>restoredDuration){
+       await audio.seek(restoredDuration);
+      }
      } catch (_) {
       _restoreExpectedIndex=null;_restoreIndexTimer?.cancel();
       rethrow;
@@ -786,7 +795,9 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    // Read the playback snapshot only after storage is ready: the track or
    // source may have changed while SharedPreferences was initializing.
    if(!_isMusicSource)return;
-   final index=current;
+   final liveIndex=audio.currentIndex;
+   final index=liveIndex!=null&&liveIndex>=0&&liveIndex<tracks.length?liveIndex:current;
+   if(index<tracks.length)current=index;
    final position=audio.position.inMilliseconds;
    final playing=audio.playing;
    final shuffleEnabled=shuffle;
@@ -801,8 +812,11 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     .where((path)=>trackPaths.contains(path))
     .toList();
    final savedFavorites=favorites.toList();
+   await p.setInt('efir_playback_snapshot_version',2);
+   await p.setString('efir_current_track_path',index<tracks.length?tracks[index].path:'');
    await p.setInt('efir_current_index',index);
    await p.setInt('efir_position_ms',position);
+   await p.setInt('efir_playback_saved_at_ms',DateTime.now().millisecondsSinceEpoch);
    await p.setBool('efir_was_playing',playing);
    await p.setBool('efir_shuffle',shuffleEnabled);
    await p.setInt('efir_loop_mode',loopMode.index);
