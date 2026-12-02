@@ -745,12 +745,23 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Widget _savedPage()=>ListView(children:[_head('Плейлист'),..._playlist.map(_episodeTile),if(_playlist.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('Добавляйте выпуски в плейлист через меню эпизода.',style:TextStyle(color:_muted,fontSize:10))),_head('Закладки'),..._bookmarks.map((b){final ep=PodcastEpisode.fromJson(Map<String,dynamic>.from(b['episode']));return ListTile(leading:_cover(ep.artwork,size:40),title:Text(ep.title,style:const TextStyle(color:_ink,fontSize:10)),subtitle:Text('Момент '+_time(Duration(milliseconds:b['position']??0)),style:const TextStyle(color:_muted,fontSize:9)),onTap:()=>_play(ep));})]);
  Widget _settingsPage()=>ListView(padding:const EdgeInsets.all(15),children:[
   const Text('Автозагрузка',style:TextStyle(color:_ink,fontWeight:FontWeight.w700,fontSize:14)),
-  SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Скачивать новые выпуски автоматически',style:TextStyle(color:_ink,fontSize:11)),subtitle:const Text('Проверка при открытии раздела и обновлении подписок',style:TextStyle(color:_muted,fontSize:9)),value:_auto,activeColor:_teal,onChanged:(v)async{setState(()=>_auto=v);await _save();if(v)unawaited(_refresh());}),
-  SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Только по Wi-Fi',style:TextStyle(color:_ink,fontSize:11)),value:_wifi,activeColor:_teal,onChanged:(v)async{setState(()=>_wifi=v);await _save();}),
+  SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Скачивать новые выпуски автоматически',style:TextStyle(color:_ink,fontSize:11)),subtitle:const Text('Проверка при открытии раздела и обновлении подписок',style:TextStyle(color:_muted,fontSize:9)),value:_auto,activeColor:_teal,onChanged:(v)async{
+   final previous=_auto;setState(()=>_auto=v);
+   try{await _save();}catch(error){_auto=previous;debugPrint('Podcast auto-download preference: $error');if(mounted){setState((){});_msg('Не удалось сохранить настройку автозагрузки');}return;}
+   if(v)unawaited(_refresh());
+  }),
+  SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Только по Wi-Fi',style:TextStyle(color:_ink,fontSize:11)),value:_wifi,activeColor:_teal,onChanged:(v)async{
+   final previous=_wifi;setState(()=>_wifi=v);
+   try{await _save();}catch(error){_wifi=previous;debugPrint('Podcast Wi-Fi preference: $error');if(mounted){setState((){});_msg('Не удалось сохранить настройку Wi-Fi');}}
+  }),
   const Divider(),const Text('Воспроизведение',style:TextStyle(color:_ink,fontWeight:FontWeight.w700,fontSize:14)),
   ListTile(contentPadding:EdgeInsets.zero,title:const Text('Скорость воспроизведения',style:TextStyle(color:_ink,fontSize:11)),subtitle:Text(_speed.toString()+'x',style:const TextStyle(color:_muted,fontSize:9)),onTap:_speedDialog),
   ListTile(contentPadding:EdgeInsets.zero,title:const Text('Таймер сна',style:TextStyle(color:_ink,fontSize:11)),subtitle:Text(_sleepLabel,style:const TextStyle(color:_muted,fontSize:9)),onTap:_sleepDialog),
-  SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Пропуск тишины',style:TextStyle(color:_ink,fontSize:11)),subtitle:const Text('Для автоматического удаления пауз нужен отдельный DSP-аудиомодуль; настройка пока сохраняется.',style:TextStyle(color:_muted,fontSize:9)),value:_skipSilence,activeColor:_teal,onChanged:(v)async{setState(()=>_skipSilence=v);await _save();_msg('Предпочтение сохранено; DSP-модуль ещё не подключён.');}),
+  SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Пропуск тишины',style:TextStyle(color:_ink,fontSize:11)),subtitle:const Text('Для автоматического удаления пауз нужен отдельный DSP-аудиомодуль; настройка пока сохраняется.',style:TextStyle(color:_muted,fontSize:9)),value:_skipSilence,activeColor:_teal,onChanged:(v)async{
+   final previous=_skipSilence;setState(()=>_skipSilence=v);
+   try{await _save();}catch(error){_skipSilence=previous;debugPrint('Podcast silence preference: $error');if(mounted){setState((){});_msg('Не удалось сохранить предпочтение');}return;}
+   _msg('Предпочтение сохранено; DSP-модуль ещё не подключён.');
+  }),
   const Divider(),const Text('Синхронизация, транскрипции и трансляция',style:TextStyle(color:_ink,fontWeight:FontWeight.w700,fontSize:13)),
   const Text('Для синхронизации нужен аккаунт и сервер. Поиск по расшифровкам требует сервиса транскрипции, а Chromecast, AirPlay и Sonos — отдельных интеграций. Эти функции пока не заявлены как работающие.',style:TextStyle(color:_muted,fontSize:10,height:1.45))
  ]);
