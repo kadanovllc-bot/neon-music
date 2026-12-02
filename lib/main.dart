@@ -250,6 +250,10 @@ Future<void> main() async {
    final isPodcast=tag is MediaItem && tag.album=='Подкасты';
    final key=isPodcast?'efir_podcasts_pause_on_disconnect':'efir_music_pause_on_disconnect';
    if((prefs.getBool(key)??true)&&efirAudioPlayer.playing){
+    // A disconnected headset is an explicit stop condition. Invalidate any
+    // pending call/interruption auto-resume so audio is not unexpectedly
+    // redirected to the phone speaker when the interruption ends.
+    efirPlaybackRestoreGuard.markUserInteraction();
     await efirAudioPlayer.pause();
    }
   }().catchError((e){debugPrint('Pause after audio output disconnect: $e');}));
