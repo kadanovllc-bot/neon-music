@@ -555,10 +555,21 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _feedRequests[show.feedUrl]=request;
   return request;
  }
+ int _showSelectionRevision=0;
  Future<void> _openShow(PodcastShow s) async {
-  setState(()=>_selected=s);if(_feeds.containsKey(s.feedUrl))return;
-  try{_feeds[s.feedUrl]=await _loadFeed(s);}catch(e){_msg('Не удалось загрузить RSS: '+e.toString());}
-  if(mounted)setState((){});
+  final selectionRevision=++_showSelectionRevision;
+  setState(()=>_selected=s);
+  if(_feeds.containsKey(s.feedUrl))return;
+  try{
+   final episodes=await _loadFeed(s);
+   if(!mounted||selectionRevision!=_showSelectionRevision)return;
+   _feeds[s.feedUrl]=episodes;
+  }catch(e){
+   if(mounted&&selectionRevision==_showSelectionRevision){
+    _msg('Не удалось загрузить RSS: '+e.toString());
+   }
+  }
+  if(mounted&&selectionRevision==_showSelectionRevision)setState((){});
  }
  Future<void> _subscribe(PodcastShow s) async {
   // Ignore repeated taps for the same feed while its preference write is in flight.
