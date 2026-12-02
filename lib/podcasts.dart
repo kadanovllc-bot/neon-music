@@ -95,6 +95,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
 
  Future<void> _restore() async {
+  final restoreRevision=efirPlaybackRestoreGuard.beginRestore();
   try {
    final p=await SharedPreferences.getInstance();
    _shows.addAll((p.getStringList('efir_podcast_subscriptions_v1')??[]).map((s)=>PodcastShow.fromJson(jsonDecode(s))));
@@ -106,7 +107,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _speed=(p.getDouble('efir_podcast_speed_v1')??1.0).clamp(0.5,3.0).toDouble();
    final last=p.getString('efir_podcast_last_episode_v1');
    // Do not let an asynchronous restore overwrite playback started by the user.
-   if(last!=null&&!_playbackTouched&&_playing==null&&_player.sequenceState.currentSource==null){
+   if(last!=null&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_playing==null&&_player.sequenceState.currentSource==null){
     final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
     // A saved podcast episode is not the active item when the last session
     // belonged to music. Keep the podcast UI aligned with the shared player.
@@ -121,14 +122,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
     // A user may choose another source while setAudioSource is in flight.
     // Never let the remainder of this restore seek or resume over that choice.
-    if(!_playbackTouched&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
+    if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
      final savedPosition=p.getInt('efir_podcast_position_ms_v1')??0;
      if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
-     if(!_playbackTouched&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
+     if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
       await _player.setSpeed(_speed);
       // Resume only when the last podcast session was actively playing.
       // A session that was paused before exit remains paused after restart.
-      if(!_playbackTouched&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl&&
+      if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl&&
        (p.getBool('efir_podcast_was_playing_v1')??false)){
        unawaited(_player.play().catchError((e){debugPrint('Podcast resume: $e');}));
       }
@@ -207,6 +208,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Future<void> _play(PodcastEpisode e) async {
   // Mark the user's intent before awaiting the music-to-podcast handoff.
   // Startup restore must never replace a track selected during that handoff.
+  efirPlaybackRestoreGuard.markUserInteraction();
   _playbackTouched=true;
   try{
    await widget.onBeforePlayback?.call();

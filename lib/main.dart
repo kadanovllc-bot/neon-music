@@ -593,7 +593,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  @override void initState(){
   super.initState();
   WidgetsBinding.instance.addObserver(this);
-  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;if(_restoreExpectedIndex!=null){if(_restoreExpectedIndex==i){_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();}else{_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();_playbackTouched=true;}}else{_playbackTouched=true;}_schedulePlaybackSave();if(mounted)setState((){});}});
+  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;if(_restoreExpectedIndex!=null){if(_restoreExpectedIndex==i){_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();}else{_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}}else{_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}_schedulePlaybackSave();if(mounted)setState((){});}});
   _positionSubscription=audio.positionStream.listen((_) {if(_isMusicSource)_schedulePlaybackSave();});
   _playerStateSubscription=audio.playerStateStream.listen((_) {if(_isMusicSource){if(audio.playing){_schedulePlaybackSave();}else{unawaited(_persistPlaybackState());}}});
   unawaited(_restoreLibrary());
@@ -615,6 +615,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }
  }
  Future<void> _restoreLibrary() async {
+  final restoreRevision=efirPlaybackRestoreGuard.beginRestore();
   try {
    final p=await SharedPreferences.getInstance();
    final paths=(p.getStringList('efir_track_paths')??[]).where((path)=>File(path).existsSync()).toList();
@@ -629,7 +630,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    if(tracks.isNotEmpty){
     current=(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
     // Do not let a late disk restore replace playback started during startup.
-    if(mounted&&!_playbackTouched&&p.getString('efir_last_audio_type_v1')!='podcast'){
+    if(mounted&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&p.getString('efir_last_audio_type_v1')!='podcast'){
      final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
      _restoreExpectedIndex=current;
      _restoreIndexTimer?.cancel();
@@ -642,13 +643,13 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      }
      // A user can start another source while Android/just_audio is preparing
      // the restored playlist. Do not apply stale modes or resume over it.
-     if(_playbackTouched||!_isMusicSource)return;
+     if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
      await audio.setShuffleModeEnabled(shuffle);
-     if(_playbackTouched||!_isMusicSource)return;
+     if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
      await audio.setLoopMode(loop);
-     if(_playbackTouched||!_isMusicSource)return;
+     if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
      await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
-     if(_playbackTouched||!_isMusicSource)return;
+     if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
      if(p.getBool('efir_was_playing')??false){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
     }
    }
@@ -742,7 +743,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }
  }
  Future<void> play(int i) async {
-  if(tracks.isEmpty)return; _playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
+  if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();_playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
   try {
    final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
    if(audio.playing)await audio.pause();
@@ -757,6 +758,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  }
  Future<void> toggle() async {
   if(!_isMusicSource){if(active!=null){await play(current);}else{await add();}return;}
+  efirPlaybackRestoreGuard.markUserInteraction();
   _playbackTouched=true;
   if(active==null){await add();return;}
   try{

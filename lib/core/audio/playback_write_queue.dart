@@ -19,3 +19,25 @@ Future<void> enqueuePlaybackStateWrite(
   );
   return next;
 }
+
+/// Coordinates asynchronous startup restores for the shared audio player.
+///
+/// Once the user chooses or changes playback, no pending or newly-started
+/// restore may replace that choice for the remainder of this app process.
+class PlaybackRestoreGuard {
+  int _revision = 0;
+  bool _userInteracted = false;
+
+  int beginRestore() => _revision;
+
+  void markUserInteraction() {
+    _userInteracted = true;
+    _revision++;
+  }
+
+  bool canApply(int revision) =>
+      !_userInteracted && revision == _revision;
+}
+
+/// One process-wide guard shared by music and podcast restoration.
+final efirPlaybackRestoreGuard = PlaybackRestoreGuard();

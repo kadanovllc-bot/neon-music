@@ -50,3 +50,22 @@ void main() {
     });
   });
 }
+
+  group('PlaybackRestoreGuard', () {
+    test('invalidates an in-flight restore after user playback selection', () {
+      final guard = PlaybackRestoreGuard();
+      final revision = guard.beginRestore();
+
+      expect(guard.canApply(revision), isTrue);
+      guard.markUserInteraction();
+      expect(guard.canApply(revision), isFalse);
+    });
+
+    test('blocks restores started after the user has selected playback', () {
+      final guard = PlaybackRestoreGuard();
+      guard.markUserInteraction();
+      final revision = guard.beginRestore();
+
+      expect(guard.canApply(revision), isFalse);
+    });
+  });
