@@ -164,6 +164,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _indexSubscription?.cancel();
   WidgetsBinding.instance.removeObserver(this);
   _search.dispose();
+  unawaited(_persistPlaybackState());
   super.dispose();
  }
  @override void didChangeAppLifecycleState(AppLifecycleState state){
@@ -261,14 +262,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
   }catch(e){debugPrint('Podcast playback state save: $e');}
  }
- @override void dispose(){
-  WidgetsBinding.instance.removeObserver(this);
-  _playbackSaveTimer?.cancel();
-  unawaited(_persistPlaybackState());
-  _search.dispose();_sleepTimer?.cancel();_connectivitySubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();_indexSubscription?.cancel();super.dispose();
- }
-
- Future<void> _restore() async {
+  Future<void> _restore() async {
   final restoreRevision=efirPlaybackRestoreGuard.beginRestore();
   try {
    final p=await SharedPreferences.getInstance();
