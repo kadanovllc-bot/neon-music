@@ -768,8 +768,13 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final refreshAgain=_refreshRequested;
    _refreshRequested=false;
    if(mounted)setState((){});
-   // Coalesce requests received during the active refresh into one follow-up pass.
-   if(refreshAgain&&mounted)unawaited(_refresh());
+   // A follow-up refresh is fire-and-forget because connectivity and lifecycle
+   // callbacks do not await it. Contain any unexpected failure at this boundary.
+   if(refreshAgain&&mounted){
+    unawaited(_refresh().catchError((Object error,StackTrace stack){
+     debugPrint('Podcast queued RSS refresh: $error');
+    }));
+   }
   }
  }
  Future<void> _autoDownload(PodcastShow s) async {
