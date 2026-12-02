@@ -37,6 +37,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  bool get _isPodcastSource {final tag=_player.sequenceState.currentSource?.tag;return tag is MediaItem&&tag.album=='Подкасты';}
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
+ StreamSubscription<int?>? _indexSubscription;
+ List<PodcastEpisode> _activeQueue=[];
  Timer? _playbackSaveTimer;
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
  final Set<String> _subscribed={}; final List<PodcastShow> _shows=[];
@@ -49,6 +51,15 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   WidgetsBinding.instance.addObserver(this);
   _positionSubscription=_player.positionStream.listen((_) {if(_isPodcastSource)_schedulePlaybackSave();});
   _playerStateSubscription=_player.playerStateStream.listen((_) {if(_isPodcastSource){if(_player.playing){_schedulePlaybackSave(delay:const Duration(milliseconds:250));}else{unawaited(_persistPlaybackState());}if(mounted)setState((){});}});
+  // Sync the visible episode with Android notification and headset skip actions.
+  _indexSubscription=_player.currentIndexStream.listen((index){
+   if(!_isPodcastSource||index==null||index<0||index>=_activeQueue.length)return;
+   final episode=_activeQueue[index];
+   if(_playing?.audioUrl==episode.audioUrl)return;
+   _playing=episode;
+   unawaited(_persistPlaybackState());
+   if(mounted)setState((){});
+  });
   _restore();
  }
  @override void didChangeAppLifecycleState(AppLifecycleState state){
@@ -103,7 +114,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   WidgetsBinding.instance.removeObserver(this);
   _playbackSaveTimer?.cancel();
   unawaited(_persistPlaybackState());
-  _search.dispose();_sleepTimer?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();super.dispose();
+  _search.dispose();_sleepTimer?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();_indexSubscription?.cancel();super.dispose();
  }
 
  Future<void> _restore() async {
@@ -228,20 +239,23 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   try{
    await widget.onBeforePlayback?.call();
    final sameEpisode=_isPodcastSource&&_playing?.guid==e.guid&&_playing?.audioUrl==e.audioUrl;
-   final media=MediaItem(
-    id:e.guid.isEmpty?e.audioUrl:e.guid,
-    title:e.title,
-    artist:e.showTitle,
-    album:'Подкасты',
-    artUri:e.artwork.isEmpty?null:Uri.tryParse(e.artwork),
-   );
-   final path=_downloads[e.audioUrl];
+   final prefs=await SharedPreferences.getInstance();
+   final autoNext=prefs.getBool('efir_podcasts_auto_next_episode')??false;
+   List<PodcastEpisode> queue=[e];
+   if(autoNext){
+    final feed=_selected==null?null:_feeds[_selected!.feedUrl];
+    final candidates=feed!=null&&feed.any((item)=>item.audioUrl==e.audioUrl)?feed:(_playlist.any((item)=>item.audioUrl==e.audioUrl)?_playlist:<PodcastEpisode>[]);
+    if(candidates.isNotEmpty){final start=candidates.indexWhere((item)=>item.audioUrl==e.audioUrl);if(start>=0)queue=candidates.sublist(start);}
+   }
+   final initialIndex=queue.indexWhere((item)=>item.audioUrl==e.audioUrl);
+   final sources=queue.map((episode){
+    final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork));
+    final path=_downloads[episode.audioUrl];
+    return path!=null&&File(path).existsSync()?AudioSource.file(path,tag:media):AudioSource.uri(Uri.parse(episode.audioUrl),tag:media);
+   }).toList();
    if(!sameEpisode){
-    if(path!=null&&File(path).existsSync()){
-     await _player.setAudioSource(AudioSource.file(path,tag:media));
-    }else{
-     await _player.setAudioSource(AudioSource.uri(Uri.parse(e.audioUrl),tag:media));
-    }
+    _activeQueue=queue;
+    await _player.setAudioSources(sources,initialIndex:initialIndex<0?0:initialIndex,preload:true);
    }
    await _player.setSpeed(_speed);
    _playing=e;
