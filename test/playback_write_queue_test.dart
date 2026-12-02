@@ -49,7 +49,6 @@ void main() {
       expect(events, ['failed', 'following']);
     });
   });
-}
 
   group('PlaybackRestoreGuard', () {
     test('invalidates an in-flight restore after user playback selection', () {
@@ -69,3 +68,4 @@ void main() {
       expect(guard.canApply(revision), isFalse);
     });
   });
+}
