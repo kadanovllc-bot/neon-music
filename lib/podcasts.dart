@@ -296,10 +296,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   // Startup restore must never replace a track selected during that handoff.
   efirPlaybackRestoreGuard.markUserInteraction();
   _playbackTouched=true;
+  final playIntentRevision=efirPlaybackRestoreGuard.revision;
+  bool stillOwnsPlayIntent()=>efirPlaybackRestoreGuard.revision==playIntentRevision;
   try{
    await widget.onBeforePlayback?.call();
+   if(!stillOwnsPlayIntent())return;
    final sameEpisode=_isPodcastSource&&_playing?.guid==e.guid&&_playing?.audioUrl==e.audioUrl;
    final prefs=await SharedPreferences.getInstance();
+   if(!stillOwnsPlayIntent())return;
    final autoNext=prefs.getBool('efir_podcasts_auto_next_episode')??false;
    List<PodcastEpisode> queue=[e];
    if(autoNext){
@@ -313,13 +317,19 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     final path=_downloads[episode.audioUrl];
     return path!=null&&File(path).existsSync()?AudioSource.file(path,tag:media):AudioSource.uri(Uri.parse(episode.audioUrl),tag:media);
    }).toList();
+   // Re-check immediately before taking ownership of the shared player:
+   // another screen may have started playback during feed/prefs preparation.
+   if(!stillOwnsPlayIntent())return;
    if(!sameEpisode){
     _activeQueue=queue;
     await _player.setAudioSources(sources,initialIndex:initialIndex<0?0:initialIndex,preload:true);
    }
+   if(!stillOwnsPlayIntent())return;
    await _player.setSpeed(_speed);
+   if(!stillOwnsPlayIntent())return;
    _playing=e;
    await _persistPlaybackState();
+   if(!stillOwnsPlayIntent())return;
    if(mounted)setState((){});
    unawaited(_player.play().catchError((err){_msg('Воспроизведение остановлено: '+err.toString());}));
    _schedulePlaybackSave();
