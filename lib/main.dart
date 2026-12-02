@@ -29,6 +29,20 @@ bool _isEfirMusicMediaItem(Object? value) {
  return value.extras?['efir_source']=='music'||value.album=='Эфир';
 }
 
+Future<void> _efirMusicVolumeSaveQueue=Future<void>.value();
+
+Future<void> _saveEfirMusicVolume(double value) {
+ final operation=_efirMusicVolumeSaveQueue.then((_) async {
+  final prefs=await SharedPreferences.getInstance();
+  final saved=await prefs.setDouble('efir_player_volume_v1',value);
+  if(!saved)throw StateError('Player volume preference was not saved');
+ });
+ _efirMusicVolumeSaveQueue=operation.catchError((Object error){
+  debugPrint('Эфир music volume preference: $error');
+ });
+ return operation;
+}
+
 final GlobalKey<NavigatorState> efirNavigatorKey = GlobalKey<NavigatorState>();
 const FlutterSecureStorage efirSecureStorage = FlutterSecureStorage();
 final LocalAuthentication efirLocalAuth = LocalAuthentication();
@@ -1452,7 +1466,7 @@ class PlayerPage extends StatelessWidget{
       GestureDetector(onTap:()=>ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Этот трек уже сохранён на устройстве'),duration:Duration(seconds:2))),child:Glyph('download',color:muted,size:17)),
       GestureDetector(onTap:()=>showModalBottomSheet<void>(context:c,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(ctx)=>SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(20,18,20,28),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Текст песни',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),SizedBox(height:8),Text(resolvedTrack?.title??'Нет выбранного трека',style:TextStyle(color:muted,fontSize:10)),SizedBox(height:18),Center(child:Text('Текст песни пока не добавлен',style:TextStyle(color:muted,fontSize:11))),SizedBox(height:8)])))),child:Text('Текст',style:TextStyle(color:muted,fontSize:10,fontWeight:FontWeight.w600))),
      ]),
-     SizedBox(height:12),Row(children:[Glyph('music',color:muted,size:14),Expanded(child:StreamBuilder<double>(stream:audio.volumeStream,builder:(c,s)=>Slider(value:(s.data??.7).clamp(0,1).toDouble(),onChanged:(v){audio.setVolume(v);SharedPreferences.getInstance().then((prefs)=>prefs.setDouble('efir_player_volume_v1',v));},activeColor:teal,inactiveColor:line))),IconButton(tooltip:'Эквалайзер',onPressed:onEqualizer,icon:Glyph('eq',color:teal,size:18))]),
+     SizedBox(height:12),Row(children:[Glyph('music',color:muted,size:14),Expanded(child:StreamBuilder<double>(stream:audio.volumeStream,builder:(c,s)=>Slider(value:(s.data??.7).clamp(0,1).toDouble(),onChanged:(v){audio.setVolume(v);unawaited(_saveEfirMusicVolume(v));},activeColor:teal,inactiveColor:line))),IconButton(tooltip:'Эквалайзер',onPressed:onEqualizer,icon:Glyph('eq',color:teal,size:18))]),
     ]);
    })),
   ])));
@@ -3660,7 +3674,7 @@ Widget build(BuildContext c) => Scaffold(
   _settingsLink(c,'download','Данные и память','Использование хранилища и очистка временных файлов',const EfirStorageSettingsPage()),
   _settingsLink(c,'palette','Оформление','Тема, цветовой акцент, обои и параметры интерфейса',const EfirAppearanceSettingsPage()),
   Section('ВОСПРОИЗВЕДЕНИЕ'),
-  CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),leading:Glyph('eq',color:teal,size:18),title:Text('Громкость музыки',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Отдельная громкость аудиоплеера',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Громкость',style:TextStyle(color:ink,fontSize:14)),content:StreamBuilder<double>(stream:widget.audio.volumeStream,builder:(_,snap)=>Slider(value:(snap.data??1).clamp(0,1).toDouble(),onChanged:(v){widget.audio.setVolume(v);SharedPreferences.getInstance().then((prefs)=>prefs.setDouble('efir_player_volume_v1',v));},activeColor:teal,inactiveColor:line)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Готово',style:TextStyle(color:teal)))])))),
+  CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),leading:Glyph('eq',color:teal,size:18),title:Text('Громкость музыки',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Отдельная громкость аудиоплеера',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>showDialog(context:c,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Громкость',style:TextStyle(color:ink,fontSize:14)),content:StreamBuilder<double>(stream:widget.audio.volumeStream,builder:(_,snap)=>Slider(value:(snap.data??1).clamp(0,1).toDouble(),onChanged:(v){widget.audio.setVolume(v);unawaited(_saveEfirMusicVolume(v));},activeColor:teal,inactiveColor:line)),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text('Готово',style:TextStyle(color:teal)))])))),
   CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),leading:Glyph('clock',color:teal,size:18),title:Text('Таймер сна',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Остановка музыки: $efirSleepLabel',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>showModalBottomSheet<void>(context:c,backgroundColor:surface,builder:(d)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[...[15,30,45,60,90].map((m)=>ListTile(title:Text('$m минут',style:TextStyle(color:ink,fontSize:11)),onTap:(){setSleepTimer(Duration(minutes:m));Navigator.pop(d);})),ListTile(title:Text('Отключить таймер',style:TextStyle(color:teal,fontSize:11)),onTap:(){setSleepTimer(null);Navigator.pop(d);})]))))),
   Section('СИСТЕМА'),
   CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),leading:Glyph('download',color:teal,size:18),title:Text('Проверить обновления',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600)),subtitle:Text('Обновление приложения',style:TextStyle(color:muted,fontSize:9)),trailing:_checkingUpdates?SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:teal)):Glyph('chevron',color:muted,size:14),onTap:_checkingUpdates?null:_checkUpdates)),
