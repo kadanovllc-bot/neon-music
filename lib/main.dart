@@ -755,16 +755,20 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }
   if(state==AppLifecycleState.paused){
    unawaited(() async {
+    final initialTag=audio.sequenceState.currentSource?.tag;
+    final initialId=initialTag is MediaItem?initialTag.id:null;
+    final initialIsMusic=initialTag is MediaItem&&initialTag.album!='Подкасты';
+    final intentRevision=efirPlaybackRestoreGuard.revision;
     final prefs=await SharedPreferences.getInstance();
-    // Respect the user's per-service background playback preference.
-    // Re-check lifecycle and source after the async preference read to avoid
-    // pausing audio after the user has already returned to the app.
+    final currentTag=audio.sequenceState.currentSource?.tag;
+    final currentId=currentTag is MediaItem?currentTag.id:null;
+    final currentIsMusic=currentTag is MediaItem&&currentTag.album!='Подкасты';
+    // Respect the music background policy without allowing a delayed
+    // lifecycle callback to pause a newly selected track or newer intent.
     if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
-       _isMusicSource && audio.playing &&
+       initialId!=null&&currentId==initialId&&initialIsMusic&&currentIsMusic&&
+       intentRevision==efirPlaybackRestoreGuard.revision&&audio.playing&&
        !(prefs.getBool('efir_music_background_playback')??true)){
-     // The background-playback preference is an explicit playback policy.
-     // Invalidate a pending interruption auto-resume before pausing so a
-     // completed call cannot restart audio while background playback is off.
      efirPlaybackRestoreGuard.markUserInteraction();
      await audio.pause();
      await _persistPlaybackState();
