@@ -61,18 +61,25 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _playbackSaveTimer=Timer(delay,()=>unawaited(_persistPlaybackState()));
  }
  Future<void> _persistPlaybackState() async {
-  final episode=_playing;
-  if(episode==null||!_isPodcastSource)return;
-  final position=_player.position.inMilliseconds;
-  final wasPlaying=_player.playing;
+  if(_playing==null||!_isPodcastSource)return;
   try{
    final prefs=await SharedPreferences.getInstance();
+   final episode=_playing;
+   if(episode==null||!_isPodcastSource)return;
+   // Snapshot position and playback flags after storage is ready. The shared
+   // player may have switched to music while preferences were initializing.
+   final position=_player.position.inMilliseconds;
+   final wasPlaying=_player.playing;
+   final speed=_speed;
+   final encodedEpisode=jsonEncode(episode.toJson());
    if(!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl)return;
-   await prefs.setString('efir_podcast_last_episode_v1',jsonEncode(episode.toJson()));
+   await prefs.setString('efir_podcast_last_episode_v1',encodedEpisode);
    await prefs.setInt('efir_podcast_position_ms_v1',position);
    await prefs.setBool('efir_podcast_was_playing_v1',wasPlaying);
-   await prefs.setDouble('efir_podcast_speed_v1',_speed);
+   await prefs.setDouble('efir_podcast_speed_v1',speed);
+   if(_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
     await prefs.setString('efir_last_audio_type_v1','podcast');
+   }
   }catch(e){debugPrint('Podcast playback state save: $e');}
  }
  @override void dispose(){
