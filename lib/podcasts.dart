@@ -1325,14 +1325,18 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final nextDeadline=n==0?null:DateTime.now().add(Duration(minutes:n)).millisecondsSinceEpoch;
   // Invalidate the previous callback before awaiting storage. Otherwise an
   // almost-expired timer could pause playback while its replacement is saved.
-  _sleepTimerRevision++;
+  final requestRevision=++_sleepTimerRevision;
   _sleepTimer?.cancel();
   _sleepTimer=null;
   try{
    final prefs=await SharedPreferences.getInstance();
+   // A newer timer selection may have completed while preferences were
+   // loading. Do not let this older dialog overwrite it.
+   if(requestRevision!=_sleepTimerRevision)return;
    final saved=n==0
     ?await prefs.remove('efir_podcast_sleep_deadline_ms_v1')
     :await prefs.setInt('efir_podcast_sleep_deadline_ms_v1',nextDeadline!);
+   if(requestRevision!=_sleepTimerRevision)return;
    if(!saved)throw StateError('Sleep timer preference was not saved');
   }catch(error){
    debugPrint('Podcast sleep timer save: $error');
