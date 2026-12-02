@@ -884,7 +884,16 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    // Prefer the single-key v3 snapshot: unlike a series of independent
    // preference writes, it cannot expose a half-updated playback state.
    Map<String,dynamic>? snapshot;
-   final snapshotRaw=p.getString('efir_playback_snapshot_v3');
+   String? readSnapshotString(String key){
+    try{return p.getString(key);}
+    catch(error){
+     // A wrong-type or damaged snapshot must not prevent legacy library
+     // preferences and the rest of the app from being restored.
+     debugPrint('Playback snapshot $key ignored: $error');
+     return null;
+    }
+   }
+   final snapshotRaw=readSnapshotString('efir_playback_snapshot_v3');
    if(snapshotRaw!=null){
     try{
      final decoded=Map<String,dynamic>.from(jsonDecode(snapshotRaw) as Map);
