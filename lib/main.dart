@@ -1579,6 +1579,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   efirPlaybackRestoreGuard.markUserInteraction();
   final queueIntentRevision=efirPlaybackRestoreGuard.revision;
   _playbackTouched=true;
+  var playerQueueApplied=false;
   try{
    final artworkUri=await _efirDefaultArtworkUri();
    // Artwork lookup is asynchronous. Do not let an older queue tap replace
@@ -1590,6 +1591,10 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    // Commit the library queue only after the player accepted its replacement.
    tracks..clear()..addAll(next);
    current=nextIndex;
+   // From this point the player and in-memory queue have accepted the edit.
+   // Later preference or persistence failures must not report the whole
+   // operation as rejected, otherwise callers may abandon a valid queue.
+   playerQueueApplied=true;
    // Queue edits can happen after switching from podcasts; re-apply the
    // persisted music speed instead of inheriting the podcast playback rate.
    final musicPrefs=await SharedPreferences.getInstance();
@@ -1605,7 +1610,15 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    await _persistPlaybackState();
    if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
    if(wasPlaying)unawaited(audio.play().catchError((e){debugPrint('Queue resume error: $e');}));
-  }catch(e){debugPrint('Queue update error: $e');return false;}
+  }catch(e){
+   debugPrint('Queue update error: $e');
+   // Keep the accepted queue usable when only a secondary operation
+   // (speed, shuffle/loop preference, or persistence) failed.
+   if(!playerQueueApplied)return false;
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
+   setState((){});
+   return true;
+  }
   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
   setState((){});
   return true;
