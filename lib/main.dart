@@ -1385,14 +1385,18 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   // Attribute background progress to the MediaItem actually owned by the
   // shared player, not a possibly lagging UI current index.
   final tag=audio.sequenceState.currentSource?.tag;
-  final sourcePath=_isEfirMusicMediaItem(tag)?tag.id:null;
+  // The shared player can switch to a podcast between the position-stream
+  // source check and this callback. Never credit a non-music tick to the
+  // previously active music track when that handoff happens.
+  if(!_isEfirMusicMediaItem(tag)){
+   _lastStatsPosition=position;
+   _lastStatsWallClock=DateTime.now();
+   return;
+  }
+  final sourcePath=tag.id;
   Track? track;
-  if(sourcePath==null){
-   track=active;
-  }else{
-   for(final candidate in tracks){
-    if(candidate.path==sourcePath){track=candidate;break;}
-   }
+  for(final candidate in tracks){
+   if(candidate.path==sourcePath){track=candidate;break;}
   }
   final now=DateTime.now();
   if(track==null||!audio.playing){_lastStatsPosition=position;_lastStatsWallClock=now;return;}
