@@ -715,22 +715,28 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
     if(!mounted||!_auto||!_subscribed.contains(s.feedUrl))return;
    }
-   await _download(e,silent:true);
+   await _download(e,silent:true,shouldCancel:()=>!mounted||!_auto||!_subscribed.contains(s.feedUrl));
   }
  }
  final Set<String> _downloadingUrls={};
- Future<void> _download(PodcastEpisode e,{bool silent=false}) async {
+ Future<void> _download(PodcastEpisode e,{bool silent=false,bool Function()? shouldCancel}) async {
+  bool cancelled()=>shouldCancel?.call()??false;
+  if(cancelled())return;
   final old=_downloads[e.audioUrl];if(old!=null&&File(old).existsSync()){if(!silent)_msg('Уже скачано');return;}
   if(!_downloadingUrls.add(e.audioUrl))return;
   File? partial;File? completedFile;HttpClient? client;bool saved=false;
   try{
    final uri=Uri.tryParse(e.audioUrl);
    if(!_isSafePodcastHttpUri(uri))throw Exception('Некорректная ссылка на аудио');
-   final dir=await getApplicationDocumentsDirectory();final folder=Directory(dir.path+Platform.pathSeparator+'efir_podcasts');await folder.create(recursive:true);
+   final dir=await getApplicationDocumentsDirectory();
+   if(cancelled())return;
+   final folder=Directory(dir.path+Platform.pathSeparator+'efir_podcasts');await folder.create(recursive:true);
+   if(cancelled())return;
    final sourceExt=uri.path.toLowerCase().split('.').last;final ext=<String>{'mp3','m4a','aac','ogg','opus','flac','wav'}.contains(sourceExt)?'.'+sourceExt:'.audio';
    final stem=DateTime.now().microsecondsSinceEpoch.toString();final file=File(folder.path+Platform.pathSeparator+stem+ext);partial=File(file.path+'.part');
    client=HttpClient()..connectionTimeout=const Duration(seconds:15);
    final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:20),responseTimeout:const Duration(seconds:30));
+   if(cancelled()){await res.listen((_) {},cancelOnError:true).cancel();return;}
    if(res.statusCode<200||res.statusCode>299)throw Exception('Ошибка загрузки (HTTP ${res.statusCode})');
    final mimeType=res.headers.contentType?.mimeType.toLowerCase();
    const genericAudioTypes=<String>{
@@ -749,6 +755,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    try{
     await (() async {
      await for(final chunk in res.timeout(const Duration(minutes:2))){
+      if(cancelled())throw StateError('Automatic podcast download cancelled');
       if(receivedBytes+chunk.length>maxEpisodeBytes)throw Exception('Выпуск превышает допустимый размер 500 МБ');
       // Some podcast hosts omit Content-Type. Inspect the beginning of the
       // payload as well, so an HTML/JSON error page is not saved as audio.
@@ -765,8 +772,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      await sink.flush();
     })().timeout(const Duration(minutes:30));
    }finally{await sink.close();}
+   if(cancelled())throw StateError('Automatic podcast download cancelled');
    if(receivedBytes==0||!await partial.exists()||await partial.length()==0)throw Exception('Загруженный файл пуст');
+   if(cancelled())throw StateError('Automatic podcast download cancelled');
    completedFile=await partial.rename(file.path);
+   if(cancelled())throw StateError('Automatic podcast download cancelled');
    _downloads[e.audioUrl]=completedFile!.path;
    await _save();
    saved=true;
