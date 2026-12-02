@@ -117,7 +117,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  final Set<String> _subscribed={}; final Set<String> _subscriptionChanges={}; final List<PodcastShow> _shows=[];
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
- bool _loading=false,_auto=false,_wifi=true,_skipSilence=false,_playbackTouched=false; int _tab=0; double _speed=1;
+ bool _loading=false,_auto=false,_wifi=true,_skipSilence=false,_playbackTouched=false; int _tab=0,_speedRevision=0; double _speed=1;
  int _searchRevision=0;
  int _sleepTimerRevision=0;
  int _volumeRevision=0;
@@ -1224,6 +1224,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final v=await showModalBottomSheet<double>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Скорость воспроизведения')),for(final n in [0.5,0.75,1.0,1.25,1.5,1.75,2.0,2.5,3.0])ListTile(title:Text(n.toString()+'x'),onTap:()=>Navigator.pop(c,n))])));
   if(v==null)return;
   final previousSpeed=_speed;
+  final speedRevision=++_speedRevision;
   final applyToPlayer=_isPodcastSource;
   efirPlaybackRestoreGuard.markUserInteraction();
   final speedIntentRevision=efirPlaybackRestoreGuard.revision;
@@ -1240,13 +1241,16 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(stillOwnsPodcastSpeed())await _player.setSpeed(v);
    await _save();
   }catch(err){
-   _speed=previousSpeed;
-   // Do not roll back a newer track's playback speed after an async save.
-   if(stillOwnsPodcastSpeed()){
-    try{await _player.setSpeed(previousSpeed);}catch(rollbackError){debugPrint('Podcast speed rollback: $rollbackError');}
+   // A slower failed save must not overwrite a speed selected in a newer dialog.
+   if(speedRevision==_speedRevision){
+    _speed=previousSpeed;
+    // Do not roll back a newer track's playback speed after an async save.
+    if(stillOwnsPodcastSpeed()){
+     try{await _player.setSpeed(previousSpeed);}catch(rollbackError){debugPrint('Podcast speed rollback: $rollbackError');}
+    }
+    if(mounted){setState((){});_msg('Не удалось сохранить скорость воспроизведения');}
    }
    debugPrint('Podcast speed save: $err');
-   if(mounted){setState((){});_msg('Не удалось сохранить скорость воспроизведения');}
    return;
   }
   if(mounted)setState((){});
