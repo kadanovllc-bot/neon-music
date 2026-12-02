@@ -865,6 +865,22 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   if(mounted)setState((){});
  }
  Future<void> skip(int d)=>tracks.isEmpty?Future<void>.value():play(current+d);
+ Future<void> replaceQueue(List<Track> next) async {
+  if(next.isEmpty)return;
+  final wasPlaying=audio.playing, position=audio.position, activePath=active?.path;
+  tracks..clear()..addAll(next);
+  final index=tracks.indexWhere((t)=>t.path==activePath);
+  current=index<0?0:index;
+  try{
+   final artworkUri=await _efirDefaultArtworkUri();
+   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир',artUri:artworkUri))).toList();
+   await audio.setAudioSources(sources,initialIndex:current,initialPosition:position,preload:true);
+   await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop);
+   await _persistLibrary();await _persistPlaybackState();
+   if(wasPlaying)unawaited(audio.play());
+  }catch(e){debugPrint('Queue update error: $e');}
+  if(mounted)setState((){});
+ }
  void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));unawaited(_persistLibrary());}
  Future<void> createPlaylist(String name) async {final n=name.trim();if(n.isEmpty||playlists.containsKey(n))return;playlists[n]=[];await _persistLibrary();if(mounted)setState((){});}
  Future<void> addToPlaylist(String name,int index) async {if(index<0||index>=tracks.length)return;final path=tracks[index].path;final list=playlists.putIfAbsent(name,()=>[]);if(!list.contains(path))list.add(path);await _persistLibrary();if(mounted){setState((){});ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Добавлено в «$name»')));}}
@@ -874,7 +890,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    try{await audio.setShuffleModeEnabled(next);shuffle=next;await _persistLibrary();if(mounted)setState((){});}
    catch(e){debugPrint('Shuffle mode error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось изменить перемешивание: $e')));}
   },
-  onQueue:()=>open(QueuePage(tracks:tracks,currentIndex:current,onPlay:play,onAdd:add)),
+  onQueue:()=>open(QueuePage(tracks:tracks,currentIndex:current,onPlay:play,onAdd:add,onChanged:replaceQueue)),
   onLoop:()async{
    final next=loop==LoopMode.off?LoopMode.all:(loop==LoopMode.all?LoopMode.one:LoopMode.off);
    try{await audio.setLoopMode(next);loop=next;await _persistLibrary();if(mounted)setState((){});}
@@ -1099,12 +1115,29 @@ class _EqualizerPageState extends State<EqualizerPage> {
  ])));
 }
 
-class QueuePage extends StatelessWidget{
- final List<Track> tracks;final int currentIndex;final ValueChanged<int> onPlay;final VoidCallback onAdd;
- QueuePage({super.key,required this.tracks,required this.currentIndex,required this.onPlay,required this.onAdd});
- @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Очередь воспроизведения',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),actions:[IconButton(onPressed:onAdd,icon:Glyph('plus',color:teal,size:18))]),body:ListView(padding:EdgeInsets.fromLTRB(14,8,14,20),children:[
- Section('СЕЙЧАС ИГРАЕТ'),if(tracks.isEmpty)Padding(padding:EdgeInsets.all(18),child:Text('Добавь музыку, чтобы наполнить очередь.',style:TextStyle(color:muted,fontSize:10))) else ...tracks.asMap().entries.map((e)=>ListTile(dense:true,contentPadding:EdgeInsets.symmetric(horizontal:5),leading:Text('${e.key+1}'.padLeft(2,'0'),style:TextStyle(color:e.key==currentIndex?teal:muted,fontSize:10,fontWeight:FontWeight.w700)),title:Text(e.value.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:e.key==currentIndex?FontWeight.w700:FontWeight.w400)),subtitle:Text(e.key==currentIndex?'Воспроизводится сейчас':'Локальная библиотека',style:TextStyle(color:muted,fontSize:8)),trailing:Glyph(e.key==currentIndex?'eq':'play',color:e.key==currentIndex?teal:muted,size:15),onTap:()=>onPlay(e.key))),
- ]));
+class QueuePage extends StatefulWidget{
+ final List<Track> tracks;final int currentIndex;final ValueChanged<int> onPlay;final VoidCallback onAdd;final ValueChanged<List<Track>> onChanged;
+ QueuePage({super.key,required this.tracks,required this.currentIndex,required this.onPlay,required this.onAdd,required this.onChanged});
+ @override State<QueuePage> createState()=>_QueuePageState();
+}
+class _QueuePageState extends State<QueuePage>{
+ late List<Track> items;
+ @override void initState(){super.initState();items=List<Track>.from(widget.tracks);}
+ void _reorder(int oldIndex,int newIndex){
+  if(newIndex>oldIndex)newIndex--;
+  final item=items.removeAt(oldIndex);items.insert(newIndex,item);
+  setState((){});widget.onChanged(List<Track>.from(items));
+ }
+ void _remove(int index){
+  if(items.length<=1)return;
+  final removed=items.removeAt(index);setState((){});
+  widget.onChanged(List<Track>.from(items));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('«${removed.title}» удалён из очереди')));
+ }
+ @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Очередь воспроизведения',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),actions:[IconButton(onPressed:widget.onAdd,icon:Glyph('plus',color:teal,size:18))]),body:items.isEmpty?Center(child:Text('Очередь пуста',style:TextStyle(color:muted,fontSize:11))):ReorderableListView.builder(padding:EdgeInsets.fromLTRB(14,8,14,20),itemCount:items.length,onReorder:_reorder,itemBuilder:(context,index){
+  final track=items[index];final isCurrent=track.path==widget.tracks[widget.currentIndex.clamp(0,widget.tracks.length-1)].path;
+  return ListTile(key:ValueKey(track.path),dense:true,contentPadding:EdgeInsets.symmetric(horizontal:5),leading:Text('${index+1}'.padLeft(2,'0'),style:TextStyle(color:isCurrent?teal:muted,fontSize:10,fontWeight:FontWeight.w700)),title:Text(track.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:isCurrent?FontWeight.w700:FontWeight.w400)),subtitle:Text(isCurrent?'Воспроизводится сейчас':'Локальная библиотека',style:TextStyle(color:muted,fontSize:8)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>_remove(index),icon:Glyph('close',color:muted,size:13)),Glyph('reorder',color:muted,size:15)]),onTap:()=>widget.onPlay(index));
+ }));
 }
 class ShortsPage extends StatefulWidget{ShortsPage({super.key});@override State<ShortsPage> createState()=>_ShortsPageState();}
 class _ShortsPageState extends State<ShortsPage>{
