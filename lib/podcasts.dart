@@ -1208,7 +1208,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Future<void> _bookmark() async {
   final episode=_playing;
   if(episode==null||!_isPodcastSource)return;
-  final bookmark=<String,dynamic>{'episode':episode.toJson(),'position':_player.position.inMilliseconds};
+  final position=_player.position.inMilliseconds;
+  final duplicate=_bookmarks.any((saved){
+   final savedEpisode=saved['episode'];
+   return savedEpisode is Map&&savedEpisode['audioUrl']==episode.audioUrl&&
+    saved['position'] is int&&(saved['position'] as int-position).abs()<=2000;
+  });
+  if(duplicate){if(mounted)_msg('Закладка для этого момента уже есть');return;}
+  final bookmark=<String,dynamic>{'episode':episode.toJson(),'position':position};
   _bookmarks.add(bookmark);
   try{
    await _save();
