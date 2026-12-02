@@ -638,7 +638,8 @@ class EfirHome extends StatefulWidget { EfirHome({super.key}); @override State<E
 class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  final audio=efirAudioPlayer; final tracks=<Track>[]; final favorites=<String>{};
  final musicCatalog=MusicCatalogRepository();
- final playlists=<String,List<String>>{}; final recentHistory=<String>[];
+ final playlists=<String,List<String>>{}; final recentHistory=<String>[]; final listeningStats=<String,Map<String,dynamic>>{};
+ Duration? _lastStatsPosition; Timer? _statsSaveTimer;
  int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
  Timer? _persistTimer,_restoreIndexTimer;
  StreamSubscription<int?>? _indexSubscription;
@@ -653,13 +654,13 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   efirPlaybackRestoreGuard.beginSession();
   WidgetsBinding.instance.addObserver(this);
   _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;if(_restoreExpectedIndex!=null){if(_restoreExpectedIndex==i){_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();}else{_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}}else{_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}_schedulePlaybackSave();if(mounted)setState((){});}});
-  _positionSubscription=audio.positionStream.listen((_) {if(_isMusicSource)_schedulePlaybackSave();});
+  _positionSubscription=audio.positionStream.listen((position) {if(_isMusicSource){_recordListeningProgress(position);_schedulePlaybackSave();}else{_lastStatsPosition=null;}});
   _playerStateSubscription=audio.playerStateStream.listen((_) {if(_isMusicSource){if(audio.playing){_schedulePlaybackSave();}else{unawaited(_persistPlaybackState());}}});
   unawaited(_restoreLibrary());
  }
  @override void dispose(){
   WidgetsBinding.instance.removeObserver(this);
-  _persistTimer?.cancel();_restoreIndexTimer?.cancel();
+  _persistTimer?.cancel();_restoreIndexTimer?.cancel();_statsSaveTimer?.cancel();
   unawaited(_persistPlaybackState());
   _indexSubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();
   // Keep the process-wide player alive for background playback.
@@ -705,6 +706,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final savedPlaylists=p.getString('efir_playlists_v1');
    if(savedPlaylists!=null){final decoded=jsonDecode(savedPlaylists) as Map<String,dynamic>;playlists.addAll(decoded.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
    recentHistory.addAll(p.getStringList('efir_recent_history')??[]);
+    final statsRaw=p.getString('efir_listening_stats_v1');if(statsRaw!=null){try{final decoded=jsonDecode(statsRaw) as Map<String,dynamic>;for(final entry in decoded.entries){if(entry.value is Map)listeningStats[entry.key]=Map<String,dynamic>.from(entry.value as Map);}}catch(e){debugPrint('Listening stats restore: $e');}}
    shuffle=p.getBool('efir_shuffle')??false;
    final savedLoop=p.getInt('efir_loop_mode');
    loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
@@ -739,7 +741,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   if(mounted)setState((){});
  }
  Future<void> _persistLibrary() async {
-  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
+  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setString('efir_listening_stats_v1',jsonEncode(listeningStats));await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
  }
  void _schedulePlaybackSave(){
   _persistTimer?.cancel();
@@ -837,8 +839,26 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть аудиофайл. Попробуйте выбрать его ещё раз.')));
   }
  }
+ void _recordListeningProgress(Duration position) {
+  final track=active;
+  if(track==null||!audio.playing){_lastStatsPosition=position;return;}
+  final previous=_lastStatsPosition;_lastStatsPosition=position;
+  if(previous==null)return;
+  final seconds=(position-previous).inSeconds;
+  if(seconds<=0||seconds>10)return;
+  final stats=listeningStats.putIfAbsent(track.path,()=>{'plays':0,'seconds':0,'lastPlayed':''});
+  stats['seconds']=(stats['seconds'] as int? ?? 0)+seconds;
+  _statsSaveTimer?.cancel();
+  _statsSaveTimer=Timer(const Duration(seconds:3),()=>unawaited(_persistLibrary()));
+ }
+ void _recordTrackPlay(String path) {
+  final stats=listeningStats.putIfAbsent(path,()=>{'plays':0,'seconds':0,'lastPlayed':''});
+  stats['plays']=(stats['plays'] as int? ?? 0)+1;
+  stats['lastPlayed']=DateTime.now().toIso8601String();
+  _lastStatsPosition=null;
+ }
  Future<void> play(int i) async {
-  if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();_playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
+  if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();_playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);_recordTrackPlay(path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
   try {
    final artworkUri=await _efirDefaultArtworkUri();
    final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир',artUri:artworkUri))).toList();
@@ -911,7 +931,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   onEqualizer:()=>open(EqualizerPage(equalizer:efirEqualizer))));}
  @override Widget build(BuildContext c){
   final pages=<Widget>[
-   CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onPlayCollection:playCollection,onTabChanged:switchTab))),
+   CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,listeningStats:listeningStats,onPlay:play,onPlayCollection:playCollection,onTabChanged:switchTab))),
    PodcastsPage(player:audio,onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab,onBeforePlayback:()async{_playbackTouched=true;if(efirAudioPlayer.playing)await efirAudioPlayer.pause();}),ShortsPage(),ChatsPage(),
    ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onServiceSettings:()=>open(const EfirServiceSettingsHubPage()),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirWorkspaceHubPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onPlayPlaylist:playPlaylist,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
@@ -3736,7 +3756,7 @@ class _PlaylistsPageState extends State<PlaylistsPage>{
  ]):ListView(padding:EdgeInsets.all(16),children:[Row(children:[Expanded(child:Text('${items.length} треков',style:TextStyle(color:muted,fontSize:10))),TextButton(onPressed:items.isEmpty?null:()=>widget.onPlayPlaylist(name!),child:Text('Играть всё',style:TextStyle(color:teal,fontSize:10))),TextButton(onPressed:_addTrack,child:Text('Добавить',style:TextStyle(color:teal,fontSize:10)))]),if(items.isEmpty)Padding(padding:EdgeInsets.all(20),child:Text('Плейлист пока пуст. Добавь в него свои треки.',style:TextStyle(color:muted,fontSize:10))) else ...items.map((i)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Cover('assets/mountain_cover.jpg',size:38),title:Text(widget.tracks[i].title,style:TextStyle(color:ink,fontSize:10)),trailing:GestureDetector(onTap:()=>widget.onPlay(i),child:Glyph('play',color:teal,size:15))))]),
  bottomNavigationBar:BottomBar(index:4,onChange:widget.onTabChanged));}
 }
-class SearchPage extends StatefulWidget{final List<Track> tracks;final Set<String> favorites;final List<String> recentHistory;final ValueChanged<int> onPlay;final ValueChanged<List<Track>> onPlayCollection;final ValueChanged<int> onTabChanged;SearchPage({super.key,required this.tracks,required this.favorites,required this.recentHistory,required this.onPlay,required this.onPlayCollection,required this.onTabChanged});@override State<SearchPage> createState()=>_SearchPageState();}
+class SearchPage extends StatefulWidget{final List<Track> tracks;final Set<String> favorites;final List<String> recentHistory;final Map<String,Map<String,dynamic>> listeningStats;final ValueChanged<int> onPlay;final ValueChanged<List<Track>> onPlayCollection;final ValueChanged<int> onTabChanged;SearchPage({super.key,required this.tracks,required this.favorites,required this.recentHistory,required this.listeningStats,required this.onPlay,required this.onPlayCollection,required this.onTabChanged});@override State<SearchPage> createState()=>_SearchPageState();}
 class _SearchPageState extends State<SearchPage>{
  final input=TextEditingController();static const tags=['Поп','Рок','Электроника','Хип-хоп','Джаз','Relax'];
  @override void dispose(){input.dispose();super.dispose();}
@@ -3746,7 +3766,7 @@ class _SearchPageState extends State<SearchPage>{
  TextField(controller:input,onChanged:(_)=>setState((){}),style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(prefixIcon:Padding(padding:EdgeInsets.all(12),child:Glyph('search',color:muted,size:15)),suffixIcon:input.text.isEmpty?null:IconButton(onPressed:(){input.clear();setState((){});},icon:Icon(Icons.close,color:muted,size:16)),hintText:'Трек или исполнитель...',hintStyle:TextStyle(color:muted,fontSize:10),filled:true,fillColor:tile,contentPadding:EdgeInsets.zero,border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide.none))),
  if(q.isEmpty)...[
  Section('Жанры'),Wrap(spacing:7,runSpacing:7,children:tags.map((s)=>ActionChip(label:Text(s,style:TextStyle(color:ink,fontSize:9)),backgroundColor:tile,side:BorderSide.none,onPressed:(){input.text=s;setState((){});})).toList()),
- Row(children:[Expanded(child:Section('Недавно слушали')),if(recent.isNotEmpty)TextButton(onPressed:()=>widget.onPlayCollection(recent.map((i)=>widget.tracks[i]).toList()),child:Text('Играть всё',style:TextStyle(color:teal,fontSize:9)))]),if(recent.isEmpty)Padding(padding:EdgeInsets.all(12),child:Text('История появится после первых прослушиваний.',style:TextStyle(color:muted,fontSize:10))) else ...recent.take(12).map((i)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Cover('assets/chill_morning.jpg',size:38),title:Text(widget.tracks[i].title,style:TextStyle(color:ink,fontSize:10)),subtitle:Text('Недавно прослушано',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('play',color:teal,size:15),onTap:()=>widget.onPlay(i))),
+ Row(children:[Expanded(child:Section('Недавно слушали')),if(recent.isNotEmpty)TextButton(onPressed:()=>widget.onPlayCollection(recent.map((i)=>widget.tracks[i]).toList()),child:Text('Играть всё',style:TextStyle(color:teal,fontSize:9)))]),if(recent.isEmpty)Padding(padding:EdgeInsets.all(12),child:Text('История появится после первых прослушиваний.',style:TextStyle(color:muted,fontSize:10))) else ...recent.take(12).map((i)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Cover('assets/chill_morning.jpg',size:38),title:Text(widget.tracks[i].title,style:TextStyle(color:ink,fontSize:10)),subtitle:Text('Прослушиваний: ${widget.listeningStats[widget.tracks[i].path]?['plays']??0} · ${((widget.listeningStats[widget.tracks[i].path]?['seconds'] as int? ?? 0)/60).floor()} мин.',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('play',color:teal,size:15),onTap:()=>widget.onPlay(i))),
  Row(children:[Expanded(child:Section('Избранное')),if(widget.favorites.isNotEmpty)TextButton(onPressed:()=>widget.onPlayCollection(widget.tracks.where((t)=>widget.favorites.contains(t.path)).toList()),child:Text('Играть всё',style:TextStyle(color:teal,fontSize:9)))]),if(widget.favorites.isEmpty)Text('Добавляй любимые треки сердечком в плеере.',style:TextStyle(color:muted,fontSize:10)) else ...widget.tracks.asMap().entries.where((e)=>widget.favorites.contains(e.value.path)).take(8).map((e)=>ListTile(dense:true,title:Text(e.value.title,style:TextStyle(color:ink,fontSize:10)),trailing:Glyph('heart',color:teal,size:14),onTap:()=>widget.onPlay(e.key))),
  ] else ...[
  Section('Результаты поиска'),if(found.isEmpty)Padding(padding:EdgeInsets.all(12),child:Text('Ничего не найдено в локальной библиотеке.',style:TextStyle(color:muted,fontSize:10))) else ...found.map((e)=>ListTile(dense:true,leading:Cover('assets/mountain_cover.jpg',size:38),title:Text(e.value.title,style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Локальный файл',style:TextStyle(color:muted,fontSize:9)),trailing:GestureDetector(onTap:()=>widget.onPlay(e.key),child:Glyph('play',color:teal,size:15)),onTap:()=>widget.onPlay(e.key))),
