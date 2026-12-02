@@ -922,11 +922,22 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Future<void> _expireSleepTimer({int? expectedRevision}) async {
   if(expectedRevision!=null&&expectedRevision!=_sleepTimerRevision)return;
   final expiryRevision=++_sleepTimerRevision;
+  final expiredDeadline=_sleepDeadlineMs;
   _sleepTimer?.cancel();_sleepTimer=null;_sleepDeadlineMs=null;_sleepLabel='Выкл.';
-  // Expiry must stop audio even if preference storage is temporarily unavailable.
+  // Do not discard an expired deadline if the audio service could not pause.
+  // Keep the deadline persisted and retry while the process remains alive.
   try{
    if(_isPodcastSource&&_player.playing)await _player.pause();
-  }catch(error){debugPrint('Podcast sleep timer pause: $error');}
+  }catch(error){
+   debugPrint('Podcast sleep timer pause: $error');
+   if(expiryRevision!=_sleepTimerRevision)return;
+   _sleepDeadlineMs=expiredDeadline;
+   _sleepLabel='Повтор';
+   final retryRevision=++_sleepTimerRevision;
+   _sleepTimer=Timer(const Duration(seconds:5),()=>unawaited(_expireSleepTimer(expectedRevision:retryRevision)));
+   if(mounted)setState((){});
+   return;
+  }
   // A replacement timer may have been saved while pause() was awaiting.
   if(expiryRevision!=_sleepTimerRevision)return;
   try{
