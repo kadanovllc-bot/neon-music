@@ -29,6 +29,9 @@ final LocalAuthentication efirLocalAuth = LocalAuthentication();
 final ValueNotifier<bool> efirAppLockState = ValueNotifier<bool>(false);
 bool efirBiometricInProgress = false;
 StreamSubscription<void>? efirNoisyOutputSubscription;
+StreamSubscription<AudioInterruptionEvent>? efirInterruptionSubscription;
+bool efirWasPlayingBeforeInterruption=false;
+String? efirInterruptedMediaId;
 
 Color bg=Color(0xFFFFFFFF), surface=Color(0xFFF4F6F8), tile=Color(0xFFE9EEF2);
 Color ink=Color(0xFF17212B), muted=Color(0xFF707579), teal=Color(0xFF3390EC), line=Color(0xFFDDE3E8);
@@ -2601,7 +2604,7 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
    :{'background_playback':true,'pause_on_disconnect':true,'auto_next_episode':false,'download_wifi_only':true,'new_episode_alerts':true,'remember_position':true,'auto_remove_finished':false};
   labels=isMusic
    ?{'background_playback':'Фоновое воспроизведение','pause_on_disconnect':'Ставить на паузу при отключении гарнитуры','resume_after_calls':'Возобновлять после звонка','auto_next':'Автоматически включать следующий трек','download_wifi_only':'Загружать только по Wi-Fi','normalize_volume':'Выравнивание громкости','remember_queue':'Запоминать очередь'}
-   :{'background_playback':'Фоновое воспроизведение','pause_on_disconnect':'Ставить на паузу при отключении гарнитуры','auto_next_episode':'Автоматически включать следующий выпуск','download_wifi_only':'Загружать только по Wi-Fi','new_episode_alerts':'Уведомлять о новых выпусках','remember_position':'Запоминать позицию прослушивания','auto_remove_finished':'Удалять прослушанные выпуски'};
+   :{'background_playback':'Фоновое воспроизведение','pause_on_disconnect':'Ставить на паузу при отключении гарнитуры','resume_after_calls':'Возобновлять после звонка','auto_next_episode':'Автоматически включать следующий выпуск','download_wifi_only':'Загружать только по Wi-Fi','new_episode_alerts':'Уведомлять о новых выпусках','remember_position':'Запоминать позицию прослушивания','auto_remove_finished':'Удалять прослушанные выпуски'};
   _load();
  }
  Future<void> _load()async{
