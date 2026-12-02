@@ -947,7 +947,7 @@ class PlayerPage extends StatelessWidget{
       final pos=s.data??Duration.zero;final dur=audio.duration??Duration.zero;final max=dur.inMilliseconds.toDouble();
       final v=max<=0?0.0:pos.inMilliseconds.clamp(0,dur.inMilliseconds).toDouble();
       return Column(children:[
-       SliderTheme(data:SliderTheme.of(c).copyWith(trackHeight:2,thumbShape:RoundSliderThumbShape(enabledThumbRadius:3.5),overlayShape:RoundSliderOverlayShape(overlayRadius:8)),child:Slider(value:v,max:max<=0?1:max,onChanged:max<=0?null:(x)=>audio.seek(Duration(milliseconds:x.round())),activeColor:teal,inactiveColor:line)),
+       SliderTheme(data:SliderTheme.of(c).copyWith(trackHeight:2,thumbShape:RoundSliderThumbShape(enabledThumbRadius:3.5),overlayShape:RoundSliderOverlayShape(overlayRadius:8)),child:Slider(value:v,max:max<=0?1:max,onChanged:max<=0?null:(x){efirPlaybackRestoreGuard.markUserInteraction();audio.seek(Duration(milliseconds:x.round()));},activeColor:teal,inactiveColor:line)),
        Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(_time(pos),style:TextStyle(fontSize:9,color:ink)),Text(_time(dur),style:TextStyle(fontSize:9,color:ink))]),
       ]);
      }),
@@ -958,11 +958,11 @@ class PlayerPage extends StatelessWidget{
      ]),
      SizedBox(height:12),
      CardSurface(padding:EdgeInsets.symmetric(horizontal:10,vertical:7),child:Row(children:[
-      Expanded(child:InkWell(onTap:()async{final p=audio.position;await audio.seek(p-Duration(seconds:10)<Duration.zero?Duration.zero:p-Duration(seconds:10));},child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.replay_10_rounded,color:teal,size:19),SizedBox(width:4),Text('−10 сек',style:TextStyle(color:ink,fontSize:9))]))),
+      Expanded(child:InkWell(onTap:()async{efirPlaybackRestoreGuard.markUserInteraction();final p=audio.position;await audio.seek(p-Duration(seconds:10)<Duration.zero?Duration.zero:p-Duration(seconds:10));},child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.replay_10_rounded,color:teal,size:19),SizedBox(width:4),Text('−10 сек',style:TextStyle(color:ink,fontSize:9))]))),
       Container(width:1,height:23,color:line),
-      Expanded(child:Center(child:PopupMenuButton<double>(tooltip:'Скорость воспроизведения',initialValue:audio.speed,onSelected:(v)async{await audio.setSpeed(v);final p=await SharedPreferences.getInstance();await p.setDouble('efir_playback_speed',v);},itemBuilder:(_)=>[0.75,1.0,1.25,1.5,1.75,2.0].map((v)=>PopupMenuItem<double>(value:v,child:Text('${v}×',style:TextStyle(color:ink,fontSize:11)))).toList(),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph('eq',color:teal,size:14),SizedBox(width:5),Text('${audio.speed}×',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),Icon(Icons.expand_more,color:muted,size:15)])))),
+      Expanded(child:Center(child:PopupMenuButton<double>(tooltip:'Скорость воспроизведения',initialValue:audio.speed,onSelected:(v)async{efirPlaybackRestoreGuard.markUserInteraction();await audio.setSpeed(v);}final p=await SharedPreferences.getInstance();await p.setDouble('efir_playback_speed',v);},itemBuilder:(_)=>[0.75,1.0,1.25,1.5,1.75,2.0].map((v)=>PopupMenuItem<double>(value:v,child:Text('${v}×',style:TextStyle(color:ink,fontSize:11)))).toList(),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph('eq',color:teal,size:14),SizedBox(width:5),Text('${audio.speed}×',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),Icon(Icons.expand_more,color:muted,size:15)])))),
       Container(width:1,height:23,color:line),
-      Expanded(child:InkWell(onTap:()async{final d=audio.duration;final p=audio.position+Duration(seconds:10);await audio.seek(d!=null&&p>d?d:p);},child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.forward_10_rounded,color:teal,size:19),SizedBox(width:4),Text('+10 сек',style:TextStyle(color:ink,fontSize:9))]))),
+      Expanded(child:InkWell(onTap:()async{efirPlaybackRestoreGuard.markUserInteraction();final d=audio.duration;final p=audio.position+Duration(seconds:10);await audio.seek(d!=null&&p>d?d:p);},child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.forward_10_rounded,color:teal,size:19),SizedBox(width:4),Text('+10 сек',style:TextStyle(color:ink,fontSize:9))]))),
      ])),
      SizedBox(height:12),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[
       GestureDetector(onTap:onFavorite,child:Glyph('heart',color:fav?teal:muted,size:17)),
