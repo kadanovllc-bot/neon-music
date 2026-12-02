@@ -1051,9 +1051,15 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }catch(err,stack){
    if(!saved){
     if(completedFile!=null){
-     if(_downloads[e.audioUrl]==completedFile!.path)_downloads.remove(e.audioUrl);
-     try{if(await completedFile!.exists())await completedFile!.delete();}catch(cleanupError){
-      debugPrint('Podcast completed download cleanup: $cleanupError');
+     // Delete the failed transfer only while this URL still points to its
+     // own file. A concurrent operation may already have adopted that path.
+     if(_downloads[e.audioUrl]==completedFile!.path){
+      _downloads.remove(e.audioUrl);
+      try{if(await completedFile!.exists())await completedFile!.delete();}catch(cleanupError){
+       debugPrint('Podcast completed download cleanup: $cleanupError');
+      }
+     }else{
+      debugPrint('Podcast completed download cleanup skipped: newer file mapping exists');
      }
     }
     if(partial!=null){
