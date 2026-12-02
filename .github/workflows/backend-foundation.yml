@@ -2,7 +2,7 @@ name: Efir backend foundation
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/efir-platform-foundation]
     paths:
       - "backend/**"
       - "docs/backend/**"
