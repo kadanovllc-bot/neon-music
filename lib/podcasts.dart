@@ -636,7 +636,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
   }catch(e){debugPrint('Podcast restore: $e');}
   if(mounted)setState((){});
-  if(mounted&&_shows.isNotEmpty)unawaited(_refresh());
+  if(mounted&&_shows.isNotEmpty)unawaited(_refresh().catchError((Object error,StackTrace stack){debugPrint('Podcast restore refresh task: $error');}));
  }
  Future<void> _save() {
   final operation=_saveQueue.then((_) async {
