@@ -710,10 +710,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     throw const FormatException('Документ не содержит RSS-канал или выпусков');
    }
    final out=<PodcastEpisode>[];
+   final seenAudioUrls=<String>{};
    for(final item in items){
-    final enc=item.findElements('enclosure').firstOrNull;final url=enc?.getAttribute('url')??'';
+    final enc=item.findElements('enclosure').firstOrNull;final url=enc?.getAttribute('url')?.trim()??'';
     final mediaUri=Uri.tryParse(url);
-    if(!_isSafePodcastHttpUri(mediaUri))continue;
+    if(!_isSafePodcastHttpUri(mediaUri)||!seenAudioUrls.add(url))continue;
     final title=item.getElement('title')?.innerText.trim()??'Новый выпуск';
     out.add(PodcastEpisode(title:title,audioUrl:url,date:item.getElement('pubDate')?.innerText??'',description:item.getElement('description')?.innerText??'',guid:item.getElement('guid')?.innerText??url,showTitle:show.title,artwork:show.artwork));
    }
