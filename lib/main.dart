@@ -173,9 +173,15 @@ Future<void> main() async {
  efirEqualizer=AndroidEqualizer();
  efirAudioPlayer=AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
  efirNoisyOutputSubscription=audioSession.becomingNoisyEventStream.listen((_) {
-  if(efirAudioPlayer.playing){
-   unawaited(efirAudioPlayer.pause().catchError((e){debugPrint('Pause after audio output disconnect: $e');}));
-  }
+  unawaited(() async {
+   final prefs=await SharedPreferences.getInstance();
+   final tag=efirAudioPlayer.sequenceState.currentSource?.tag;
+   final isPodcast=tag is MediaItem && tag.album=='Подкасты';
+   final key=isPodcast?'efir_podcasts_pause_on_disconnect':'efir_music_pause_on_disconnect';
+   if((prefs.getBool(key)??true)&&efirAudioPlayer.playing){
+    await efirAudioPlayer.pause();
+   }
+  }().catchError((e){debugPrint('Pause after audio output disconnect: $e');}));
  });
  try { final prefs=await SharedPreferences.getInstance(); final savedAvatar=prefs.getString('efir_profile_avatar_path'); efirProfileAvatar.value=(savedAvatar==null||savedAvatar.isEmpty||!File(savedAvatar).existsSync())?null:savedAvatar; applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; chatWallpaperPreset=prefs.getInt('efir_chat_wallpaper_preset')??0; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
  await ShorebirdUpdater.initialize(
@@ -2591,11 +2597,11 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
  @override void initState(){
   super.initState();
   values=isMusic
-   ?{'background_playback':true,'resume_after_calls':true,'auto_next':true,'download_wifi_only':false,'normalize_volume':false,'remember_queue':true}
-   :{'background_playback':true,'auto_next_episode':false,'download_wifi_only':true,'new_episode_alerts':true,'remember_position':true,'auto_remove_finished':false};
+   ?{'background_playback':true,'pause_on_disconnect':true,'resume_after_calls':true,'auto_next':true,'download_wifi_only':false,'normalize_volume':false,'remember_queue':true}
+   :{'background_playback':true,'pause_on_disconnect':true,'auto_next_episode':false,'download_wifi_only':true,'new_episode_alerts':true,'remember_position':true,'auto_remove_finished':false};
   labels=isMusic
-   ?{'background_playback':'Фоновое воспроизведение','resume_after_calls':'Возобновлять после звонка','auto_next':'Автоматически включать следующий трек','download_wifi_only':'Загружать только по Wi-Fi','normalize_volume':'Выравнивание громкости','remember_queue':'Запоминать очередь'}
-   :{'background_playback':'Фоновое воспроизведение','auto_next_episode':'Автоматически включать следующий выпуск','download_wifi_only':'Загружать только по Wi-Fi','new_episode_alerts':'Уведомлять о новых выпусках','remember_position':'Запоминать позицию прослушивания','auto_remove_finished':'Удалять прослушанные выпуски'};
+   ?{'background_playback':'Фоновое воспроизведение','pause_on_disconnect':'Ставить на паузу при отключении гарнитуры','resume_after_calls':'Возобновлять после звонка','auto_next':'Автоматически включать следующий трек','download_wifi_only':'Загружать только по Wi-Fi','normalize_volume':'Выравнивание громкости','remember_queue':'Запоминать очередь'}
+   :{'background_playback':'Фоновое воспроизведение','pause_on_disconnect':'Ставить на паузу при отключении гарнитуры','auto_next_episode':'Автоматически включать следующий выпуск','download_wifi_only':'Загружать только по Wi-Fi','new_episode_alerts':'Уведомлять о новых выпусках','remember_position':'Запоминать позицию прослушивания','auto_remove_finished':'Удалять прослушанные выпуски'};
   _load();
  }
  Future<void> _load()async{
