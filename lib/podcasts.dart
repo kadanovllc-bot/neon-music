@@ -1011,7 +1011,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    await _save();
    saved=true;
    if(!silent&&mounted)_msg('Эпизод скачан для офлайн-прослушивания');if(mounted)setState((){});
-  }catch(err){
+  }catch(err,stack){
    if(!saved){
     if(completedFile!=null){
      if(_downloads[e.audioUrl]==completedFile!.path)_downloads.remove(e.audioUrl);
@@ -1025,7 +1025,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      }
     }
    }
-   debugPrint('Podcast download: $err');
+   debugPrint('Podcast download: $err\n$stack');
    if(!silent&&mounted)_msg('Не удалось скачать: '+err.toString());
   }finally{
    if(client!=null)_autoDownloadClients.remove(client);
