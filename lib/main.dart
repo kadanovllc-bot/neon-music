@@ -1091,14 +1091,43 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  }
  Future<void> replaceQueue(List<Track> next) async {
   if(next.isEmpty)return;
-  // Keep the currently playing item and its position when it survives a queue
-  // edit. If it was removed, continue from the nearest valid item at 0:00.
+  // Snapshot the actual player sequence before replacing it. The library's
+  // current index is not a queue index after collections and reordering.
   final wasPlaying=audio.playing;
   final previousPosition=audio.position;
+  final sequence=audio.sequenceState.sequence;
+  final oldQueuePaths=sequence.map((source){
+   final tag=source.tag;
+   return tag is MediaItem&&tag.album=='Эфир'?tag.id:null;
+  }).whereType<String>().toList();
   final activePath=_isMusicSource?active?.path:null;
-  final previousIndex=current;
+  final oldQueueIndex=audio.currentIndex??(activePath==null?-1:oldQueuePaths.indexOf(activePath));
   final retainedIndex=activePath==null?-1:next.indexWhere((t)=>t.path==activePath);
-  final nextIndex=retainedIndex>=0?retainedIndex:previousIndex.clamp(0,next.length-1).toInt();
+  var nextIndex=retainedIndex;
+  if(nextIndex<0){
+   // The active track was removed: prefer the next surviving item in the
+   // previous queue order, then the closest previous item.
+   String? replacementPath;
+   if(oldQueueIndex>=0&&oldQueueIndex<oldQueuePaths.length){
+    for(var i=oldQueueIndex+1;i<oldQueuePaths.length;i++){
+     if(next.any((track)=>track.path==oldQueuePaths[i])){
+      replacementPath=oldQueuePaths[i];
+      break;
+     }
+    }
+    if(replacementPath==null){
+     for(var i=oldQueueIndex-1;i>=0;i--){
+      if(next.any((track)=>track.path==oldQueuePaths[i])){
+       replacementPath=oldQueuePaths[i];
+       break;
+      }
+     }
+    }
+   }
+   nextIndex=replacementPath==null
+       ?(oldQueueIndex<0?current:oldQueueIndex).clamp(0,next.length-1).toInt()
+       :next.indexWhere((track)=>track.path==replacementPath);
+  }
   final nextPosition=retainedIndex>=0?previousPosition:Duration.zero;
   efirPlaybackRestoreGuard.markUserInteraction();
   _playbackTouched=true;
