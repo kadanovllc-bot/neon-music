@@ -241,7 +241,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  Future<void> _speedDialog() async {
   final v=await showModalBottomSheet<double>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Скорость воспроизведения')),for(final n in [0.5,0.75,1.0,1.25,1.5,1.75,2.0,2.5,3.0])ListTile(title:Text(n.toString()+'x'),onTap:()=>Navigator.pop(c,n))])));
-  if(v==null)return;efirPlaybackRestoreGuard.markUserInteraction();_speed=v;if(_isPodcastSource)await _player.setSpeed(v);await _save();if(mounted)setState((){});}
+  if(v==null)return;efirPlaybackRestoreGuard.markUserInteraction();_speed=v;if(_isPodcastSource)await _player.setSpeed(v);await _save();if(mounted)setState((){});
  }
  Future<void> _sleepDialog() async {
   final n=await showModalBottomSheet<int>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Таймер сна')),for(final m in [15,30,45,60,90])ListTile(title:Text('$m минут'),onTap:()=>Navigator.pop(c,m)),ListTile(title:const Text('Отключить'),onTap:()=>Navigator.pop(c,0))])));
