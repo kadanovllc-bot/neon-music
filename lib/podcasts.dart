@@ -1339,6 +1339,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(requestRevision!=_sleepTimerRevision)return;
    if(!saved)throw StateError('Sleep timer preference was not saved');
   }catch(error){
+   // A failed older request must not re-arm a timer after a newer selection.
+   if(requestRevision!=_sleepTimerRevision)return;
    debugPrint('Podcast sleep timer save: $error');
    // Keep the previous deadline active if the replacement could not be saved.
    _armSleepTimer();
