@@ -104,6 +104,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    await prefs.setString('efir_podcast_last_episode_v1',encodedEpisode);
    await prefs.setInt('efir_podcast_position_ms_v1',position);
    await prefs.setBool('efir_podcast_was_playing_v1',wasPlaying);
+   await prefs.setInt('efir_podcast_saved_at_ms_v1',DateTime.now().millisecondsSinceEpoch);
    await prefs.setDouble('efir_podcast_speed_v1',speed);
    if(_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
     await prefs.setString('efir_last_audio_type_v1','podcast');
@@ -129,6 +130,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
    _speed=(p.getDouble('efir_podcast_speed_v1')??1.0).clamp(0.5,3.0).toDouble();
    final last=p.getString('efir_podcast_last_episode_v1');
+   final savedAt=p.getInt('efir_podcast_saved_at_ms_v1');
+   final now=DateTime.now().millisecondsSinceEpoch;
+   final podcastStateIsFresh=savedAt==null||(savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&now-savedAt<=const Duration(days:30).inMilliseconds);
    // Do not let an asynchronous restore overwrite playback started by the user.
    if(last!=null&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_playing==null&&_player.sequenceState.currentSource==null){
     final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
@@ -149,14 +153,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      // Respect the service preference: disabling position memory always
      // starts a restored episode from the beginning.
      final rememberPosition=p.getBool('efir_podcasts_remember_position')??true;
-     final savedPosition=rememberPosition?(p.getInt('efir_podcast_position_ms_v1')??0):0;
+     final savedPosition=rememberPosition&&podcastStateIsFresh?(p.getInt('efir_podcast_position_ms_v1')??0):0;
      if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
      if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
       await _player.setSpeed(_speed);
       // Resume only when the last podcast session was actively playing.
       // A session that was paused before exit remains paused after restart.
       if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl&&
-       (p.getBool('efir_podcast_was_playing_v1')??false)){
+       podcastStateIsFresh&&(p.getBool('efir_podcast_was_playing_v1')??false)){
        unawaited(_player.play().catchError((e){debugPrint('Podcast resume: $e');}));
       }
      }
