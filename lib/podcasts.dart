@@ -50,7 +50,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
  bool _loading=false,_auto=false,_wifi=true,_skipSilence=false,_playbackTouched=false; int _tab=0; double _speed=1;
- Timer? _sleepTimer; String _sleepLabel='Выкл.';
+ Timer? _sleepTimer; int? _sleepDeadlineMs; String _sleepLabel='Выкл.';
  @override void initState(){
   super.initState();
   WidgetsBinding.instance.addObserver(this);
@@ -94,6 +94,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused||state==AppLifecycleState.detached){
    _playbackSaveTimer?.cancel();
    unawaited(_persistPlaybackState());
+  }
+  if(state==AppLifecycleState.resumed){
+   unawaited(_checkSleepDeadline());
   }
   if(state==AppLifecycleState.paused){
    unawaited(() async {
@@ -201,6 +204,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _playlist.addAll((p.getStringList('efir_podcast_playlist_v1')??[]).map((s)=>PodcastEpisode.fromJson(jsonDecode(s))));
    _bookmarks.addAll((p.getStringList('efir_podcast_bookmarks_v1')??[]).map((s)=>Map<String,dynamic>.from(jsonDecode(s))));
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
+   final savedSleepDeadline=p.getInt('efir_podcast_sleep_deadline_ms_v1');
+   if(savedSleepDeadline!=null){_sleepDeadlineMs=savedSleepDeadline;_armSleepTimer();}
    Map<String,dynamic>? playbackSnapshot;
    final snapshotRaw=p.getString('efir_podcast_playback_snapshot_v1');
    if(snapshotRaw!=null){
@@ -397,9 +402,35 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final v=await showModalBottomSheet<double>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Скорость воспроизведения')),for(final n in [0.5,0.75,1.0,1.25,1.5,1.75,2.0,2.5,3.0])ListTile(title:Text(n.toString()+'x'),onTap:()=>Navigator.pop(c,n))])));
   if(v==null)return;efirPlaybackRestoreGuard.markUserInteraction();_speed=v;if(_isPodcastSource)await _player.setSpeed(v);await _save();if(mounted)setState((){});
  }
+ void _armSleepTimer(){
+  _sleepTimer?.cancel();
+  final deadline=_sleepDeadlineMs;
+  if(deadline==null){_sleepLabel='Выкл.';return;}
+  final remaining=deadline-DateTime.now().millisecondsSinceEpoch;
+  if(remaining<=0){unawaited(_expireSleepTimer());return;}
+  _sleepLabel='${(remaining/60000).ceil()} мин';
+  _sleepTimer=Timer(Duration(milliseconds:remaining),()=>unawaited(_expireSleepTimer()));
+ }
+ Future<void> _expireSleepTimer() async {
+  _sleepTimer?.cancel();_sleepTimer=null;_sleepDeadlineMs=null;_sleepLabel='Выкл.';
+  final prefs=await SharedPreferences.getInstance();
+  await prefs.remove('efir_podcast_sleep_deadline_ms_v1');
+  if(_isPodcastSource&&_player.playing)await _player.pause();
+  if(mounted)setState((){});
+ }
+ Future<void> _checkSleepDeadline() async {
+  final deadline=_sleepDeadlineMs;
+  if(deadline!=null&&DateTime.now().millisecondsSinceEpoch>=deadline){await _expireSleepTimer();}
+  else if(deadline!=null&&mounted){_armSleepTimer();setState((){});}
+ }
  Future<void> _sleepDialog() async {
   final n=await showModalBottomSheet<int>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Таймер сна')),for(final m in [15,30,45,60,90])ListTile(title:Text('$m минут'),onTap:()=>Navigator.pop(c,m)),ListTile(title:const Text('Отключить'),onTap:()=>Navigator.pop(c,0))])));
-  if(n==null)return;_sleepTimer?.cancel();if(n==0){_sleepLabel='Выкл.';}else{_sleepLabel='$n мин';_sleepTimer=Timer(Duration(minutes:n),(){if(_isPodcastSource)unawaited(_player.pause());});}if(mounted)setState((){});
+  if(n==null)return;
+  _sleepTimer?.cancel();
+  final prefs=await SharedPreferences.getInstance();
+  if(n==0){_sleepDeadlineMs=null;_sleepLabel='Выкл.';await prefs.remove('efir_podcast_sleep_deadline_ms_v1');}
+  else{_sleepDeadlineMs=DateTime.now().add(Duration(minutes:n)).millisecondsSinceEpoch;await prefs.setInt('efir_podcast_sleep_deadline_ms_v1',_sleepDeadlineMs!);_armSleepTimer();}
+  if(mounted)setState((){});
  }
  Future<void> _addPlaylist(PodcastEpisode e) async {if(!_playlist.any((x)=>x.guid==e.guid)){_playlist.add(e);await _save();_msg('Добавлено в плейлист');}if(mounted)setState((){});}
  String _time(Duration d)=>d.inMinutes.toString().padLeft(2,'0')+':'+d.inSeconds.remainder(60).toString().padLeft(2,'0');
