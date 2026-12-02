@@ -177,26 +177,32 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
   if(state==AppLifecycleState.paused){
    unawaited(() async {
-    final initialEpisodeId=_playing?.audioUrl;
-    final initialMediaTag=_player.sequenceState.currentSource?.tag;
-    final initialMediaId=initialMediaTag is MediaItem?initialMediaTag.id:null;
-    final intentRevision=efirPlaybackRestoreGuard.revision;
-    final prefs=await SharedPreferences.getInstance();
-    final latestEpisodeId=_playing?.audioUrl;
-    final latestMediaTag=_player.sequenceState.currentSource?.tag;
-    final latestMediaId=latestMediaTag is MediaItem?latestMediaTag.id:null;
-    // A delayed lifecycle callback must not pause a newly selected episode
-    // or override a newer playback action while preferences were loading.
-    if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
-       initialEpisodeId!=null&&latestEpisodeId==initialEpisodeId&&
-       initialMediaId!=null&&latestMediaId==initialMediaId&&
-       _isEfirPodcastMediaItem(latestMediaTag)&&
-       intentRevision==efirPlaybackRestoreGuard.revision&&
-       _isPodcastSource&&_player.playing&&
-       !(prefs.getBool('efir_podcasts_background_playback')??true)){
-     efirPlaybackRestoreGuard.markUserInteraction();
-     await _player.pause();
-     await _persistPlaybackState();
+    try{
+     final initialEpisodeId=_playing?.audioUrl;
+     final initialMediaTag=_player.sequenceState.currentSource?.tag;
+     final initialMediaId=initialMediaTag is MediaItem?initialMediaTag.id:null;
+     final intentRevision=efirPlaybackRestoreGuard.revision;
+     final prefs=await SharedPreferences.getInstance();
+     final latestEpisodeId=_playing?.audioUrl;
+     final latestMediaTag=_player.sequenceState.currentSource?.tag;
+     final latestMediaId=latestMediaTag is MediaItem?latestMediaTag.id:null;
+     // A delayed lifecycle callback must not pause a newly selected episode
+     // or override a newer playback action while preferences were loading.
+     if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
+        initialEpisodeId!=null&&latestEpisodeId==initialEpisodeId&&
+        initialMediaId!=null&&latestMediaId==initialMediaId&&
+        _isEfirPodcastMediaItem(latestMediaTag)&&
+        intentRevision==efirPlaybackRestoreGuard.revision&&
+        _isPodcastSource&&_player.playing&&
+        !(prefs.getBool('efir_podcasts_background_playback')??true)){
+      efirPlaybackRestoreGuard.markUserInteraction();
+      await _player.pause();
+      await _persistPlaybackState();
+     }
+    }catch(error){
+     // Lifecycle callbacks are fire-and-forget; contain storage/player errors
+     // so a transient failure cannot become an unhandled async exception.
+     debugPrint('Podcast background lifecycle policy: $error');
     }
    }());
   }
