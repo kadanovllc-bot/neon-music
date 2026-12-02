@@ -112,9 +112,16 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }else{
      await _player.setAudioSource(AudioSource.uri(Uri.parse(episode.audioUrl),tag:media));
     }
+    // A user may choose another source while setAudioSource is in flight.
+    // Never let the remainder of this restore seek or resume over that choice.
+    if(_playbackTouched||!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl)return;
     final savedPosition=p.getInt('efir_podcast_position_ms_v1')??0;
-    if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
+    if(savedPosition>0){
+     await _player.seek(Duration(milliseconds:savedPosition));
+     if(_playbackTouched||!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl)return;
+    }
     await _player.setSpeed(_speed);
+    if(_playbackTouched||!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl)return;
     // Resume only when the last podcast session was actively playing.
     // A session that was paused before exit remains paused after restart.
     if(p.getBool('efir_podcast_was_playing_v1')??false){
