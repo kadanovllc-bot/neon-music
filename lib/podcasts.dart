@@ -45,6 +45,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
  bool _refreshing=false;
+ Future<void> _saveQueue=Future<void>.value();
  List<PodcastEpisode> _activeQueue=[];
  Timer? _playbackSaveTimer;
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
@@ -288,13 +289,24 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(mounted)setState((){});
   if(_shows.isNotEmpty)unawaited(_refresh());
  }
- Future<void> _save() async {
-  final p=await SharedPreferences.getInstance();
-  await p.setStringList('efir_podcast_subscriptions_v1',_shows.map((s)=>jsonEncode(s.toJson())).toList());
-  await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
-  await p.setStringList('efir_podcast_playlist_v1',_playlist.map((e)=>jsonEncode(e.toJson())).toList());
-  await p.setStringList('efir_podcast_bookmarks_v1',_bookmarks.map((e)=>jsonEncode(e)).toList());
-  await p.setBool('efir_podcast_auto_v1',_auto);await p.setBool('efir_podcast_wifi_v1',_wifi);await p.setBool('efir_podcast_skip_v1',_skipSilence);await p.setDouble('efir_podcast_speed_v1',_speed);
+ Future<void> _save() {
+  final operation=_saveQueue.then((_) async {
+   final p=await SharedPreferences.getInstance();
+   await p.setStringList('efir_podcast_subscriptions_v1',_shows.map((s)=>jsonEncode(s.toJson())).toList());
+   await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
+   await p.setStringList('efir_podcast_playlist_v1',_playlist.map((e)=>jsonEncode(e.toJson())).toList());
+   await p.setStringList('efir_podcast_bookmarks_v1',_bookmarks.map((e)=>jsonEncode(e)).toList());
+   await p.setBool('efir_podcast_auto_v1',_auto);
+   await p.setBool('efir_podcast_wifi_v1',_wifi);
+   await p.setBool('efir_podcast_skip_v1',_skipSilence);
+   await p.setDouble('efir_podcast_speed_v1',_speed);
+  });
+  // Keep the queue usable after a failed write while returning that failure
+  // to the caller so transactional UI operations can roll back their state.
+  _saveQueue=operation.then<void>((_) {},onError:(Object error,StackTrace stack){
+   debugPrint('Podcast save queue: $error');
+  });
+  return operation;
  }
  void _msg(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),behavior:SnackBarBehavior.floating));}
  Future<void> _searchShows([String? query]) async {
