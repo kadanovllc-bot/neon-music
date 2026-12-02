@@ -1136,12 +1136,25 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   for(final track in pending){
    try{
     final metadata=await readAudioFileMetadata(track.path);
+    // Metadata reads can finish after a track was removed or the page closed.
+    // Do not let a stale scan repopulate genres or mutate an orphaned Track.
+    if(!mounted||!tracks.any((current)=>identical(current,track)))continue;
     if(metadata.title!=null&&metadata.title!.isNotEmpty&&track.title!=metadata.title){track.title=metadata.title!;changed=true;}
     if(metadata.artist!=null&&metadata.artist!.isNotEmpty&&track.artist!=metadata.artist){track.artist=metadata.artist;changed=true;}
     if(metadata.album!=null&&metadata.album!.isNotEmpty&&track.album!=metadata.album){track.album=metadata.album;changed=true;}
     if(metadata.year!=null&&metadata.year!.isNotEmpty&&track.year!=metadata.year){track.year=metadata.year;changed=true;}
     if(metadata.genre!=null&&metadata.genre!.isNotEmpty&&!trackGenres.containsKey(track.path)){trackGenres[track.path]=metadata.genre!;changed=true;}
-    if(metadata.artwork!=null&&track.artworkPath==null){final dir=await getApplicationSupportDirectory();final artDir=Directory('${dir.path}/efir_album_artwork');if(!await artDir.exists())await artDir.create(recursive:true);final artFile=File('${artDir.path}/${track.path.hashCode.abs()}.img');await artFile.writeAsBytes(metadata.artwork!,flush:true);track.artworkPath=artFile.path;changed=true;}
+    if(metadata.artwork!=null&&track.artworkPath==null){
+     final dir=await getApplicationSupportDirectory();
+     if(!mounted||!tracks.any((current)=>identical(current,track)))continue;
+     final artDir=Directory('${dir.path}/efir_album_artwork');
+     if(!await artDir.exists())await artDir.create(recursive:true);
+     if(!mounted||!tracks.any((current)=>identical(current,track)))continue;
+     final artFile=File('${artDir.path}/${track.path.hashCode.abs()}.img');
+     await artFile.writeAsBytes(metadata.artwork!,flush:true);
+     if(!mounted||!tracks.any((current)=>identical(current,track)))continue;
+     track.artworkPath=artFile.path;changed=true;
+    }
    }catch(e){debugPrint('Audio metadata ${track.path}: $e');}
   }
   if(changed){await _persistLibrary();if(mounted)setState((){});}
