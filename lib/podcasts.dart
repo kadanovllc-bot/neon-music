@@ -245,6 +245,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final writeMediaTag=_player.sequenceState.currentSource?.tag;
    final writeMediaId=writeMediaTag is MediaItem?writeMediaTag.id:null;
    final prefs=await SharedPreferences.getInstance();
+   Future<void> writePreference(Future<bool> result,String key) async {
+    if(!await result)throw StateError('Podcast playback preference was not saved: $key');
+   }
    final episode=_playing;
    final latestMediaTag=_player.sequenceState.currentSource?.tag;
    final latestMediaId=latestMediaTag is MediaItem?latestMediaTag.id:null;
@@ -259,9 +262,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final speed=_speed;
    final encodedEpisode=jsonEncode(episode.toJson());
    if(!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl)return;
-   await prefs.setString('efir_podcast_last_episode_v1',encodedEpisode);
-   await prefs.setInt('efir_podcast_position_ms_v1',position);
-   await prefs.setBool('efir_podcast_was_playing_v1',wasPlaying);
+   await writePreference(prefs.setString('efir_podcast_last_episode_v1',encodedEpisode),'efir_podcast_last_episode_v1');
+   await writePreference(prefs.setInt('efir_podcast_position_ms_v1',position),'efir_podcast_position_ms_v1');
+   await writePreference(prefs.setBool('efir_podcast_was_playing_v1',wasPlaying),'efir_podcast_was_playing_v1');
    // Re-check the shared player after the awaited compatibility writes.
    // A music selection or a newer user intent must not publish this snapshot.
    final latestCommitTag=_player.sequenceState.currentSource?.tag;
@@ -270,24 +273,24 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
       latestCommitId!=writeMediaId||
       writeIntentRevision!=efirPlaybackRestoreGuard.revision)return;
    final savedAt=DateTime.now().millisecondsSinceEpoch;
-   await prefs.setInt('efir_podcast_saved_at_ms_v1',savedAt);
+   await writePreference(prefs.setInt('efir_podcast_saved_at_ms_v1',savedAt),'efir_podcast_saved_at_ms_v1');
    if(!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl||
       writeIntentRevision!=efirPlaybackRestoreGuard.revision)return;
    final queueSnapshot=_activeQueue.isNotEmpty?_activeQueue:<PodcastEpisode>[episode];
-   await prefs.setString('efir_podcast_playback_snapshot_v1',jsonEncode({
+   await writePreference(prefs.setString('efir_podcast_playback_snapshot_v1',jsonEncode({
     'version':2,'savedAtMs':savedAt,'episode':episode.toJson(),
     'queue':queueSnapshot.map((item)=>item.toJson()).toList(),
     'positionMs':position,'wasPlaying':wasPlaying,'speed':speed,
-   }));
+   })),'efir_podcast_playback_snapshot_v1');
    if(!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl||
       writeIntentRevision!=efirPlaybackRestoreGuard.revision)return;
-   await prefs.setDouble('efir_podcast_speed_v1',speed);
+   await writePreference(prefs.setDouble('efir_podcast_speed_v1',speed),'efir_podcast_speed_v1');
    final finalTag=_player.sequenceState.currentSource?.tag;
    final finalId=finalTag is MediaItem?finalTag.id:null;
    if(_isPodcastSource&&_playing?.audioUrl==episode.audioUrl&&
       finalId==writeMediaId&&
       writeIntentRevision==efirPlaybackRestoreGuard.revision){
-    await prefs.setString('efir_last_audio_type_v1','podcast');
+    await writePreference(prefs.setString('efir_last_audio_type_v1','podcast'),'efir_last_audio_type_v1');
    }
   }catch(e){debugPrint('Podcast playback state save: $e');}
  }
