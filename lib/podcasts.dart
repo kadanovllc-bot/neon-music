@@ -31,16 +31,47 @@ class PodcastsPage extends StatefulWidget {
  const PodcastsPage({super.key,required this.onEpisode,required this.onTabChanged,this.onBeforePlayback});
  @override State<PodcastsPage> createState()=>_PodcastsPageState();
 }
-class _PodcastsPageState extends State<PodcastsPage> {
+class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver {
  final _search=TextEditingController(); final _player=AudioPlayer(handleInterruptions:true);
  StreamSubscription<void>? _noisyOutputSubscription;
+ StreamSubscription<Duration>? _positionSubscription;
+ Timer? _playbackSaveTimer;
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
  final Set<String> _subscribed={}; final List<PodcastShow> _shows=[];
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
  bool _loading=false,_auto=false,_wifi=true,_skipSilence=false; int _tab=0; double _speed=1;
  Timer? _sleepTimer; String _sleepLabel='Выкл.';
- @override void initState(){super.initState();unawaited(_bindNoisyOutput());_restore();}
+ @override void initState(){
+  super.initState();
+  WidgetsBinding.instance.addObserver(this);
+  _positionSubscription=_player.positionStream.listen((_)=>_schedulePlaybackSave());
+  unawaited(_bindNoisyOutput());
+  _restore();
+ }
+ @override void didChangeAppLifecycleState(AppLifecycleState state){
+  if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused||state==AppLifecycleState.detached){
+   _playbackSaveTimer?.cancel();
+   unawaited(_persistPlaybackState());
+  }
+ }
+ void _schedulePlaybackSave(){
+  _playbackSaveTimer?.cancel();
+  _playbackSaveTimer=Timer(const Duration(seconds:3),()=>unawaited(_persistPlaybackState()));
+ }
+ Future<void> _persistPlaybackState() async {
+  final episode=_playing;
+  if(episode==null)return;
+  final position=_player.position.inMilliseconds;
+  final wasPlaying=_player.playing;
+  try{
+   final prefs=await SharedPreferences.getInstance();
+   await prefs.setString('efir_podcast_last_episode_v1',jsonEncode(episode.toJson()));
+   await prefs.setInt('efir_podcast_position_ms_v1',position);
+   await prefs.setBool('efir_podcast_was_playing_v1',wasPlaying);
+   await prefs.setDouble('efir_podcast_speed_v1',_speed);
+  }catch(e){debugPrint('Podcast playback state save: $e');}
+ }
  Future<void> _bindNoisyOutput() async {
   try {
    final session=await AudioSession.instance;
@@ -50,7 +81,12 @@ class _PodcastsPageState extends State<PodcastsPage> {
    });
   }catch(e){debugPrint('Podcast audio output listener: $e');}
  }
- @override void dispose(){_search.dispose();_sleepTimer?.cancel();_noisyOutputSubscription?.cancel();_player.dispose();super.dispose();}
+ @override void dispose(){
+  WidgetsBinding.instance.removeObserver(this);
+  _playbackSaveTimer?.cancel();
+  unawaited(_persistPlaybackState());
+  _search.dispose();_sleepTimer?.cancel();_noisyOutputSubscription?.cancel();_positionSubscription?.cancel();_player.dispose();super.dispose();
+ }
 
  Future<void> _restore() async {
   final p=await SharedPreferences.getInstance();
@@ -61,6 +97,22 @@ class _PodcastsPageState extends State<PodcastsPage> {
    _playlist.addAll((p.getStringList('efir_podcast_playlist_v1')??[]).map((s)=>PodcastEpisode.fromJson(jsonDecode(s))));
    _bookmarks.addAll((p.getStringList('efir_podcast_bookmarks_v1')??[]).map((s)=>Map<String,dynamic>.from(jsonDecode(s))));
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
+   _speed=p.getDouble('efir_podcast_speed_v1')??1.0;
+   final last=p.getString('efir_podcast_last_episode_v1');
+   if(last!=null){
+    final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
+    final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork));
+    final local=_downloads[episode.audioUrl];
+    if(local!=null&&File(local).existsSync()){
+     await _player.setAudioSource(AudioSource.file(local,tag:media));
+    }else{
+     await _player.setAudioSource(AudioSource.uri(Uri.parse(episode.audioUrl),tag:media));
+    }
+    final savedPosition=p.getInt('efir_podcast_position_ms_v1')??0;
+    if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
+    _playing=episode;
+    await _player.setSpeed(_speed);
+   }
   }catch(e){debugPrint('Podcast restore: $e');}
   if(mounted)setState((){});
   if(_shows.isNotEmpty)unawaited(_refresh());
@@ -132,6 +184,7 @@ class _PodcastsPageState extends State<PodcastsPage> {
  Future<void> _play(PodcastEpisode e) async {
   try{
    await widget.onBeforePlayback?.call();
+   final sameEpisode=_playing?.guid==e.guid&&_playing?.audioUrl==e.audioUrl;
    final media=MediaItem(
     id:e.guid.isEmpty?e.audioUrl:e.guid,
     title:e.title,
@@ -140,15 +193,18 @@ class _PodcastsPageState extends State<PodcastsPage> {
     artUri:e.artwork.isEmpty?null:Uri.tryParse(e.artwork),
    );
    final path=_downloads[e.audioUrl];
-   if(path!=null&&File(path).existsSync()){
-    await _player.setAudioSource(AudioSource.file(path,tag:media));
-   }else{
-    await _player.setAudioSource(AudioSource.uri(Uri.parse(e.audioUrl),tag:media));
+   if(!sameEpisode){
+    if(path!=null&&File(path).existsSync()){
+     await _player.setAudioSource(AudioSource.file(path,tag:media));
+    }else{
+     await _player.setAudioSource(AudioSource.uri(Uri.parse(e.audioUrl),tag:media));
+    }
    }
    await _player.setSpeed(_speed);
    _playing=e;
    if(mounted)setState((){});
    unawaited(_player.play().catchError((err){_msg('Воспроизведение остановлено: '+err.toString());}));
+   _schedulePlaybackSave();
   }catch(err){_msg('Не удалось воспроизвести: '+err.toString());}
  }
  Future<void> _bookmark() async {
