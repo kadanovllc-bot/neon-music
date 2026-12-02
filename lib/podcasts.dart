@@ -891,7 +891,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      final connectivity=await Connectivity().checkConnectivity();
      if(!mounted||!_auto||!_subscribed.contains(s.feedUrl)||
         !connectivity.contains(ConnectivityResult.wifi))return;
-    }catch(_){return;}
+    }catch(error,stack){
+     // A connectivity plugin failure must stop Wi-Fi-only downloads, but
+     // retain a diagnostic so background auto-download failures are traceable.
+     debugPrint('Podcast auto-download connectivity check: $error');
+     return;
+    }
    }
    final savedPath=_downloads[e.audioUrl];
    if(savedPath!=null){
