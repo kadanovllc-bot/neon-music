@@ -640,7 +640,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  final audio=efirAudioPlayer; final tracks=<Track>[]; final favorites=<String>{};
  final musicCatalog=MusicCatalogRepository();
  final playlists=<String,List<String>>{}; final recentHistory=<String>[]; final listeningStats=<String,Map<String,dynamic>>{}; final trackGenres=<String,String>{};
- Duration? _lastStatsPosition; Timer? _statsSaveTimer;
+ Duration? _lastStatsPosition; DateTime? _lastStatsWallClock; Timer? _statsSaveTimer;
  int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
  Timer? _persistTimer,_restoreIndexTimer;
  StreamSubscription<int?>? _indexSubscription;
@@ -673,6 +673,14 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused||state==AppLifecycleState.detached){
    _persistTimer?.cancel();
    unawaited(_persistPlaybackState());
+  }
+  if(state==AppLifecycleState.resumed){
+   // Re-anchor progress after Android resumes; avoid counting a suspended
+   // position-stream gap as playback or as a seek.
+   _lastStatsPosition=audio.position;
+   _lastStatsWallClock=DateTime.now();
+   _schedulePlaybackSave();
+   if(mounted)setState((){});
   }
   if(state==AppLifecycleState.paused){
    unawaited(() async {
@@ -861,12 +869,16 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }
  }
  void _recordListeningProgress(Duration position) {
-  final track=active;
-  if(track==null||!audio.playing){_lastStatsPosition=position;return;}
-  final previous=_lastStatsPosition;_lastStatsPosition=position;
-  if(previous==null)return;
+  final track=active;final now=DateTime.now();
+  if(track==null||!audio.playing){_lastStatsPosition=position;_lastStatsWallClock=now;return;}
+  final previous=_lastStatsPosition;final previousWall=_lastStatsWallClock;
+  _lastStatsPosition=position;_lastStatsWallClock=now;
+  if(previous==null||previousWall==null)return;
   final seconds=(position-previous).inSeconds;
-  if(seconds<=0||seconds>10)return;
+  final elapsed=now.difference(previousWall).inSeconds;
+  // Android may throttle position events in background. Accept delayed ticks
+  // while rejecting forward seeks that exceed elapsed wall time materially.
+  if(seconds<=0||seconds>60||seconds>elapsed+3)return;
   final stats=listeningStats.putIfAbsent(track.path,()=>{'plays':0,'seconds':0,'lastPlayed':''});
   stats['seconds']=(stats['seconds'] as int? ?? 0)+seconds;
   _statsSaveTimer?.cancel();
@@ -876,13 +888,13 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   final stats=listeningStats.putIfAbsent(path,()=>{'plays':0,'seconds':0,'lastPlayed':''});
   stats['plays']=(stats['plays'] as int? ?? 0)+1;
   stats['lastPlayed']=DateTime.now().toIso8601String();
-  _lastStatsPosition=null;
+  _lastStatsPosition=null;_lastStatsWallClock=DateTime.now();
  }
  Future<void> play(int i) async {
   if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();_playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);_recordTrackPlay(path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
   try {
    final artworkUri=await _efirDefaultArtworkUri();
-   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир',artUri:artworkUri))).toList();
+   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri))).toList();
    if(audio.playing)await audio.pause();
    await audio.setAudioSources(sources,initialIndex:current,preload:true);
    await _persistPlaybackState();
@@ -914,7 +926,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   current=index<0?0:index;
   try{
    final artworkUri=await _efirDefaultArtworkUri();
-   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир',artUri:artworkUri))).toList();
+   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri))).toList();
    await audio.setAudioSources(sources,initialIndex:current,initialPosition:position,preload:true);
    await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop);
    await _persistLibrary();await _persistPlaybackState();
