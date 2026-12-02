@@ -100,7 +100,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Future<void> _saveQueue=Future<void>.value();
  List<PodcastEpisode> _activeQueue=[];
  Timer? _playbackSaveTimer;
- final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
+ final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,Future<List<PodcastEpisode>>> _feedRequests={}; final Map<String,String> _downloads={};
  final Set<String> _subscribed={}; final Set<String> _subscriptionChanges={}; final List<PodcastShow> _shows=[];
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
@@ -538,9 +538,21 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    return out;
   }finally{client.close(force:true);}
  }
+ Future<List<PodcastEpisode>> _loadFeed(PodcastShow show) {
+  final existing=_feedRequests[show.feedUrl];
+  if(existing!=null)return existing;
+  late final Future<List<PodcastEpisode>> request;
+  request=_readFeed(show).whenComplete((){
+   if(identical(_feedRequests[show.feedUrl],request)){
+    _feedRequests.remove(show.feedUrl);
+   }
+  });
+  _feedRequests[show.feedUrl]=request;
+  return request;
+ }
  Future<void> _openShow(PodcastShow s) async {
   setState(()=>_selected=s);if(_feeds.containsKey(s.feedUrl))return;
-  try{_feeds[s.feedUrl]=await _readFeed(s);}catch(e){_msg('Не удалось загрузить RSS: '+e.toString());}
+  try{_feeds[s.feedUrl]=await _loadFeed(s);}catch(e){_msg('Не удалось загрузить RSS: '+e.toString());}
   if(mounted)setState((){});
  }
  Future<void> _subscribe(PodcastShow s) async {
@@ -581,7 +593,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    for(final s in List<PodcastShow>.from(_shows)){
     if(!_subscribed.contains(s.feedUrl))continue;
     try{
-     final episodes=await _readFeed(s);
+     final episodes=await _loadFeed(s);
      // A subscription may be removed while its network request is in flight.
      if(!_subscribed.contains(s.feedUrl))continue;
      _feeds[s.feedUrl]=episodes;
