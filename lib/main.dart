@@ -762,12 +762,12 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    unawaited(() async {
     final initialTag=audio.sequenceState.currentSource?.tag;
     final initialId=initialTag is MediaItem?initialTag.id:null;
-    final initialIsMusic=initialTag is MediaItem&&initialTag.album!='Подкасты';
+    final initialIsMusic=_isEfirMusicMediaItem(initialTag);
     final intentRevision=efirPlaybackRestoreGuard.revision;
     final prefs=await SharedPreferences.getInstance();
     final currentTag=audio.sequenceState.currentSource?.tag;
     final currentId=currentTag is MediaItem?currentTag.id:null;
-    final currentIsMusic=currentTag is MediaItem&&currentTag.album!='Подкасты';
+    final currentIsMusic=_isEfirMusicMediaItem(currentTag);
     // Respect the music background policy without allowing a delayed
     // lifecycle callback to pause a newly selected track or newer intent.
     if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
@@ -905,7 +905,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final writeIntentRevision=efirPlaybackRestoreGuard.revision;
    final writeSourceTag=audio.sequenceState.currentSource?.tag;
    final writeSourceId=writeSourceTag is MediaItem?writeSourceTag.id:null;
-   if(writeSourceTag is! MediaItem||writeSourceTag.album!='Эфир')return;
+   if(!_isEfirMusicMediaItem(writeSourceTag))return;
    final trackPaths=tracks.map((t)=>t.path).toList();
    // currentIndex can be ambiguous when shuffle is enabled. Persist the
    // identity supplied by the active MediaItem, then resolve its index in the
@@ -952,7 +952,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final latestSourceId=latestSourceTag is MediaItem?latestSourceTag.id:null;
    if(writeIntentRevision!=efirPlaybackRestoreGuard.revision||
       latestSourceId!=writeSourceId||
-      latestSourceTag is! MediaItem||latestSourceTag.album!='Эфир')return;
+      !_isEfirMusicMediaItem(latestSourceTag))return;
    final snapshotSavedAtMs=DateTime.now().millisecondsSinceEpoch;
    // Commit a complete playback snapshot in one preference value. Legacy
    // keys above remain for compatibility with older app versions.
