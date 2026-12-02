@@ -93,10 +93,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _speed=(p.getDouble('efir_podcast_speed_v1')??1.0).clamp(0.5,3.0).toDouble();
    final last=p.getString('efir_podcast_last_episode_v1');
    // Do not let an asynchronous restore overwrite playback started by the user.
-   if(last!=null){
+   if(last!=null&&_playing==null&&_player.sequenceState.currentSource==null){
     final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
     _playing=episode;
-    if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing&&_player.sequenceState.currentSource==null){
+    if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing){
     final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork));
     final local=_downloads[episode.audioUrl];
     if(local!=null&&File(local).existsSync()){
