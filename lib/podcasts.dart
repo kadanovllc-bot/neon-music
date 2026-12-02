@@ -210,7 +210,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _persistPlaybackStateInBackground();
   }
   if(state==AppLifecycleState.resumed){
-   unawaited(_checkSleepDeadline());
+   unawaited(_checkSleepDeadline().catchError((Object error,StackTrace stack){debugPrint('Podcast resume sleep deadline task: $error');}));
    // Connectivity may remain unchanged while Android suspends the app, so
    // its stream may emit nothing on return. Refresh feeds independently of
    // auto-download; that preference only controls downloading new files.
