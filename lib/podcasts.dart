@@ -825,6 +825,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
  }
  final Set<String> _downloadingUrls={};
+ final Set<HttpClient> _autoDownloadClients={};
  Future<void> _download(PodcastEpisode e,{bool silent=false,bool Function()? shouldCancel}) async {
   bool cancelled()=>shouldCancel?.call()??false;
   if(cancelled())return;
@@ -841,6 +842,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final sourceExt=uri.path.toLowerCase().split('.').last;final ext=<String>{'mp3','m4a','aac','ogg','opus','flac','wav'}.contains(sourceExt)?'.'+sourceExt:'.audio';
    final stem=DateTime.now().microsecondsSinceEpoch.toString();final file=File(folder.path+Platform.pathSeparator+stem+ext);partial=File(file.path+'.part');
    client=HttpClient()..connectionTimeout=const Duration(seconds:15);
+   if(shouldCancel!=null)_autoDownloadClients.add(client);
    final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:20),responseTimeout:const Duration(seconds:30));
    if(cancelled()){await res.listen((_) {},cancelOnError:true).cancel();return;}
    if(res.statusCode<200||res.statusCode>299)throw Exception('Ошибка загрузки (HTTP ${res.statusCode})');
@@ -897,6 +899,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
    if(!silent)_msg('Не удалось скачать: '+err.toString());
   }finally{
+   if(client!=null)_autoDownloadClients.remove(client);
    client?.close(force:true);_downloadingUrls.remove(e.audioUrl);
   }
  }
@@ -1207,6 +1210,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   const Text('Автозагрузка',style:TextStyle(color:_ink,fontWeight:FontWeight.w700,fontSize:14)),
   SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Скачивать новые выпуски автоматически',style:TextStyle(color:_ink,fontSize:11)),subtitle:const Text('Проверка при открытии раздела и обновлении подписок',style:TextStyle(color:_muted,fontSize:9)),value:_auto,activeColor:_teal,onChanged:(v)async{
    final previous=_auto;setState(()=>_auto=v);
+   if(!v){
+    // Stop in-flight automatic transfers immediately when the user disables them.
+    for(final client in _autoDownloadClients.toList()){client.close(force:true);}
+   }
    try{await _save();}catch(error){_auto=previous;debugPrint('Podcast auto-download preference: $error');if(mounted){setState((){});_msg('Не удалось сохранить настройку автозагрузки');}return;}
    if(v)unawaited(_refresh());
   }),
