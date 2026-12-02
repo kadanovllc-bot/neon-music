@@ -583,11 +583,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final res=await req.close().timeout(const Duration(seconds:30));
    if(res.statusCode<200||res.statusCode>299)throw Exception('Ошибка загрузки (HTTP ${res.statusCode})');
    final mimeType=res.headers.contentType?.mimeType.toLowerCase();
-   if(mimeType!=null&&(
-      mimeType=='text/html'||mimeType=='application/xhtml+xml'||
-      mimeType=='application/json'||mimeType=='application/xml'||
-      mimeType=='text/xml')){
-    throw Exception('Сервер вернул веб-страницу или данные вместо аудио');
+   const genericAudioTypes=<String>{
+    'application/octet-stream','application/ogg','application/mp4',
+    'video/mp4','video/ogg',
+   };
+   if(mimeType!=null&&!mimeType.startsWith('audio/')&&!genericAudioTypes.contains(mimeType)){
+    throw Exception('Сервер вернул неподдерживаемый тип содержимого: $mimeType');
    }
    const maxEpisodeBytes=500*1024*1024;
    if(res.contentLength==0)throw Exception('Сервер вернул пустой файл');
