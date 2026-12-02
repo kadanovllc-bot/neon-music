@@ -893,7 +893,28 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final savedArtwork=p.getString('efir_track_artwork_v1');if(savedArtwork!=null){try{final map=Map<String,String>.from(jsonDecode(savedArtwork) as Map);for(final track in tracks){final path=map[track.path];if(path!=null&&File(path).existsSync())track.artworkPath=path;}}catch(e){debugPrint('Artwork restore: $e');}}
    final savedGenres=p.getString('efir_track_genres_v1');if(savedGenres!=null){try{trackGenres.addAll(Map<String,String>.from(jsonDecode(savedGenres) as Map));}catch(e){debugPrint('Track genres restore: $e');}}
    final savedPlaylists=p.getString('efir_playlists_v1');
-   if(savedPlaylists!=null){final decoded=jsonDecode(savedPlaylists) as Map<String,dynamic>;playlists.addAll(decoded.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
+   if(savedPlaylists!=null){
+    try{
+     final decoded=jsonDecode(savedPlaylists);
+     if(decoded is! Map)throw const FormatException('Expected a playlist map');
+     for(final entry in decoded.entries){
+      try{
+       if(entry.key is! String||entry.key.toString().trim().isEmpty||entry.value is! List){
+        throw const FormatException('Invalid playlist record');
+       }
+       final items=(entry.value as List).whereType<String>().where((path)=>path.isNotEmpty).toList();
+       if(items.length!=(entry.value as List).length){
+        debugPrint('Playlist restore: invalid track entries skipped in ${entry.key}');
+       }
+       playlists[entry.key as String]=items;
+      }catch(error){
+       // A damaged playlist must not prevent the music library and playback
+       // snapshot from being restored.
+       debugPrint('Playlist restore item skipped: $error');
+      }
+     }
+    }catch(error){debugPrint('Playlists restore: $error');}
+   }
    recentHistory.addAll(p.getStringList('efir_recent_history')??[]);
     final statsRaw=p.getString('efir_listening_stats_v1');if(statsRaw!=null){try{final decoded=jsonDecode(statsRaw) as Map<String,dynamic>;for(final entry in decoded.entries){if(entry.value is Map)listeningStats[entry.key]=Map<String,dynamic>.from(entry.value as Map);}}catch(e){debugPrint('Listening stats restore: $e');}}
    shuffle=(snapshot?['shuffle'] as bool?)??p.getBool('efir_shuffle')??false;
