@@ -493,14 +493,17 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Future<void> _save() {
   final operation=_saveQueue.then((_) async {
    final p=await SharedPreferences.getInstance();
-   await p.setStringList('efir_podcast_subscriptions_v1',_shows.map((s)=>jsonEncode(s.toJson())).toList());
-   await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
-   await p.setStringList('efir_podcast_playlist_v1',_playlist.map((e)=>jsonEncode(e.toJson())).toList());
-   await p.setStringList('efir_podcast_bookmarks_v1',_bookmarks.map((e)=>jsonEncode(e)).toList());
-   await p.setBool('efir_podcast_auto_v1',_auto);
-   await p.setBool('efir_podcast_wifi_v1',_wifi);
-   await p.setBool('efir_podcast_skip_v1',_skipSilence);
-   await p.setDouble('efir_podcast_speed_v1',_speed);
+   Future<void> write(Future<bool> result,String key) async {
+    if(!await result)throw StateError('Podcast preference was not saved: $key');
+   }
+   await write(p.setStringList('efir_podcast_subscriptions_v1',_shows.map((s)=>jsonEncode(s.toJson())).toList()),'subscriptions');
+   await write(p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads)),'downloads');
+   await write(p.setStringList('efir_podcast_playlist_v1',_playlist.map((e)=>jsonEncode(e.toJson())).toList()),'playlist');
+   await write(p.setStringList('efir_podcast_bookmarks_v1',_bookmarks.map((e)=>jsonEncode(e)).toList()),'bookmarks');
+   await write(p.setBool('efir_podcast_auto_v1',_auto),'auto-download');
+   await write(p.setBool('efir_podcast_wifi_v1',_wifi),'Wi-Fi-only');
+   await write(p.setBool('efir_podcast_skip_v1',_skipSilence),'skip-silence');
+   await write(p.setDouble('efir_podcast_speed_v1',_speed),'playback-speed');
   });
   // Keep the queue usable after a failed write while returning that failure
   // to the caller so transactional UI operations can roll back their state.
