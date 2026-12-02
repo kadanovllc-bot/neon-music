@@ -226,7 +226,16 @@ Future<void> main() async {
    final prefs=await SharedPreferences.getInstance();
    final isPodcast=currentTag is MediaItem&&currentTag.album=='Подкасты';
    final key=isPodcast?'efir_podcasts_resume_after_calls':'efir_music_resume_after_calls';
-   if((prefs.getBool(key)??true)&&!efirAudioPlayer.playing)await efirAudioPlayer.play();
+   // Preference loading is asynchronous; revalidate intent and source
+   // identity immediately before resuming the shared player.
+   final latestTag=efirAudioPlayer.sequenceState.currentSource?.tag;
+   final latestId=latestTag is MediaItem?latestTag.id:null;
+   final latestIsPodcast=latestTag is MediaItem&&latestTag.album=='Подкасты';
+   if(intentRevision==efirPlaybackRestoreGuard.revision&&
+      latestId==interruptedId&&latestIsPodcast==isPodcast&&
+      (prefs.getBool(key)??true)&&!efirAudioPlayer.playing){
+    await efirAudioPlayer.play();
+   }
   }().catchError((e){debugPrint('Audio interruption handling failed: $e');}));
  });
  efirAudioDevicesSubscription=audioSession.devicesStream.listen((devices){
