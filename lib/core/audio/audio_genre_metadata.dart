@@ -43,6 +43,102 @@ Future<String?> readAudioGenreMetadata(String path) async {
 }
 
 
+
+/// Embedded descriptive tags used to enrich the local music library.
+class AudioFileMetadata {
+  final String? title;
+  final String? artist;
+  final String? album;
+  final String? year;
+  final String? genre;
+  const AudioFileMetadata({this.title,this.artist,this.album,this.year,this.genre});
+  bool get hasDisplayMetadata => title!=null||artist!=null||album!=null||year!=null||genre!=null;
+}
+
+/// Reads common tags from a bounded sample at the beginning and end of a file.
+/// Large audio payloads are never loaded into memory.
+Future<AudioFileMetadata> readAudioFileMetadata(String path) async {
+  final file=File(path);
+  if(!await file.exists())return const AudioFileMetadata();
+  final handle=await file.open();
+  try{
+    final length=await handle.length();
+    final sampleLength=length<1024*1024?length:1024*1024;
+    final head=await handle.read(sampleLength);
+    final values=<String,String>{};
+    _readId3Fields(head,values);
+    _readVorbisFields(head,values);
+    _readMp4Fields(head,values);
+    if(length>sampleLength){
+      await handle.setPosition(length-sampleLength);
+      final tail=await handle.read(sampleLength);
+      _readMp4Fields(tail,values);
+      _readVorbisFields(tail,values);
+    }
+    String? value(String key)=>values[key]?.trim().isNotEmpty==true?values[key]!.trim():null;
+    return AudioFileMetadata(title:value('TITLE'),artist:value('ARTIST'),album:value('ALBUM'),year:value('DATE')??value('YEAR'),genre:value('GENRE')==null?null:_normaliseGenre(value('GENRE')!));
+  }finally{await handle.close();}
+}
+
+void _readId3Fields(Uint8List bytes,Map<String,String> values){
+  if(bytes.length<10||ascii.decode(bytes.sublist(0,3),allowInvalid:true)!='ID3')return;
+  final version=bytes[3];if(version<2||version>4)return;
+  final end=(10+_synchsafe(bytes,6)).clamp(10,bytes.length);var p=10;
+  while(p+(version==2?6:10)<=end){
+    final idLength=version==2?3:4;
+    final id=ascii.decode(bytes.sublist(p,p+idLength),allowInvalid:true);
+    if(id.trim().isEmpty)break;
+    final size=version==2?(bytes[p+3]<<16)|(bytes[p+4]<<8)|bytes[p+5]:version==4?_synchsafe(bytes,p+4):(bytes[p+4]<<24)|(bytes[p+5]<<16)|(bytes[p+6]<<8)|bytes[p+7];
+    final start=p+(version==2?6:10);if(size<=0||start+size>end)break;
+    final key=const {'TIT2':'TITLE','TT2':'TITLE','TPE1':'ARTIST','TP1':'ARTIST','TALB':'ALBUM','TAL':'ALBUM','TDRC':'DATE','TYER':'YEAR','TYE':'YEAR','TCON':'GENRE','TCO':'GENRE'}[id];
+    if(key!=null){final text=_decodeId3Text(bytes.sublist(start,start+size)).replaceAll('\u0000','').trim();if(text.isNotEmpty)values.putIfAbsent(key,()=>text);}
+    p=start+size;
+  }
+}
+
+void _readVorbisFields(Uint8List bytes,Map<String,String> values){
+  final markers=[ascii.encode('OpusTags'),ascii.encode('\x03vorbis')];
+  for(final marker in markers){
+    for(var i=0;i+marker.length+8<=bytes.length;i++){
+      var ok=true;for(var j=0;j<marker.length;j++){if(bytes[i+j]!=marker[j]){ok=false;break;}}
+      if(!ok)continue;
+      var p=i+marker.length;final vendor=_uint32le(bytes,p);p+=4;
+      if(vendor<0||p+vendor+4>bytes.length)continue;p+=vendor;
+      final count=_uint32le(bytes,p);p+=4;if(count>10000)continue;
+      for(var n=0;n<count&&p+4<=bytes.length;n++){
+        final size=_uint32le(bytes,p);p+=4;if(size<0||p+size>bytes.length)break;
+        final item=utf8.decode(bytes.sublist(p,p+size),allowMalformed:true);p+=size;
+        final split=item.indexOf('=');if(split<=0)continue;
+        final key=item.substring(0,split).toUpperCase();
+        if(const ['TITLE','ARTIST','ALBUM','DATE','YEAR','GENRE'].contains(key)){
+          final value=item.substring(split+1).trim();if(value.isNotEmpty)values.putIfAbsent(key,()=>value);
+        }
+      }
+    }
+  }
+}
+
+void _readMp4Fields(Uint8List bytes,Map<String,String> values){
+  const atoms=<String,String>{'©nam':'TITLE','©ART':'ARTIST','©alb':'ALBUM','©day':'DATE','©gen':'GENRE'};
+  for(final entry in atoms.entries){
+    final marker=latin1.encode(entry.key);
+    for(var i=4;i+12<=bytes.length;i++){
+      var match=true;for(var j=0;j<4;j++){if(bytes[i+j]!=marker[j]){match=false;break;}}
+      if(!match)continue;
+      final start=i-4,size=_uint32be(bytes,start);if(size<16||start+size>bytes.length)continue;
+      var p=i+4;final end=start+size;
+      while(p+8<=end){
+        final childSize=_uint32be(bytes,p);if(childSize<8||p+childSize>end)break;
+        if(ascii.decode(bytes.sublist(p+4,p+8),allowInvalid:true)=='data'&&childSize>=16){
+          final text=utf8.decode(bytes.sublist(p+16,p+childSize),allowMalformed:true).replaceAll('\u0000','').trim();
+          if(text.isNotEmpty)values.putIfAbsent(entry.value,()=>text);
+        }
+        p+=childSize;
+      }
+    }
+  }
+}
+
 int _uint32be(List<int> b,int i)=>(b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3];
 int _uint32le(List<int> b,int i)=>b[i]|(b[i+1]<<8)|(b[i+2]<<16)|(b[i+3]<<24);
 String? _readFlacGenre(Uint8List b) {
