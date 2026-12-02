@@ -1377,7 +1377,15 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
   try{
    final file=File(path);
-   if(await file.exists())await file.delete();
+   if(await file.exists()){
+    // A replacement download may have taken ownership of this URL while
+    // the filesystem lookup was pending. Never delete its newly mapped file.
+    if(_downloads[e.audioUrl]!=path){
+     if(mounted)setState((){});
+     return;
+    }
+    await file.delete();
+   }
   }catch(err){
    if(!_downloads.containsKey(e.audioUrl))_downloads[e.audioUrl]=path;
    try{await _save();}catch(rollbackErr){debugPrint('Podcast download rollback: $rollbackErr');}
