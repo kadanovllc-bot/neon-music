@@ -306,8 +306,16 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final req=await client.getUrl(uri).timeout(const Duration(seconds:15));
    final res=await req.close().timeout(const Duration(seconds:15));
    if(res.statusCode<200||res.statusCode>299)throw Exception('Каталог недоступен (HTTP ${res.statusCode})');
-   if(res.contentLength>5*1024*1024)throw Exception('Ответ каталога превышает 5 МБ');
-   final body=await res.transform(utf8.decoder).join().timeout(const Duration(seconds:20));
+   const maxCatalogBytes=5*1024*1024;
+   if(res.contentLength>maxCatalogBytes)throw Exception('Ответ каталога превышает 5 МБ');
+   final bytes=<int>[];
+   await (() async {
+    await for(final chunk in res.timeout(const Duration(minutes:2))){
+     if(bytes.length+chunk.length>maxCatalogBytes)throw Exception('Ответ каталога превышает 5 МБ');
+     bytes.addAll(chunk);
+    }
+   })().timeout(const Duration(seconds:30));
+   final body=utf8.decode(bytes);
    final data=jsonDecode(body) as Map<String,dynamic>;final list=data['results'] as List? ?? [];
    _results=list.whereType<Map>().map((raw){final j=Map<String,dynamic>.from(raw);return PodcastShow(title:j['collectionName']?.toString()??'Без названия',author:j['artistName']?.toString()??'Автор неизвестен',feedUrl:j['feedUrl']?.toString()??'',artwork:j['artworkUrl600']?.toString()??j['artworkUrl100']?.toString()??'',genre:j['primaryGenreName']?.toString()??'Подкасты');}).where((s){final feed=Uri.tryParse(s.feedUrl);return feed!=null&&feed.hasAuthority&&(feed.scheme=='http'||feed.scheme=='https');}).toList();
    _tab=0;
