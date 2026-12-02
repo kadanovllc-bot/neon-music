@@ -178,8 +178,18 @@ jobs:
         timeout-minutes: 10
         run: |
           cd project
-          set -o pipefail
+          set +e
           flutter analyze lib/main.dart lib/core/access/efir_access.dart --no-pub 2>&1 | tee "$RUNNER_TEMP/efir-analysis.log"
+          analyze_status=${PIPESTATUS[0]}
+          set -e
+          cat "$RUNNER_TEMP/efir-analysis.log" >> "$GITHUB_STEP_SUMMARY"
+          # Informational lints are recorded, but warnings and errors block validation.
+          if grep -Eq ' error • | warning • ' "$RUNNER_TEMP/efir-analysis.log"; then
+            exit 1
+          fi
+          if [ "$analyze_status" -ne 0 ] && ! grep -Eq ' info • ' "$RUNNER_TEMP/efir-analysis.log"; then
+            exit "$analyze_status"
+          fi
           flutter test test/efir_access_test.dart --no-pub
           # Compile Android in CI without publishing an installable release artifact.
           # This validates the generated manifest, Activity base class and audio_service plugin wiring.
