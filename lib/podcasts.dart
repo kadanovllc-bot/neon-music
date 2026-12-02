@@ -152,9 +152,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _restore();
  }
  @override void dispose(){
-  // The persisted absolute deadline is authoritative; cancel the in-process
-  // timer when this screen is removed and re-arm it if the screen is reopened.
-  _sleepTimer?.cancel();
+  // Keep the sleep deadline timer alive when this page is removed: playback
+  // belongs to the shared player and may continue from another screen or in
+  // the background. The timer only touches the player/storage, and UI updates
+  // inside its expiry handler are guarded by mounted.
   _playbackSaveTimer?.cancel();
   _connectivitySubscription?.cancel();
   _positionSubscription?.cancel();
