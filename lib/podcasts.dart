@@ -144,8 +144,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    // must not become an uncaught asynchronous error or interrupt playback.
    debugPrint('Podcast connectivity stream: $error');
   });
-  _positionSubscription=_player.positionStream.listen((_) {if(_isPodcastSource)_schedulePlaybackSave();});
-  _playerStateSubscription=_player.playerStateStream.listen((_) {if(_isPodcastSource){if(_player.playing){_schedulePlaybackSave(delay:const Duration(milliseconds:250));}else{_persistPlaybackStateInBackground();}if(mounted)setState((){});}});
+  _positionSubscription=_player.positionStream.listen((_) {if(_isPodcastSource)_schedulePlaybackSave();},onError:(Object error,StackTrace stack){
+   debugPrint('Podcast player position stream: $error');
+  });
+  _playerStateSubscription=_player.playerStateStream.listen((_) {if(_isPodcastSource){if(_player.playing){_schedulePlaybackSave(delay:const Duration(milliseconds:250));}else{_persistPlaybackStateInBackground();}if(mounted)setState((){});}},onError:(Object error,StackTrace stack){
+   debugPrint('Podcast player state stream: $error');
+  });
   // Sync the visible episode with Android notification and headset skip actions.
   _indexSubscription=_player.currentIndexStream.listen((index){
    if(!_isPodcastSource)return;
@@ -177,6 +181,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _playing=episode;
    _persistPlaybackStateInBackground();
    if(mounted)setState((){});
+  },onError:(Object error,StackTrace stack){
+   debugPrint('Podcast player index stream: $error');
   });
   _restore();
  }
