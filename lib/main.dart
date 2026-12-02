@@ -956,7 +956,22 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   if(changed){await _persistLibrary();if(mounted)setState((){});}
  }
  Future<void> _persistLibrary() async {
-  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setString('efir_listening_stats_v1',jsonEncode(listeningStats));await p.setString('efir_track_genres_v1',jsonEncode(trackGenres));await p.setString('efir_track_artwork_v1',jsonEncode({for(final t in tracks)if(t.artworkPath!=null)t.path:t.artworkPath}));await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
+  try {
+   final p=await SharedPreferences.getInstance();
+   Future<void> writePreference(Future<bool> operation,String key) async {
+    if(!await operation)throw StateError('Library preference was not saved: $key');
+   }
+   await writePreference(p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList()),'efir_track_paths');
+   await writePreference(p.setStringList('efir_favorites',favorites.toList()),'efir_favorites');
+   await writePreference(p.setString('efir_playlists_v1',jsonEncode(playlists)),'efir_playlists_v1');
+   await writePreference(p.setStringList('efir_recent_history',recentHistory),'efir_recent_history');
+   await writePreference(p.setString('efir_listening_stats_v1',jsonEncode(listeningStats)),'efir_listening_stats_v1');
+   await writePreference(p.setString('efir_track_genres_v1',jsonEncode(trackGenres)),'efir_track_genres_v1');
+   await writePreference(p.setString('efir_track_artwork_v1',jsonEncode({for(final t in tracks)if(t.artworkPath!=null)t.path:t.artworkPath})),'efir_track_artwork_v1');
+   await writePreference(p.setBool('efir_shuffle',shuffle),'efir_shuffle');
+   await writePreference(p.setInt('efir_loop_mode',loop.index),'efir_loop_mode');
+   await writePreference(p.setBool('efir_loop_one',loop==LoopMode.one),'efir_loop_one');
+  } catch(e){debugPrint('Library save: $e');}
  }
  void _schedulePlaybackSave(){
   _persistTimer?.cancel();
