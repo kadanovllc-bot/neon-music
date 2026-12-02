@@ -630,7 +630,15 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     if(mounted&&!_playbackTouched&&p.getString('efir_last_audio_type_v1')!='podcast'){
      final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
      await audio.setAudioSources(sources,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
-     await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop); await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
+     // A user can start another source while Android/just_audio is preparing
+     // the restored playlist. Do not apply stale modes or resume over it.
+     if(_playbackTouched||!_isMusicSource)return;
+     await audio.setShuffleModeEnabled(shuffle);
+     if(_playbackTouched||!_isMusicSource)return;
+     await audio.setLoopMode(loop);
+     if(_playbackTouched||!_isMusicSource)return;
+     await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
+     if(_playbackTouched||!_isMusicSource)return;
      if(p.getBool('efir_was_playing')??false){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
     }
    }
