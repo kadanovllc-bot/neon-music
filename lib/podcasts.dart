@@ -201,6 +201,13 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _searchRevision++;
   _searchClient?.close(force:true);
   _searchClient=null;
+  // Do not leave automatic episode transfers running after this screen is
+  // disposed; their normal finally blocks remove partial files and clients.
+  for(final client in _autoDownloadClients.toList()){
+   try{client.close(force:true);}catch(error){
+    debugPrint('Podcast dispose download cancellation: $error');
+   }
+  }
   _cancelPodcastSubscription(_connectivitySubscription,'Podcast connectivity subscription cleanup');
   _cancelPodcastSubscription(_positionSubscription,'Podcast position subscription cleanup');
   _cancelPodcastSubscription(_playerStateSubscription,'Podcast player state subscription cleanup');
