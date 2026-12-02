@@ -581,7 +581,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  final musicCatalog=MusicCatalogRepository();
  final playlists=<String,List<String>>{}; final recentHistory=<String>[];
  int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
- Timer? _persistTimer;
+ Timer? _persistTimer,_restoreIndexTimer;
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
@@ -592,14 +592,14 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  @override void initState(){
   super.initState();
   WidgetsBinding.instance.addObserver(this);
-  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;if(_restoreExpectedIndex!=i)_playbackTouched=true;_schedulePlaybackSave();if(mounted)setState((){});}});
+  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;if(_restoreExpectedIndex!=null){if(_restoreExpectedIndex==i){_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();}else{_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();_playbackTouched=true;}}else{_playbackTouched=true;}_schedulePlaybackSave();if(mounted)setState((){});}});
   _positionSubscription=audio.positionStream.listen((_) {if(_isMusicSource)_schedulePlaybackSave();});
   _playerStateSubscription=audio.playerStateStream.listen((_) {if(_isMusicSource){if(audio.playing){_schedulePlaybackSave();}else{unawaited(_persistPlaybackState());}}});
   unawaited(_restoreLibrary());
  }
  @override void dispose(){
   WidgetsBinding.instance.removeObserver(this);
-  _persistTimer?.cancel();
+  _persistTimer?.cancel();_restoreIndexTimer?.cancel();
   unawaited(_persistPlaybackState());
   _indexSubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();
   // Keep the process-wide player alive for background playback.
@@ -631,10 +631,13 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     if(mounted&&!_playbackTouched&&p.getString('efir_last_audio_type_v1')!='podcast'){
      final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
      _restoreExpectedIndex=current;
+     _restoreIndexTimer?.cancel();
+     _restoreIndexTimer=Timer(const Duration(seconds:3),(){_restoreExpectedIndex=null;});
      try {
       await audio.setAudioSources(sources,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
-     } finally {
-      _restoreExpectedIndex=null;
+     } catch (_) {
+      _restoreExpectedIndex=null;_restoreIndexTimer?.cancel();
+      rethrow;
      }
      // A user can start another source while Android/just_audio is preparing
      // the restored playlist. Do not apply stale modes or resume over it.
