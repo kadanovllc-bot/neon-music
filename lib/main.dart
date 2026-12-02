@@ -964,7 +964,32 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    }
    final restoredHistory=readStringList('efir_recent_history');
    recentHistory.addAll(restoredHistory.where(availableTrackPaths.contains).toSet().take(100));
-   final statsRaw=p.getString('efir_listening_stats_v1');if(statsRaw!=null){try{final decoded=jsonDecode(statsRaw) as Map<String,dynamic>;for(final entry in decoded.entries){if(entry.value is Map)listeningStats[entry.key]=Map<String,dynamic>.from(entry.value as Map);}}catch(e){debugPrint('Listening stats restore: $e');}}
+   final statsRaw=p.getString('efir_listening_stats_v1');
+   if(statsRaw!=null){
+    try{
+     final decoded=jsonDecode(statsRaw);
+     if(decoded is! Map)throw const FormatException('Expected a listening stats map');
+     for(final entry in decoded.entries){
+      try{
+       if(entry.key is! String||!availableTrackPaths.contains(entry.key)||entry.value is! Map){
+        throw const FormatException('Invalid listening stats record');
+       }
+       final record=Map<String,dynamic>.from(entry.value as Map);
+       final plays=record['plays']??0;
+       final seconds=record['seconds']??0;
+       final lastPlayed=record['lastPlayed']??'';
+       if(plays is! int||plays<0||seconds is! int||seconds<0||lastPlayed is! String){
+        throw const FormatException('Invalid listening stats fields');
+       }
+       listeningStats[entry.key as String]={
+        'plays':plays,
+        'seconds':seconds,
+        'lastPlayed':lastPlayed,
+       };
+      }catch(error){debugPrint('Listening stats record skipped: $error');}
+     }
+    }catch(error){debugPrint('Listening stats restore: $error');}
+   }
    shuffle=(snapshot?['shuffle'] as bool?)??p.getBool('efir_shuffle')??false;
    final savedLoop=(snapshot?['loopMode'] as int?)??p.getInt('efir_loop_mode');
    loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
