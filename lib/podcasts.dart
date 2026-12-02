@@ -963,7 +963,15 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    try{
     final oldFileExists=await File(old).exists();
     if(cancelled())return;
-    if(oldFileExists){if(!silent)_msg('Уже скачано');return;}
+    // Another download/restore may have repaired this URL while the
+    // filesystem lookup was pending. Never act on the stale path result.
+    final latestPath=_downloads[e.audioUrl];
+    if(latestPath!=old){
+     if(latestPath!=null)return;
+    }else if(oldFileExists){
+     if(!silent&&mounted)_msg('Уже скачано');
+     return;
+    }
    }catch(error){
     debugPrint('Podcast existing download check: $error');
     if(!silent&&mounted)_msg('Не удалось проверить сохранённый выпуск');
