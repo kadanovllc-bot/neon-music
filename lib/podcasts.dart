@@ -263,9 +263,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    for(final entry in _downloads.entries){
     final candidate=File(entry.value);
     final absolutePath=candidate.absolute.path;
+    final entityType=FileSystemEntity.typeSync(
+     absolutePath,followLinks:false,
+    );
     if(!absolutePath.startsWith(allowedPrefix)||
        absolutePath.endsWith('.part')||
-       !candidate.existsSync()){
+       entityType!=FileSystemEntityType.file){
+     // Reject symlinks as well as missing paths: a link inside the
+     // podcast folder could otherwise point at an unrelated app file.
      staleDownloads.add(entry.key);
     }
    }
