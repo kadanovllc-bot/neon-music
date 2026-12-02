@@ -1273,7 +1273,9 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   final stats=listeningStats.putIfAbsent(track.path,()=>{'plays':0,'seconds':0,'lastPlayed':''});
   stats['seconds']=(stats['seconds'] as int? ?? 0)+seconds;
   _statsSaveTimer?.cancel();
-  _statsSaveTimer=Timer(const Duration(seconds:3),()=>unawaited(_persistLibrary()));
+  _statsSaveTimer=Timer(const Duration(seconds:3),()=>unawaited(_persistLibrary().catchError((Object error,StackTrace stack){
+    debugPrint('Music listening statistics background save: $error');
+   })));
  }
  void _recordTrackPlay(String path) {
   final stats=listeningStats.putIfAbsent(path,()=>{'plays':0,'seconds':0,'lastPlayed':''});
