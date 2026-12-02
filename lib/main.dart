@@ -33,6 +33,7 @@ StreamSubscription<void>? efirNoisyOutputSubscription;
 Color bg=Color(0xFFFFFFFF), surface=Color(0xFFF4F6F8), tile=Color(0xFFE9EEF2);
 Color ink=Color(0xFF17212B), muted=Color(0xFF707579), teal=Color(0xFF3390EC), line=Color(0xFFDDE3E8);
 final ValueNotifier<int> themeRevision=ValueNotifier<int>(0);
+final ValueNotifier<bool?> efirBackgroundAudioReady=ValueNotifier<bool?>(null);
 String? wallpaperPath;
 final ValueNotifier<String?> efirProfileAvatar = ValueNotifier<String?>(null);
 double wallpaperDim=0.28;
@@ -162,7 +163,9 @@ Future<void> main() async {
    artDownscaleWidth:512,
    artDownscaleHeight:512,
   );
+  efirBackgroundAudioReady.value=true;
  } catch(e) {
+  efirBackgroundAudioReady.value=false;
   debugPrint('Audio service initialization failed: $e');
  }
  final audioSession=await AudioSession.instance;
@@ -2594,6 +2597,24 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
   appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text(isMusic?'Настройки музыки':'Настройки подкастов',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
   body:loading?Center(child:CircularProgressIndicator(color:teal)):ListView(padding:const EdgeInsets.fromLTRB(16,8,16,24),children:[
    Text(isMusic?'Параметры музыкального плеера и управления библиотекой.':'Параметры прослушивания подкастов и управления выпусками.',style:TextStyle(color:muted,fontSize:10,height:1.45)),
+   const SizedBox(height:12),
+   ValueListenableBuilder<bool?>(
+    valueListenable:efirBackgroundAudioReady,
+    builder:(context,ready,_)=>CardSurface(
+     child:ListTile(
+      dense:true,
+      contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:2),
+      leading:Glyph(ready==true?'headphones':ready==false?'warning':'clock',color:ready==true?teal:muted,size:18),
+      title:Text('Системное аудиоуправление',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),
+      subtitle:Text(
+       ready==true?'Служба плеера подключена. Доступны системные элементы управления.':
+       ready==false?'Служба не запустилась. Фоновое управление может быть недоступно.':
+       'Определяем состояние службы…',
+       style:TextStyle(color:muted,fontSize:9,height:1.35),
+      ),
+     ),
+    ),
+   ),
    const SizedBox(height:16),Section('ВОСПРОИЗВЕДЕНИЕ'),
    CardSurface(child:Column(children:[
     for(final key in values.keys.take(3))SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),activeThumbColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(labels[key]!,style:TextStyle(color:ink,fontSize:10))),
@@ -2602,7 +2623,7 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
    CardSurface(child:Column(children:[
     for(final key in values.keys.skip(3))SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),activeThumbColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(labels[key]!,style:TextStyle(color:ink,fontSize:10))),
    ])),
-   const SizedBox(height:12),Text('Настройки сохраняются на этом устройстве. Подключение отдельных параметров к воспроизведению и загрузкам будет выполняться поэтапно.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
+   const SizedBox(height:12),Text('Фоновое воспроизведение уже управляет поведением плеера при сворачивании приложения. Остальные параметры будут подключаться к соответствующим функциям по мере реализации.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
   ]),
  );
 }
