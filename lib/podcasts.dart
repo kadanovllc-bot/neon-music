@@ -13,6 +13,11 @@ import 'core/audio/playback_write_queue.dart';
 const _bg=Color(0xFFD8DADB),_surface=Color(0xFFF0F2F3),_tile=Color(0xFFE8ECEE),_ink=Color(0xFF203643),_muted=Color(0xFF788991),_teal=Color(0xFF5B858B);
 extension _FirstOrNull<T> on Iterable<T> { T? get firstOrNull => isEmpty ? null : first; }
 
+bool _isSafePodcastHttpUri(Uri? uri) {
+ return uri!=null&&uri.hasAuthority&&uri.host.isNotEmpty&&uri.userInfo.isEmpty&&
+  (uri.scheme=='http'||uri.scheme=='https');
+}
+
 bool _isEfirPodcastMediaItem(Object? value) {
  if(value is! MediaItem)return false;
  return value.extras?['efir_source']=='podcast'||value.album=='Подкасты';
@@ -310,8 +315,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
        if(item is! Map)throw const FormatException('Expected a queue episode object');
        final candidate=PodcastEpisode.fromJson(Map<String,dynamic>.from(item));
        final audioUri=Uri.tryParse(candidate.audioUrl);
-       if(candidate.audioUrl.trim().isEmpty||audioUri==null||!audioUri.hasAuthority||
-          (audioUri.scheme!='http'&&audioUri.scheme!='https')){
+       if(candidate.audioUrl.trim().isEmpty||!_isSafePodcastHttpUri(audioUri)){
         throw const FormatException('Invalid queue episode URL');
        }
        restoredQueue.add(candidate);
@@ -410,14 +414,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final body=utf8.decode(bytes);
    final data=jsonDecode(body) as Map<String,dynamic>;final list=data['results'] as List? ?? [];
    if(!mounted||requestId!=_searchRevision)return;
-   _results=list.whereType<Map>().map((raw){final j=Map<String,dynamic>.from(raw);return PodcastShow(title:j['collectionName']?.toString()??'Без названия',author:j['artistName']?.toString()??'Автор неизвестен',feedUrl:j['feedUrl']?.toString()??'',artwork:j['artworkUrl600']?.toString()??j['artworkUrl100']?.toString()??'',genre:j['primaryGenreName']?.toString()??'Подкасты');}).where((s){final feed=Uri.tryParse(s.feedUrl);return feed!=null&&feed.hasAuthority&&(feed.scheme=='http'||feed.scheme=='https');}).toList();
+   _results=list.whereType<Map>().map((raw){final j=Map<String,dynamic>.from(raw);return PodcastShow(title:j['collectionName']?.toString()??'Без названия',author:j['artistName']?.toString()??'Автор неизвестен',feedUrl:j['feedUrl']?.toString()??'',artwork:j['artworkUrl600']?.toString()??j['artworkUrl100']?.toString()??'',genre:j['primaryGenreName']?.toString()??'Подкасты');}).where((s){final feed=Uri.tryParse(s.feedUrl);return _isSafePodcastHttpUri(feed);}).toList();
    _tab=0;
   }catch(e){if(mounted&&requestId==_searchRevision)_msg('Ошибка поиска: '+e.toString());}
   finally{client?.close(force:true);if(mounted&&requestId==_searchRevision)setState(()=>_loading=false);}
  }
  Future<List<PodcastEpisode>> _readFeed(PodcastShow show) async {
   final uri=Uri.tryParse(show.feedUrl);
-  if(uri==null||!uri.hasAuthority||(uri.scheme!='http'&&uri.scheme!='https'))throw Exception('Некорректная RSS-ссылка');
+  if(!_isSafePodcastHttpUri(uri))throw Exception('Некорректная RSS-ссылка');
   final client=HttpClient()..connectionTimeout=const Duration(seconds:10);
   try{
    final req=await client.getUrl(uri).timeout(const Duration(seconds:15));
@@ -439,7 +443,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    for(final item in items){
     final enc=item.findElements('enclosure').firstOrNull;final url=enc?.getAttribute('url')??'';
     final mediaUri=Uri.tryParse(url);
-    if(mediaUri==null||!mediaUri.hasAuthority||(mediaUri.scheme!='http'&&mediaUri.scheme!='https'))continue;
+    if(!_isSafePodcastHttpUri(mediaUri))continue;
     final title=item.getElement('title')?.innerText.trim()??'Новый выпуск';
     out.add(PodcastEpisode(title:title,audioUrl:url,date:item.getElement('pubDate')?.innerText??'',description:item.getElement('description')?.innerText??'',guid:item.getElement('guid')?.innerText??url,showTitle:show.title,artwork:show.artwork));
    }
@@ -520,7 +524,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   File? partial;File? completedFile;HttpClient? client;bool saved=false;
   try{
    final uri=Uri.tryParse(e.audioUrl);
-   if(uri==null||!uri.hasAuthority||(uri.scheme!='http'&&uri.scheme!='https'))throw Exception('Некорректная ссылка на аудио');
+   if(!_isSafePodcastHttpUri(uri))throw Exception('Некорректная ссылка на аудио');
    final dir=await getApplicationDocumentsDirectory();final folder=Directory(dir.path+Platform.pathSeparator+'efir_podcasts');await folder.create(recursive:true);
    final sourceExt=uri.path.toLowerCase().split('.').last;final ext=<String>{'mp3','m4a','aac','ogg','opus','flac','wav'}.contains(sourceExt)?'.'+sourceExt:'.audio';
    final stem=DateTime.now().microsecondsSinceEpoch.toString();final file=File(folder.path+Platform.pathSeparator+stem+ext);partial=File(file.path+'.part');
