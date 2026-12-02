@@ -299,11 +299,17 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   try {
    final p=await SharedPreferences.getInstance();
    if(!mounted)return;
-   final sharedVolume=p.getDouble('efir_player_volume_v1');
-   if(sharedVolume!=null){
-    await _player.setVolume(sharedVolume.clamp(0.0,1.0).toDouble());
-    if(!mounted)return;
-   }
+   // A damaged shared volume preference must not abort podcast
+   // subscriptions, downloads, or playback restoration.
+   try{
+    final sharedVolume=p.getDouble('efir_player_volume_v1');
+    if(sharedVolume!=null&&sharedVolume.isFinite){
+     await _player.setVolume(sharedVolume.clamp(0.0,1.0).toDouble());
+     if(!mounted)return;
+    }else if(sharedVolume!=null){
+     debugPrint('Podcast volume restore skipped: invalid saved value');
+    }
+   }catch(error){debugPrint('Podcast volume restore: $error');}
    final restoredShows=_decodePodcastRecords(
     p.getStringList('efir_podcast_subscriptions_v1')??[],
     PodcastShow.fromJson,'subscription',
