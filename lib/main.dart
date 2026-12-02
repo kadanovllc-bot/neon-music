@@ -4248,6 +4248,10 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
  int chatThemeColor=0;
  double bubbleRadius=12;
  bool loading=true;
+ // Serialize preference writes so rapid setting changes cannot be persisted
+ // out of order when the user taps a switch repeatedly.
+ Future<void> _settingsWriteQueue=Future<void>.value();
+ final Map<String,int> _switchRevisions=<String,int>{};
 
  @override void initState(){super.initState();_load();}
  Future<void> _load() async {
@@ -4265,16 +4269,26 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
  }
  Future<void> _toggle(String k,bool v) async {
   // Day and night chat themes are mutually exclusive.
+  final revision=(_switchRevisions[k]??0)+1;
+  _switchRevisions[k]=revision;
   setState((){
    switches[k]=v;
    if(v && k=='night_theme') switches['day_theme']=false;
    if(v && k=='day_theme') switches['night_theme']=false;
   });
-  final p=await SharedPreferences.getInstance();
-  await p.setBool('efir_chat_global_'+k,v);
-  if(v && k=='night_theme') await p.setBool('efir_chat_global_day_theme',false);
-  if(v && k=='day_theme') await p.setBool('efir_chat_global_night_theme',false);
-  if(k=='message_preview') await p.setBool('efir_chat_global_message_preview',v);
+  final write=_settingsWriteQueue.then((_) async {
+   if(_switchRevisions[k]!=revision)return;
+   final p=await SharedPreferences.getInstance();
+   if(_switchRevisions[k]!=revision)return;
+   await p.setBool('efir_chat_global_'+k,v);
+   if(v && k=='night_theme') await p.setBool('efir_chat_global_day_theme',false);
+   if(v && k=='day_theme') await p.setBool('efir_chat_global_night_theme',false);
+   if(k=='message_preview') await p.setBool('efir_chat_global_message_preview',v);
+  });
+  _settingsWriteQueue=write.catchError((Object error,StackTrace stack){
+   debugPrint('Эфир chat setting "$k" save failed: $error\\n$stack');
+  });
+  await _settingsWriteQueue;
  }
  Future<void> _saveString(String k,String v) async {
   setState((){
