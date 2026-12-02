@@ -107,6 +107,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
  HttpClient? _searchClient;
+ final Set<HttpClient> _feedClients={};
  bool _refreshing=false;
  bool _refreshRequested=false;
  Future<void> _saveQueue=Future<void>.value();
@@ -201,6 +202,13 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _searchRevision++;
   _searchClient?.close(force:true);
   _searchClient=null;
+  // RSS requests are also screen-scoped. Abort their sockets on disposal so
+  // a closed page does not keep network work alive until its timeout.
+  for(final client in _feedClients.toList()){
+   try{client.close(force:true);}catch(error){
+    debugPrint('Podcast RSS cancellation: $error');
+   }
+  }
   // Do not leave automatic episode transfers running after this screen is
   // disposed; their normal finally blocks remove partial files and clients.
   for(final client in _autoDownloadClients.toList()){
@@ -747,6 +755,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final uri=Uri.tryParse(show.feedUrl);
   if(!_isSafePodcastHttpUri(uri))throw Exception('Некорректная RSS-ссылка');
   final client=HttpClient()..connectionTimeout=const Duration(seconds:10);
+  _feedClients.add(client);
   try{
    final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:15),responseTimeout:const Duration(seconds:20));
    if(res.statusCode<200||res.statusCode>299)throw Exception('RSS недоступен (HTTP ${res.statusCode})');
@@ -790,7 +799,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     out.add(PodcastEpisode(title:title,audioUrl:url,date:item.getElement('pubDate')?.innerText??'',description:item.getElement('description')?.innerText??'',guid:item.getElement('guid')?.innerText??url,showTitle:show.title,artwork:show.artwork));
    }
    return out;
-  }finally{client.close(force:true);}
+  }finally{
+   _feedClients.remove(client);
+   client.close(force:true);
+  }
  }
  Future<List<PodcastEpisode>> _loadFeed(PodcastShow show) {
   final existing=_feedRequests[show.feedUrl];
