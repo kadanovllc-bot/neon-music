@@ -565,14 +565,29 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     _activeQueue=restoredQueue.any((item)=>item.audioUrl==episode.audioUrl)
      ?restoredQueue
      :<PodcastEpisode>[episode];
-    final sources=_activeQueue.map((item){
+    final sources=<AudioSource>[];
+    for(final item in _activeQueue){
+     if(!_playbackTouched&&!efirPlaybackRestoreGuard.canApply(restoreRevision)){
+      return;
+     }
      final media=MediaItem(id:item.guid.isEmpty?item.audioUrl:item.guid,title:item.title,artist:item.showTitle,album:'Подкасты',artUri:item.artwork.isEmpty?null:Uri.tryParse(item.artwork),extras:const {'efir_source':'podcast'});
      final local=_downloads[item.audioUrl];
-     return local!=null&&File(local).existsSync()
-      ?AudioSource.file(local,tag:media)
-      :AudioSource.uri(Uri.parse(item.audioUrl),tag:media);
-    }).toList();
+     var source=AudioSource.uri(Uri.parse(item.audioUrl),tag:media);
+     if(local!=null){
+      try{
+       if(await File(local).exists()){
+        if(_playbackTouched||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
+        source=AudioSource.file(local,tag:media);
+       }
+      }catch(error){
+       // A storage lookup failure should not block restoring the stream source.
+       debugPrint('Podcast restore offline source check: $error');
+      }
+     }
+     sources.add(source);
+    }
     final restoredIndex=_activeQueue.indexWhere((item)=>item.audioUrl==episode.audioUrl);
+    if(_playbackTouched||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
     await _player.setAudioSources(sources,initialIndex:restoredIndex<0?0:restoredIndex,preload:true);
     // A user may choose another source while setAudioSource is in flight.
     // Never let the remainder of this restore seek or resume over that choice.
