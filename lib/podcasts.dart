@@ -114,18 +114,18 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
     // A user may choose another source while setAudioSource is in flight.
     // Never let the remainder of this restore seek or resume over that choice.
-    if(_playbackTouched||!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl)return;
-    final savedPosition=p.getInt('efir_podcast_position_ms_v1')??0;
-    if(savedPosition>0){
-     await _player.seek(Duration(milliseconds:savedPosition));
-     if(_playbackTouched||!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl)return;
-    }
-    await _player.setSpeed(_speed);
-    if(_playbackTouched||!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl)return;
-    // Resume only when the last podcast session was actively playing.
-    // A session that was paused before exit remains paused after restart.
-    if(p.getBool('efir_podcast_was_playing_v1')??false){
-     unawaited(_player.play().catchError((e){debugPrint('Podcast resume: $e');}));
+    if(!_playbackTouched&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
+     final savedPosition=p.getInt('efir_podcast_position_ms_v1')??0;
+     if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
+     if(!_playbackTouched&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
+      await _player.setSpeed(_speed);
+      // Resume only when the last podcast session was actively playing.
+      // A session that was paused before exit remains paused after restart.
+      if(!_playbackTouched&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl&&
+       (p.getBool('efir_podcast_was_playing_v1')??false)){
+       unawaited(_player.play().catchError((e){debugPrint('Podcast resume: $e');}));
+      }
+     }
     }
     }
    }
