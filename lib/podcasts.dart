@@ -574,6 +574,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     _playing=episode;
     final rawQueue=playbackSnapshot?['queue'];
     final restoredQueue=<PodcastEpisode>[];
+    final restoredQueueUrls=<String>{};
     if(rawQueue is List){
      for(final item in rawQueue){
       try{
@@ -583,6 +584,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
        if(candidate.audioUrl.trim().isEmpty||!_isSafePodcastHttpUri(audioUri)){
         throw const FormatException('Invalid queue episode URL');
        }
+       // A damaged or older snapshot may repeat an episode. Keep the first
+       // occurrence so background/notification next-track actions cannot
+       // replay the same item twice after restoring the queue.
+       if(!restoredQueueUrls.add(candidate.audioUrl))continue;
        restoredQueue.add(candidate);
       }catch(error){
        // A single damaged queue entry must not discard the current episode
