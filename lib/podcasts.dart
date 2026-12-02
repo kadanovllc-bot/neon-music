@@ -876,6 +876,15 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _msg('Не удалось сохранить удаление загрузки');
    return;
   }
+  // Playback may have switched to this local file while preferences
+  // were being saved. Re-check immediately before deleting the media source.
+  if(_isPodcastSource&&_playing?.audioUrl==e.audioUrl){
+   _downloads[e.audioUrl]=path;
+   try{await _save();}catch(rollbackErr){debugPrint('Podcast active download restore: $rollbackErr');}
+   if(mounted)setState((){});
+   _msg('Нельзя удалить файл текущего выпуска во время воспроизведения');
+   return;
+  }
   try{
    final file=File(path);
    if(await file.exists())await file.delete();
