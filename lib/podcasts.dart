@@ -558,7 +558,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      bytes.addAll(chunk);
     }
    })().timeout(const Duration(seconds:30));
-   final body=utf8.decode(bytes);
+   // RSS feeds may start with a UTF-8 BOM. Remove only the leading marker
+   // before XML parsing so otherwise valid feeds are accepted consistently.
+   final body=utf8.decode(bytes).replaceFirst('\uFEFF','');
    final doc=XmlDocument.parse(body);
    final channel=doc.findAllElements('channel').firstOrNull;
    final items=channel?.findElements('item').toList()??doc.findAllElements('item').toList();
