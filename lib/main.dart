@@ -760,8 +760,22 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    Map<String,dynamic>? snapshot;
    final snapshotRaw=p.getString('efir_playback_snapshot_v3');
    if(snapshotRaw!=null){
-    try{snapshot=Map<String,dynamic>.from(jsonDecode(snapshotRaw) as Map);}catch(e){debugPrint('Playback snapshot v3: $e');}
+    try{
+     final decoded=Map<String,dynamic>.from(jsonDecode(snapshotRaw) as Map);
+     final savedAt=decoded['savedAtMs'];
+     final paths=decoded['trackPaths'];
+     final queue=decoded['queuePaths'];
+     final version=decoded['version'];
+     final now=DateTime.now().millisecondsSinceEpoch;
+     final valid=version==3&&savedAt is int&&savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&paths is List&&paths.every((v)=>v is String)&&queue is List&&queue.every((v)=>v is String);
+     if(valid){snapshot=decoded;}else{debugPrint('Playback snapshot v3 rejected: invalid version, timestamp or path lists');}
+    }catch(e){debugPrint('Playback snapshot v3: $e');}
    }
+   // Retain an old library/queue, but never autoplay or seek to a stale
+   // position after a long period without a saved playback update.
+   final snapshotSavedAt=snapshot?['savedAtMs'] as int?;
+   final playbackSavedAt=snapshotSavedAt??p.getInt('efir_playback_saved_at_ms');
+   final playbackStateIsFresh=playbackSavedAt!=null&&DateTime.now().millisecondsSinceEpoch-playbackSavedAt<=const Duration(days:30).inMilliseconds;
    final savedTrackPaths=(snapshot?['trackPaths'] as List?)?.whereType<String>().toList()??p.getStringList('efir_track_paths')??[];
    final paths=savedTrackPaths.where((path)=>File(path).existsSync()).toList();
    tracks.addAll(paths.map((path)=>Track(path.split(Platform.pathSeparator).last,path)));
@@ -796,7 +810,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      _restoreIndexTimer?.cancel();
      _restoreIndexTimer=Timer(const Duration(seconds:3),(){_restoreExpectedIndex=null;});
      try {
-      final savedPosition=Duration(milliseconds:((snapshot?['positionMs'] as int?)??p.getInt('efir_position_ms')??0).clamp(0,1<<62));
+      final savedPosition=Duration(milliseconds:playbackStateIsFresh?((snapshot?['positionMs'] as int?)??p.getInt('efir_position_ms')??0).clamp(0,1<<62):0);
       await audio.setAudioSources(sources,initialIndex:current,initialPosition:savedPosition);
       // Some source files may have been replaced or shortened since the last
       // session. Clamp the restored seek to the prepared track's duration.
@@ -817,7 +831,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
      await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
      if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
-     if((snapshot?['wasPlaying'] as bool?)??p.getBool('efir_was_playing')??false){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
+     if(playbackStateIsFresh&&((snapshot?['wasPlaying'] as bool?)??p.getBool('efir_was_playing')??false)){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
     }
    }
   } catch(e){debugPrint('Library restore: $e');}
