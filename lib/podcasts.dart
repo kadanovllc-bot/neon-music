@@ -104,7 +104,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    await prefs.setString('efir_podcast_last_episode_v1',encodedEpisode);
    await prefs.setInt('efir_podcast_position_ms_v1',position);
    await prefs.setBool('efir_podcast_was_playing_v1',wasPlaying);
-   await prefs.setInt('efir_podcast_saved_at_ms_v1',DateTime.now().millisecondsSinceEpoch);
+   final savedAt=DateTime.now().millisecondsSinceEpoch;
+    await prefs.setInt('efir_podcast_saved_at_ms_v1',savedAt);
+    await prefs.setString('efir_podcast_playback_snapshot_v1',jsonEncode({
+     'version':1,'savedAtMs':savedAt,'episode':episode.toJson(),
+     'positionMs':position,'wasPlaying':wasPlaying,'speed':speed,
+    }));
    await prefs.setDouble('efir_podcast_speed_v1',speed);
    if(_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
     await prefs.setString('efir_last_audio_type_v1','podcast');
@@ -128,9 +133,22 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _playlist.addAll((p.getStringList('efir_podcast_playlist_v1')??[]).map((s)=>PodcastEpisode.fromJson(jsonDecode(s))));
    _bookmarks.addAll((p.getStringList('efir_podcast_bookmarks_v1')??[]).map((s)=>Map<String,dynamic>.from(jsonDecode(s))));
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
-   _speed=(p.getDouble('efir_podcast_speed_v1')??1.0).clamp(0.5,3.0).toDouble();
-   final last=p.getString('efir_podcast_last_episode_v1');
-   final savedAt=p.getInt('efir_podcast_saved_at_ms_v1');
+   Map<String,dynamic>? playbackSnapshot;
+   final snapshotRaw=p.getString('efir_podcast_playback_snapshot_v1');
+   if(snapshotRaw!=null){
+    try{
+     final decoded=Map<String,dynamic>.from(jsonDecode(snapshotRaw) as Map);
+     final savedAt=decoded['savedAtMs'];
+     final episodeData=decoded['episode'];
+     final now=DateTime.now().millisecondsSinceEpoch;
+     if(decoded['version']==1&&savedAt is int&&savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&episodeData is Map){
+      playbackSnapshot=decoded;
+     }
+    }catch(e){debugPrint('Podcast snapshot restore: $e');}
+   }
+   _speed=((playbackSnapshot?['speed'] as num?)?.toDouble()??p.getDouble('efir_podcast_speed_v1')??1.0).clamp(0.5,3.0).toDouble();
+   final last=playbackSnapshot!=null?jsonEncode(playbackSnapshot['episode']):p.getString('efir_podcast_last_episode_v1');
+   final savedAt=playbackSnapshot?['savedAtMs'] as int? ?? p.getInt('efir_podcast_saved_at_ms_v1');
    final now=DateTime.now().millisecondsSinceEpoch;
    final podcastStateIsFresh=savedAt==null||(savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&now-savedAt<=const Duration(days:30).inMilliseconds);
    // Do not let an asynchronous restore overwrite playback started by the user.
@@ -153,14 +171,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      // Respect the service preference: disabling position memory always
      // starts a restored episode from the beginning.
      final rememberPosition=p.getBool('efir_podcasts_remember_position')??true;
-     final savedPosition=rememberPosition&&podcastStateIsFresh?(p.getInt('efir_podcast_position_ms_v1')??0):0;
+     final savedPosition=rememberPosition&&podcastStateIsFresh?((playbackSnapshot?['positionMs'] as int?)??p.getInt('efir_podcast_position_ms_v1')??0):0;
      if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
      if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
       await _player.setSpeed(_speed);
       // Resume only when the last podcast session was actively playing.
       // A session that was paused before exit remains paused after restart.
       if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl&&
-       podcastStateIsFresh&&(p.getBool('efir_podcast_was_playing_v1')??false)){
+       podcastStateIsFresh&&((playbackSnapshot?['wasPlaying'] as bool?)??p.getBool('efir_podcast_was_playing_v1')??false)){
        unawaited(_player.play().catchError((e){debugPrint('Podcast resume: $e');}));
       }
      }
