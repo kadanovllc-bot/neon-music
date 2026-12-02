@@ -925,7 +925,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      if(_downloads[e.audioUrl]==completedFile!.path)_downloads.remove(e.audioUrl);
      try{if(await completedFile!.exists())await completedFile!.delete();}catch(_){}
     }
-    if(partial!=null&&await partial.exists()){try{await partial.delete();}catch(_){}}
+    if(partial!=null){
+     try{if(await partial.exists())await partial.delete();}catch(cleanupError){
+      debugPrint('Podcast partial download cleanup: $cleanupError');
+     }
+    }
    }
    if(!silent)_msg('Не удалось скачать: '+err.toString());
   }finally{
