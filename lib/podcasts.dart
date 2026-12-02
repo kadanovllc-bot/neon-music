@@ -303,9 +303,25 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing){
     _playing=episode;
     final rawQueue=playbackSnapshot?['queue'];
-    final restoredQueue=rawQueue is List
-     ?rawQueue.whereType<Map>().map((item)=>PodcastEpisode.fromJson(Map<String,dynamic>.from(item))).toList()
-     :<PodcastEpisode>[];
+    final restoredQueue=<PodcastEpisode>[];
+    if(rawQueue is List){
+     for(final item in rawQueue){
+      try{
+       if(item is! Map)throw const FormatException('Expected a queue episode object');
+       final candidate=PodcastEpisode.fromJson(Map<String,dynamic>.from(item));
+       final audioUri=Uri.tryParse(candidate.audioUrl);
+       if(candidate.audioUrl.trim().isEmpty||audioUri==null||!audioUri.hasAuthority||
+          (audioUri.scheme!='http'&&audioUri.scheme!='https')){
+        throw const FormatException('Invalid queue episode URL');
+       }
+       restoredQueue.add(candidate);
+      }catch(error){
+       // A single damaged queue entry must not discard the current episode
+       // or prevent the remaining queue from being restored.
+       debugPrint('Podcast playback queue item skipped: $error');
+      }
+     }
+    }
     _activeQueue=restoredQueue.any((item)=>item.audioUrl==episode.audioUrl)
      ?restoredQueue
      :<PodcastEpisode>[episode];
