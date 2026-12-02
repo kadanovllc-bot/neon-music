@@ -314,17 +314,27 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     _shows.add(show);
     _subscribed.add(show.feedUrl);
    }
+   var invalidDownloadRecords=false;
+   final staleDownloads=<String>[];
    final raw=p.getString('efir_podcast_downloads_v1');
    if(raw!=null){
     try{
      final decoded=jsonDecode(raw);
      if(decoded is! Map)throw const FormatException('Expected a download map');
      for(final entry in decoded.entries){
-      if(entry.key is String&&entry.value is String&&(entry.value as String).isNotEmpty){
+      if(entry.key is String&&entry.value is String&&
+         (entry.value as String).isNotEmpty&&
+         _isSafePodcastHttpUri(Uri.tryParse(entry.key as String))){
        _downloads[entry.key as String]=entry.value as String;
+      }else{
+       invalidDownloadRecords=true;
+       if(entry.key is String)staleDownloads.add(entry.key as String);
       }
      }
-    }catch(error){debugPrint('Podcast downloads restore: $error');}
+    }catch(error){
+     invalidDownloadRecords=true;
+     debugPrint('Podcast downloads restore: $error');
+    }
    }
    // Only restore files from the app-owned podcast directory. A corrupt
    // preferences value must never make playback or deletion touch another
@@ -333,7 +343,6 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(!mounted)return;
    final podcastDirectory=Directory(documents.path+Platform.pathSeparator+'efir_podcasts');
    final allowedPrefix=podcastDirectory.absolute.path+Platform.pathSeparator;
-   final staleDownloads=<String>[];
    for(final entry in _downloads.entries){
     final candidate=File(entry.value);
     final absolutePath=candidate.absolute.path;
@@ -350,7 +359,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
    for(final key in staleDownloads){_downloads.remove(key);}
    var downloadIndexCleanupSaved=true;
-   if(staleDownloads.isNotEmpty){
+   if(staleDownloads.isNotEmpty||invalidDownloadRecords){
     // Do not delete files based on an in-memory index change unless the
     // sanitized index is durably accepted by SharedPreferences.
     try{
