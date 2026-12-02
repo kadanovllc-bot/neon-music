@@ -53,7 +53,11 @@ bool _isEfirPodcastMediaItem(Object? value) {
 
 bool _looksLikeNonAudioPodcastPayload(List<int> bytes) {
  if(bytes.isEmpty)return false;
- final prefix=latin1.decode(bytes,allowInvalid:true)
+ // UTF-8 BOM is three bytes; latin1 decoding would turn it into "ï»¿",
+ // preventing the leading HTML/JSON marker from being recognized.
+ final hasUtf8Bom=bytes.length>=3&&bytes[0]==0xEF&&bytes[1]==0xBB&&bytes[2]==0xBF;
+ final payload=hasUtf8Bom?bytes.skip(3):bytes;
+ final prefix=latin1.decode(payload,allowInvalid:true)
   .replaceFirst(String.fromCharCode(0xFEFF),'').trimLeft().toLowerCase();
  return prefix.startsWith('<')||prefix.startsWith('{')||prefix.startsWith('[');
 }
