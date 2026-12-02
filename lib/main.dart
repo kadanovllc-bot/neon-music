@@ -1157,7 +1157,20 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     }
    }catch(e){debugPrint('Audio metadata ${track.path}: $e');}
   }
-  if(changed){await _persistLibrary();if(mounted)setState((){});}
+  // A track can be removed after its metadata was applied but before a
+  // later artwork await completes. Keep the genre index aligned with the
+  // current library before persisting the background scan.
+  final activeTrackPaths=tracks.map((track)=>track.path).toSet();
+  final staleGenrePaths=trackGenres.keys.where((path)=>!activeTrackPaths.contains(path)).toList();
+  if(staleGenrePaths.isNotEmpty){
+   for(final path in staleGenrePaths){trackGenres.remove(path);}
+   changed=true;
+  }
+  if(changed){
+   try{await _persistLibrary();}
+   catch(error,stack){debugPrint('Background metadata library save: $error\\n$stack');}
+   if(mounted)setState((){});
+  }
  }
  Future<void> _persistLibrary() async {
   // Capture one consistent library snapshot before waiting for storage or
