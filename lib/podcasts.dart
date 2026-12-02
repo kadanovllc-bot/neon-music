@@ -387,9 +387,22 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final req=await client.getUrl(uri).timeout(const Duration(seconds:20));
    final res=await req.close().timeout(const Duration(seconds:30));
    if(res.statusCode<200||res.statusCode>299)throw Exception('Ошибка загрузки (HTTP ${res.statusCode})');
+   const maxEpisodeBytes=500*1024*1024;
    if(res.contentLength==0)throw Exception('Сервер вернул пустой файл');
-   await res.pipe(partial.openWrite()).timeout(const Duration(minutes:30));
-   if(!await partial.exists()||await partial.length()==0)throw Exception('Загруженный файл пуст');
+   if(res.contentLength>maxEpisodeBytes)throw Exception('Выпуск превышает допустимый размер 500 МБ');
+   final sink=partial.openWrite();
+   var receivedBytes=0;
+   try{
+    await (() async {
+     await for(final chunk in res.timeout(const Duration(minutes:2))){
+      if(receivedBytes+chunk.length>maxEpisodeBytes)throw Exception('Выпуск превышает допустимый размер 500 МБ');
+      sink.add(chunk);
+      receivedBytes+=chunk.length;
+     }
+     await sink.flush();
+    })().timeout(const Duration(minutes:30));
+   }finally{await sink.close();}
+   if(receivedBytes==0||!await partial.exists()||await partial.length()==0)throw Exception('Загруженный файл пуст');
    completedFile=await partial.rename(file.path);
    _downloads[e.audioUrl]=completedFile!.path;
    await _save();
