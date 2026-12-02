@@ -850,14 +850,20 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    // Read the playback snapshot only after storage is ready: the track or
    // source may have changed while SharedPreferences was initializing.
    if(!_isMusicSource)return;
-   final liveIndex=audio.currentIndex;
-   final index=liveIndex!=null&&liveIndex>=0&&liveIndex<tracks.length?liveIndex:current;
-   if(index<tracks.length)current=index;
+   final trackPaths=tracks.map((t)=>t.path).toList();
+   // currentIndex can be ambiguous when shuffle is enabled. Persist the
+   // identity supplied by the active MediaItem, then resolve its index in the
+   // restored queue by path on the next launch.
+   final currentTag=audio.sequenceState.currentSource?.tag;
+   final currentPath=currentTag is MediaItem&&currentTag.album=='Эфир'
+    ?currentTag.id
+    :(active?.path??'');
+   final index=currentPath.isEmpty?current:trackPaths.indexOf(currentPath);
+   if(index>=0&&index<tracks.length)current=index;
    final position=audio.position.inMilliseconds;
    final playing=audio.playing;
    final shuffleEnabled=shuffle;
    final loopMode=loop;
-   final trackPaths=tracks.map((t)=>t.path).toList();
    final rememberQueue=p.getBool('efir_music_remember_queue')??true;
    final queuePaths=audio.sequenceState.sequence
     .map((source)=>source.tag)
@@ -865,10 +871,11 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     .where((item)=>item.album=='Эфир')
     .map((item)=>item.id)
     .where((path)=>trackPaths.contains(path))
+    .toSet()
     .toList();
    final savedFavorites=favorites.toList();
    await p.setInt('efir_playback_snapshot_version',2);
-   await p.setString('efir_current_track_path',index<tracks.length?tracks[index].path:'');
+   await p.setString('efir_current_track_path',currentPath);
    await p.setInt('efir_current_index',index);
    await p.setInt('efir_position_ms',position);
    await p.setInt('efir_playback_saved_at_ms',DateTime.now().millisecondsSinceEpoch);
