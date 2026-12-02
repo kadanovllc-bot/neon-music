@@ -688,6 +688,8 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
+ StreamSubscription<bool>? _shuffleModeSubscription;
+ StreamSubscription<LoopMode>? _loopModeSubscription;
  bool _playbackTouched=false;
  int? _restoreExpectedIndex;
  bool get _isMusicSource { final tag=audio.sequenceState.currentSource?.tag; return tag is MediaItem && tag.album=='Эфир'; }
@@ -699,13 +701,15 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;if(_restoreExpectedIndex!=null){if(_restoreExpectedIndex==i){_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();}else{_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}}else{_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}_schedulePlaybackSave();if(mounted)setState((){});}});
   _positionSubscription=audio.positionStream.listen((position) {if(_isMusicSource){_recordListeningProgress(position);_schedulePlaybackSave();}else{_lastStatsPosition=null;}});
   _playerStateSubscription=audio.playerStateStream.listen((_) {if(_isMusicSource){if(audio.playing){_schedulePlaybackSave();}else{unawaited(_persistPlaybackState());}}});
+  _shuffleModeSubscription=audio.shuffleModeEnabledStream.listen((enabled){if(!_isMusicSource||shuffle==enabled)return;shuffle=enabled;unawaited(_persistLibrary());_schedulePlaybackSave();if(mounted)setState((){});});
+  _loopModeSubscription=audio.loopModeStream.listen((mode){if(!_isMusicSource||loop==mode)return;loop=mode;unawaited(_persistLibrary());_schedulePlaybackSave();if(mounted)setState((){});});
   unawaited(_restoreLibrary());
  }
  @override void dispose(){
   WidgetsBinding.instance.removeObserver(this);
   _persistTimer?.cancel();_restoreIndexTimer?.cancel();_statsSaveTimer?.cancel();
   unawaited(_persistPlaybackState());
-  _indexSubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();
+  _indexSubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();_shuffleModeSubscription?.cancel();_loopModeSubscription?.cancel();
   // Keep the process-wide player alive for background playback.
   super.dispose();
  }
