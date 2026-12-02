@@ -361,14 +361,24 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(!mounted)return;
    final podcastDirectory=Directory(documents.path+Platform.pathSeparator+'efir_podcasts');
    final allowedPrefix=podcastDirectory.absolute.path+Platform.pathSeparator;
+   var downloadFileCheckFailed=false;
    for(final entry in _downloads.entries){
     final candidate=File(entry.value);
     final absolutePath=candidate.absolute.path;
     // Storage metadata can be slow on external or emulated volumes;
     // keep the restore path off the UI thread while still refusing symlinks.
-    final entityType=await FileSystemEntity.type(
-     absolutePath,followLinks:false,
-    );
+    FileSystemEntityType entityType;
+    try{
+     entityType=await FileSystemEntity.type(
+      absolutePath,followLinks:false,
+     );
+    }catch(error){
+     // An inaccessible file is not proof that it is missing. Preserve the
+     // index and defer all cleanup until a later restore can inspect storage.
+     downloadFileCheckFailed=true;
+     debugPrint('Podcast download file check: $error');
+     break;
+    }
     if(!mounted)return;
     if(!absolutePath.startsWith(allowedPrefix)||
        absolutePath.endsWith('.part')||
@@ -378,9 +388,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      staleDownloads.add(entry.key);
     }
    }
+   if(downloadFileCheckFailed)staleDownloads.clear();
    for(final key in staleDownloads){_downloads.remove(key);}
-   var downloadIndexCleanupSaved=true;
-   if(staleDownloads.isNotEmpty||invalidDownloadRecords){
+   var downloadIndexCleanupSaved=!downloadFileCheckFailed;
+   if(!downloadFileCheckFailed&&(staleDownloads.isNotEmpty||invalidDownloadRecords)){
     // Do not delete files based on an in-memory index change unless the
     // sanitized index is durably accepted by SharedPreferences.
     try{
