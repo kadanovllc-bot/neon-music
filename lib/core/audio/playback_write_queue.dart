@@ -28,6 +28,11 @@ class PlaybackRestoreGuard {
   int _revision = 0;
   bool _userInteracted = false;
 
+  void beginSession() {
+    _revision++;
+    _userInteracted = false;
+  }
+
   int beginRestore() => _revision;
 
   void markUserInteraction() {

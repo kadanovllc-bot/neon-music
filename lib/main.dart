@@ -592,6 +592,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
  @override void initState(){
   super.initState();
+  efirPlaybackRestoreGuard.beginSession();
   WidgetsBinding.instance.addObserver(this);
   _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;if(_restoreExpectedIndex!=null){if(_restoreExpectedIndex==i){_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();}else{_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}}else{_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}_schedulePlaybackSave();if(mounted)setState((){});}});
   _positionSubscription=audio.positionStream.listen((_) {if(_isMusicSource)_schedulePlaybackSave();});

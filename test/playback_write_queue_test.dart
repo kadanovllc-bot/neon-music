@@ -67,5 +67,14 @@ void main() {
 
       expect(guard.canApply(revision), isFalse);
     });
+
+    test('allows restore again in a new app session', () {
+      final guard = PlaybackRestoreGuard();
+      guard.markUserInteraction();
+      guard.beginSession();
+      final revision = guard.beginRestore();
+
+      expect(guard.canApply(revision), isTrue);
+    });
   });
 }
