@@ -1429,8 +1429,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }catch(err){
    _playlist.removeWhere((x)=>identical(x,e));
    debugPrint('Podcast playlist save: $err');
-   if(mounted)setState((){});
-   _msg('Не удалось сохранить плейлист');
+   // A concurrent save may have captured the episode before this failed
+   // write rolled the in-memory playlist back. Persist the corrected snapshot.
+   try{await _save();}catch(rollbackError){
+    debugPrint('Podcast playlist rollback persistence: $rollbackError');
+   }
+   if(mounted){setState((){});_msg('Не удалось сохранить плейлист');}
    return;
   }
   if(mounted){setState((){});_msg('Добавлено в плейлист');}
