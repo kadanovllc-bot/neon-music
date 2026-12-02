@@ -1098,7 +1098,9 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  }
  void _schedulePlaybackSave(){
   _persistTimer?.cancel();
-  _persistTimer=Timer(const Duration(seconds:2),()=>unawaited(_persistPlaybackState()));
+  _persistTimer=Timer(const Duration(seconds:2),()=>unawaited(_persistPlaybackState().catchError((Object error,StackTrace stack){
+   debugPrint('Music debounced playback save: $error');
+  })));
  }
  Future<void> _persistPlaybackState() {
   if(!_isMusicSource)return Future<void>.value();
