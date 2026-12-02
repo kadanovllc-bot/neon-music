@@ -864,8 +864,10 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
       savedAt is int&&savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&
       paths is List&&paths.every((v)=>v is String&&v.isNotEmpty)&&paths.toSet().length==paths.length&&
       queue is List&&queue.every((v)=>v is String&&v.isNotEmpty)&&queue.toSet().length==queue.length&&
+      (paths is! List||queue is! List||queue.every((path)=>paths.contains(path)))&&
       currentTrackPath is String&&currentTrackPath.isNotEmpty&&
       currentIndex is int&&currentIndex>=0&&currentIndex<paths.length&&
+      (paths is! List||currentIndex<paths.length&&paths[currentIndex]==currentTrackPath)&&
       positionMs is int&&positionMs>=0&&
       wasPlaying is bool&&shuffleValue is bool&&
       loopMode is int&&loopMode>=0&&loopMode<LoopMode.values.length;
@@ -876,7 +878,10 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    // position after a long period without a saved playback update.
    final snapshotSavedAt=snapshot?['savedAtMs'] as int?;
    final playbackSavedAt=snapshotSavedAt??p.getInt('efir_playback_saved_at_ms');
-   final playbackStateIsFresh=playbackSavedAt!=null&&DateTime.now().millisecondsSinceEpoch-playbackSavedAt<=const Duration(days:30).inMilliseconds;
+   final restoreNowMs=DateTime.now().millisecondsSinceEpoch;
+   final playbackStateIsFresh=playbackSavedAt!=null&&playbackSavedAt>0&&
+    playbackSavedAt<=restoreNowMs+const Duration(minutes:5).inMilliseconds&&
+    restoreNowMs-playbackSavedAt<=const Duration(days:30).inMilliseconds;
    final savedTrackPaths=(snapshot?['trackPaths'] as List?)?.whereType<String>().toList()??p.getStringList('efir_track_paths')??[];
    final paths=savedTrackPaths.where((path)=>File(path).existsSync()).toList();
    tracks.addAll(paths.map((path)=>Track(path.split(Platform.pathSeparator).last,path)));
