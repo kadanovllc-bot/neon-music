@@ -1110,7 +1110,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     if(mounted){_msg(message);}else{debugPrint('Podcast playback after screen disposal: $err');}
    }));
    _schedulePlaybackSave();
-  }catch(err){_msg('Не удалось воспроизвести: '+err.toString());}
+  }catch(err){
+   // A screen may be removed while source setup or persistence is awaiting.
+   // Keep the failure observable even when there is no UI left to notify.
+   debugPrint('Podcast playback setup: $err');
+   if(mounted)_msg('Не удалось воспроизвести: '+err.toString());
+  }
  }
  Future<void> _bookmark() async {
   final episode=_playing;
