@@ -1432,28 +1432,37 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   _lastStatsPosition=null;_lastStatsWallClock=DateTime.now();
  }
  Future<void> play(int i) async {
-  if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();_playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);_recordTrackPlay(path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary().catchError((Object error,StackTrace stack){debugPrint('Music play history save: $error');}));setState((){});
+  if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();final playIntentRevision=efirPlaybackRestoreGuard.revision;bool stillOwnsPlayIntent()=>playIntentRevision==efirPlaybackRestoreGuard.revision;_playbackTouched=true; current=(i+tracks.length)%tracks.length; final requestedIndex=current;final requestedTracks=List<Track>.from(tracks);final path=requestedTracks[requestedIndex].path;recentHistory.remove(path);recentHistory.insert(0,path);_recordTrackPlay(path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary().catchError((Object error,StackTrace stack){debugPrint('Music play history save: $error');}));setState((){});
   try {
    final artworkUri=await _efirDefaultArtworkUri();
-   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
+   if(!stillOwnsPlayIntent())return;
+   final sources=requestedTracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
+   if(!stillOwnsPlayIntent())return;
    if(audio.playing)await audio.pause();
-   await audio.setAudioSources(sources,initialIndex:current,preload:true);
+   if(!stillOwnsPlayIntent())return;
+   await audio.setAudioSources(sources,initialIndex:requestedIndex,preload:true);
+   if(!stillOwnsPlayIntent())return;
    // Podcasts share the process-wide AudioPlayer, so restore the music
    // service's own speed whenever music takes ownership of the player.
    // Queue edits can happen after switching from podcasts; restore a
    // valid music speed without letting optional state block queue updates.
    try{
     final musicPrefs=await SharedPreferences.getInstance();
+    if(!stillOwnsPlayIntent())return;
     final savedSpeed=musicPrefs.getDouble('efir_playback_speed')??1.0;
     if(savedSpeed.isFinite&&savedSpeed>=0.5&&savedSpeed<=3.0){
      await audio.setSpeed(savedSpeed);
+     if(!stillOwnsPlayIntent())return;
     }else{
      debugPrint('Music queue speed restore skipped: invalid saved value');
     }
    }catch(error){debugPrint('Music queue speed restore: $error');}
    await _persistPlaybackState();
+   if(!stillOwnsPlayIntent())return;
    await audio.setShuffleModeEnabled(shuffle);
+   if(!stillOwnsPlayIntent())return;
    await audio.setLoopMode(loop);
+   if(!stillOwnsPlayIntent())return;
    unawaited(audio.play().catchError((e){debugPrint('Playback start error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось запустить музыку: $e')));}));
    _schedulePlaybackSave();
   } catch(e){debugPrint('Playback error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ошибка воспроизведения: $e')));}
