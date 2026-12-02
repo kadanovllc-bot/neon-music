@@ -369,6 +369,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     try{return p.getInt(key);}
     catch(error){debugPrint('Podcast preference $key ignored: $error');return null;}
    }
+   double? readPodcastDouble(String key){
+    try{return p.getDouble(key);}
+    catch(error){debugPrint('Podcast preference $key ignored: $error');return null;}
+   }
    // A damaged shared volume preference must not abort podcast
    // subscriptions, downloads, or playback restoration.
    try{
@@ -576,7 +580,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     final snapshotSpeed=playbackSnapshot?['speed'];
     final savedSpeed=snapshotSpeed is num
      ?snapshotSpeed.toDouble()
-     :(p.getDouble('efir_podcast_speed_v1')??1.0);
+     :(readPodcastDouble('efir_podcast_speed_v1')??1.0);
     if(savedSpeed.isFinite&&savedSpeed>=0.5&&savedSpeed<=3.0){
      _speed=savedSpeed;
     }else{
