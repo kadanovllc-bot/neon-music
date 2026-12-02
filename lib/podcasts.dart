@@ -56,6 +56,17 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _playbackSaveTimer?.cancel();
    unawaited(_persistPlaybackState());
   }
+  if(state==AppLifecycleState.paused){
+   unawaited(() async {
+    final prefs=await SharedPreferences.getInstance();
+    // Apply the podcast-specific setting without touching music playback.
+    if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
+       _isPodcastSource && _player.playing &&
+       !(prefs.getBool('efir_podcasts_background_playback')??true)){
+     await _player.pause();
+    }
+   }());
+  }
  }
  void _schedulePlaybackSave({Duration delay=const Duration(seconds:3)}){
   _playbackSaveTimer?.cancel();
