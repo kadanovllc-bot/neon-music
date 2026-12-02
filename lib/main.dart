@@ -1311,9 +1311,16 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     'shuffle':latestShuffle,
     'loopMode':latestLoop.index,
    })),'efir_playback_snapshot_v3');
-   // Mark music as the last owner only if a podcast/source switch did not
-   // happen while the snapshot was being written.
-   if(_isMusicSource)await writePreference(p.setString('efir_last_audio_type_v1','music'),'efir_last_audio_type_v1');
+   // The snapshot write itself is asynchronous too. Re-check ownership
+   // before publishing the last-source marker, or a concurrent podcast start
+   // could be overwritten by this older music save.
+   final committedSourceTag=audio.sequenceState.currentSource?.tag;
+   final committedSourceId=committedSourceTag is MediaItem?committedSourceTag.id:null;
+   if(writeIntentRevision==efirPlaybackRestoreGuard.revision&&
+      committedSourceId==writeSourceId&&
+      _isEfirMusicMediaItem(committedSourceTag)){
+    await writePreference(p.setString('efir_last_audio_type_v1','music'),'efir_last_audio_type_v1');
+   }
   } catch(e){debugPrint('Playback state save: $e');}
  }
  void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
