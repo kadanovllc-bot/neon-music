@@ -796,7 +796,8 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  }
  @override void dispose(){
   WidgetsBinding.instance.removeObserver(this);
-  _persistTimer?.cancel();_restoreIndexTimer?.cancel();_statsSaveTimer?.cancel();
+  _persistTimer?.cancel();_restoreIndexTimer?.cancel();
+  _flushListeningStatsInBackground();
   unawaited(_persistPlaybackState());
   _indexSubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();_shuffleModeSubscription?.cancel();_loopModeSubscription?.cancel();
   // Keep the process-wide player alive for background playback.
@@ -807,6 +808,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   // A debounce alone can lose the final seek position when the process is reclaimed.
   if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused||state==AppLifecycleState.detached){
    _persistTimer?.cancel();
+   _flushListeningStatsInBackground();
    unawaited(_persistPlaybackState());
   }
   if(state==AppLifecycleState.resumed){
@@ -1221,6 +1223,15 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    debugPrint('File picker error: $e');
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть аудиофайл. Попробуйте выбрать его ещё раз.')));
   }
+ }
+ void _flushListeningStatsInBackground(){
+  _statsSaveTimer?.cancel();
+  _statsSaveTimer=null;
+  // Persist accumulated listening time before Android suspends or reclaims
+  // the process; the debounce timer may otherwise never get another tick.
+  unawaited(_persistLibrary().catchError((Object error){
+   debugPrint('Listening statistics background save: $error');
+  }));
  }
  void _recordListeningProgress(Duration position) {
   final track=active;final now=DateTime.now();
