@@ -945,8 +945,34 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(expiryRevision!=_sleepTimerRevision)return;
    final removed=await prefs.remove('efir_podcast_sleep_deadline_ms_v1');
    if(!removed)throw StateError('Expired podcast sleep timer was not cleared');
-  }catch(error){debugPrint('Podcast sleep timer cleanup: $error');}
+  }catch(error){
+   debugPrint('Podcast sleep timer cleanup: $error');
+   if(expiryRevision!=_sleepTimerRevision)return;
+   // Playback has already stopped. Retry only the persisted-key cleanup;
+   // never route this retry through expiry again, as a new episode may start.
+   final retryRevision=++_sleepTimerRevision;
+   _sleepLabel='Очистка';
+   _sleepTimer=Timer(const Duration(seconds:5),()=>unawaited(_retryExpiredSleepTimerCleanup(retryRevision)));
+  }
   if(mounted)setState((){});
+ }
+ Future<void> _retryExpiredSleepTimerCleanup(int expectedRevision) async {
+  if(expectedRevision!=_sleepTimerRevision)return;
+  try{
+   final prefs=await SharedPreferences.getInstance();
+   if(expectedRevision!=_sleepTimerRevision)return;
+   final removed=await prefs.remove('efir_podcast_sleep_deadline_ms_v1');
+   if(!removed)throw StateError('Expired podcast sleep timer was not cleared');
+   if(expectedRevision!=_sleepTimerRevision)return;
+   _sleepTimer=null;
+   _sleepLabel='Выкл.';
+   if(mounted)setState((){});
+  }catch(error){
+   debugPrint('Podcast sleep timer cleanup retry: $error');
+   if(expectedRevision!=_sleepTimerRevision)return;
+   final retryRevision=++_sleepTimerRevision;
+   _sleepTimer=Timer(const Duration(seconds:5),()=>unawaited(_retryExpiredSleepTimerCleanup(retryRevision)));
+  }
  }
  Future<void> _checkSleepDeadline() async {
   final deadline=_sleepDeadlineMs;
