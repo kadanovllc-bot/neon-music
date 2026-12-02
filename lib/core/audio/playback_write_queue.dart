@@ -14,7 +14,7 @@ Future<void> enqueuePlaybackStateWrite(
   final next = _efirPlaybackStateWriteQueue.then((_) => write());
   _efirPlaybackStateWriteQueue = next.catchError(
     (Object error, StackTrace stack) {
-      debugPrint('$label playback write queue: $error');
+      debugPrint('$label playback write queue: $error\n$stack');
     },
   );
   return next;
