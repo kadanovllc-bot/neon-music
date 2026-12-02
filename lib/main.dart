@@ -449,6 +449,19 @@ class Track { final String title,path; Track(this.title,this.path); }
 late final AndroidEqualizer efirEqualizer;
 late final AudioPlayer efirAudioPlayer;
 
+Future<Uri>? _efirDefaultArtworkFuture;
+Future<Uri> _efirDefaultArtworkUri() {
+ return _efirDefaultArtworkFuture ??= () async {
+  final directory=await getApplicationSupportDirectory();
+  final artwork=File('${directory.path}/efir_default_media_artwork.jpg');
+  if(!await artwork.exists()){
+   final data=await rootBundle.load('assets/mountain_cover.jpg');
+   await artwork.writeAsBytes(data.buffer.asUint8List(),flush:true);
+  }
+  return artwork.uri;
+ }();
+}
+
 Future<bool> _pauseMusicForMedia() async {
  final prefs=await SharedPreferences.getInstance();
  if(!(prefs.getBool('efir_chat_global_pause_media')??false))return false;
@@ -656,7 +669,8 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     current=(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
     // Do not let a late disk restore replace playback started during startup.
     if(mounted&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&p.getString('efir_last_audio_type_v1')!='podcast'){
-     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
+     final artworkUri=await _efirDefaultArtworkUri();
+     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир',artUri:artworkUri))).toList();
      _restoreExpectedIndex=current;
      _restoreIndexTimer?.cancel();
      _restoreIndexTimer=Timer(const Duration(seconds:3),(){_restoreExpectedIndex=null;});
@@ -770,7 +784,8 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  Future<void> play(int i) async {
   if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();_playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
   try {
-   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
+   final artworkUri=await _efirDefaultArtworkUri();
+   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир',artUri:artworkUri))).toList();
    if(audio.playing)await audio.pause();
    await audio.setAudioSources(sources,initialIndex:current,preload:true);
    await _persistPlaybackState();
