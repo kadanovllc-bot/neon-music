@@ -41,7 +41,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  final Set<String> _subscribed={}; final List<PodcastShow> _shows=[];
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
- bool _loading=false,_auto=false,_wifi=true,_skipSilence=false; int _tab=0; double _speed=1;
+ bool _loading=false,_auto=false,_wifi=true,_skipSilence=false,_playbackTouched=false; int _tab=0; double _speed=1;
  Timer? _sleepTimer; String _sleepLabel='Выкл.';
  @override void initState(){
   super.initState();
@@ -101,7 +101,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _speed=(p.getDouble('efir_podcast_speed_v1')??1.0).clamp(0.5,3.0).toDouble();
    final last=p.getString('efir_podcast_last_episode_v1');
    // Do not let an asynchronous restore overwrite playback started by the user.
-   if(last!=null&&_playing==null&&_player.sequenceState.currentSource==null){
+   if(last!=null&&!_playbackTouched&&_playing==null&&_player.sequenceState.currentSource==null){
     final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
     _playing=episode;
     if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing){
@@ -191,6 +191,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }catch(err){if(!silent)_msg('Не удалось скачать: '+err.toString());}
  }
  Future<void> _play(PodcastEpisode e) async {
+  // Mark the user's intent before awaiting the music-to-podcast handoff.
+  // Startup restore must never replace a track selected during that handoff.
+  _playbackTouched=true;
   try{
    await widget.onBeforePlayback?.call();
    final sameEpisode=_isPodcastSource&&_playing?.guid==e.guid&&_playing?.audioUrl==e.audioUrl;
