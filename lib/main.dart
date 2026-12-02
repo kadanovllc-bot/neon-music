@@ -1197,9 +1197,23 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     tracks:visibleQueue,
     audio:audio,
     currentIndex:visibleCurrent<0?0:visibleCurrent,
-    onPlay:(selectedTrack){
-     final libraryIndex=tracks.indexWhere((track)=>track.path==selectedTrack.path);
-     if(libraryIndex>=0)play(libraryIndex);
+    onPlay:(selectedTrack)async{
+     // Selecting an item inside the queue must seek within the existing
+     // MediaSession sequence. Calling play(libraryIndex) would rebuild the
+     // queue from the whole library and silently discard playlist ordering.
+     final queueIndex=visibleQueue.indexWhere((track)=>track.path==selectedTrack.path);
+     if(queueIndex<0)return;
+     efirPlaybackRestoreGuard.markUserInteraction();
+     _playbackTouched=true;
+     try{
+      await audio.seek(Duration.zero,index:queueIndex);
+      if(!audio.playing)unawaited(audio.play().catchError((e){debugPrint('Queue item playback error: $e');}));
+      _schedulePlaybackSave();
+      if(mounted)setState((){});
+     }catch(e){
+      debugPrint('Queue item selection failed: $e');
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось выбрать трек: $e')));
+     }
     },
     onAdd:add,
     onChanged:replaceQueue,
