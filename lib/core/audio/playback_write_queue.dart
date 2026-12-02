@@ -35,6 +35,9 @@ class PlaybackRestoreGuard {
 
   int beginRestore() => _revision;
 
+  /// Changes whenever the user explicitly takes control of playback.
+  int get revision => _revision;
+
   void markUserInteraction() {
     _userInteracted = true;
     _revision++;

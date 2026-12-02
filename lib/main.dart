@@ -32,6 +32,9 @@ bool efirBiometricInProgress = false;
 StreamSubscription<void>? efirNoisyOutputSubscription;
 StreamSubscription<AudioInterruptionEvent>? efirInterruptionSubscription;
 bool efirWasPlayingBeforeInterruption=false;
+bool efirWasDuckedBeforeInterruption=false;
+double? efirVolumeBeforeDucking;
+int efirInterruptionIntentRevision=-1;
 String? efirInterruptedMediaId;
 
 Color bg=Color(0xFFFFFFFF), surface=Color(0xFFF4F6F8), tile=Color(0xFFE9EEF2);
@@ -182,19 +185,41 @@ Future<void> main() async {
    final tag=efirAudioPlayer.sequenceState.currentSource?.tag;
    final mediaId=tag is MediaItem?tag.id:null;
    if(event.begin){
-    efirWasPlayingBeforeInterruption=efirAudioPlayer.playing;
+    // Ignore duplicate begin notifications; retain the first playback snapshot.
+    if(efirWasPlayingBeforeInterruption||efirWasDuckedBeforeInterruption)return;
     efirInterruptedMediaId=mediaId;
-    if(efirWasPlayingBeforeInterruption)await efirAudioPlayer.pause();
+    efirInterruptionIntentRevision=efirPlaybackRestoreGuard.revision;
+    if(!efirAudioPlayer.playing)return;
+    if(event.type==AudioInterruptionType.duck){
+     efirWasDuckedBeforeInterruption=true;
+     efirVolumeBeforeDucking=efirAudioPlayer.volume;
+     await efirAudioPlayer.setVolume((efirAudioPlayer.volume*0.2).clamp(0.0,1.0));
+    }else{
+     efirWasPlayingBeforeInterruption=true;
+     await efirAudioPlayer.pause();
+    }
     return;
    }
    final shouldResume=efirWasPlayingBeforeInterruption;
+   final wasDucked=efirWasDuckedBeforeInterruption;
    final interruptedId=efirInterruptedMediaId;
+   final intentRevision=efirInterruptionIntentRevision;
    efirWasPlayingBeforeInterruption=false;
+   efirWasDuckedBeforeInterruption=false;
    efirInterruptedMediaId=null;
+   efirInterruptionIntentRevision=-1;
+   if(wasDucked){
+    final restoreVolume=efirVolumeBeforeDucking;
+    efirVolumeBeforeDucking=null;
+    if(restoreVolume!=null)await efirAudioPlayer.setVolume(restoreVolume);
+   }
    if(!shouldResume)return;
    final currentTag=efirAudioPlayer.sequenceState.currentSource?.tag;
    final currentId=currentTag is MediaItem?currentTag.id:null;
+   // Do not resume a different track or override a play/pause action made
+   // by the user while the call/system interruption was active.
    if(interruptedId!=null&&currentId!=interruptedId)return;
+   if(intentRevision!=efirPlaybackRestoreGuard.revision)return;
    final prefs=await SharedPreferences.getInstance();
    final isPodcast=currentTag is MediaItem&&currentTag.album=='Подкасты';
    final key=isPodcast?'efir_podcasts_resume_after_calls':'efir_music_resume_after_calls';
