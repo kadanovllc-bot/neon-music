@@ -1265,7 +1265,9 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   final elapsed=now.difference(previousWall).inSeconds;
   // Android may throttle position events in background. Accept delayed ticks
   // while rejecting forward seeks that exceed elapsed wall time materially.
-  if(seconds<=0||seconds>60||seconds>elapsed+3)return;
+  // Background audio can keep running while Android throttles Dart position
+  // events. Allow a longer reporting gap, but still reject implausible seeks.
+  if(seconds<=0||seconds>300||seconds>elapsed+3)return;
   final stats=listeningStats.putIfAbsent(track.path,()=>{'plays':0,'seconds':0,'lastPlayed':''});
   stats['seconds']=(stats['seconds'] as int? ?? 0)+seconds;
   _statsSaveTimer?.cancel();
