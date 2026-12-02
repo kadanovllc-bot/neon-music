@@ -67,7 +67,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  List<PodcastEpisode> _activeQueue=[];
  Timer? _playbackSaveTimer;
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
- final Set<String> _subscribed={}; final List<PodcastShow> _shows=[];
+ final Set<String> _subscribed={}; final Set<String> _subscriptionChanges={}; final List<PodcastShow> _shows=[];
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
  bool _loading=false,_auto=false,_wifi=true,_skipSilence=false,_playbackTouched=false; int _tab=0; double _speed=1;
@@ -425,28 +425,34 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(mounted)setState((){});
  }
  Future<void> _subscribe(PodcastShow s) async {
-  final wasSubscribed=_subscribed.contains(s.feedUrl);
-  final previousIndex=_shows.indexWhere((x)=>x.feedUrl==s.feedUrl);
-  if(wasSubscribed){_shows.removeWhere((x)=>x.feedUrl==s.feedUrl);_subscribed.remove(s.feedUrl);}
-  else{_shows.insert(0,s);_subscribed.add(s.feedUrl);}
+  // Ignore repeated taps for the same feed while its preference write is in flight.
+  if(!_subscriptionChanges.add(s.feedUrl))return;
   try{
-   await _save();
-  }catch(err){
-   if(wasSubscribed){
-    _subscribed.add(s.feedUrl);
-    if(previousIndex>=0&&previousIndex<=_shows.length){_shows.insert(previousIndex,s);}else{_shows.add(s);}
-   }else{
-    _shows.removeWhere((x)=>x.feedUrl==s.feedUrl);
-    _subscribed.remove(s.feedUrl);
+   final wasSubscribed=_subscribed.contains(s.feedUrl);
+   final previousIndex=_shows.indexWhere((x)=>x.feedUrl==s.feedUrl);
+   if(wasSubscribed){_shows.removeWhere((x)=>x.feedUrl==s.feedUrl);_subscribed.remove(s.feedUrl);}
+   else{_shows.insert(0,s);_subscribed.add(s.feedUrl);}
+   try{
+    await _save();
+   }catch(err){
+    if(wasSubscribed){
+     _subscribed.add(s.feedUrl);
+     if(previousIndex>=0&&previousIndex<=_shows.length){_shows.insert(previousIndex,s);}else{_shows.add(s);}
+    }else{
+     _shows.removeWhere((x)=>x.feedUrl==s.feedUrl);
+     _subscribed.remove(s.feedUrl);
+    }
+    debugPrint('Podcast subscription save: $err');
+    if(mounted)setState((){});
+    _msg('Не удалось сохранить изменение подписки');
+    return;
    }
-   debugPrint('Podcast subscription save: $err');
    if(mounted)setState((){});
-   _msg('Не удалось сохранить изменение подписки');
-   return;
+   _msg(wasSubscribed?'Подписка отменена':'Подписка оформлена');
+   if(_auto)unawaited(_refresh());
+  }finally{
+   _subscriptionChanges.remove(s.feedUrl);
   }
-  if(mounted)setState((){});
-  _msg(wasSubscribed?'Подписка отменена':'Подписка оформлена');
-  if(_auto)unawaited(_refresh());
  }
  Future<void> _refresh() async {
   if(_refreshing||_shows.isEmpty)return;
