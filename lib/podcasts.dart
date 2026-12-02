@@ -47,7 +47,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   super.initState();
   WidgetsBinding.instance.addObserver(this);
   _positionSubscription=_player.positionStream.listen((_)=>_schedulePlaybackSave());
-   _playerStateSubscription=_player.playerStateStream.listen((_)=>_schedulePlaybackSave(delay:const Duration(milliseconds:250)));
+  _playerStateSubscription=_player.playerStateStream.listen((_)=>_schedulePlaybackSave(delay:const Duration(milliseconds:250)));
   unawaited(_bindNoisyOutput());
   _restore();
  }
@@ -91,18 +91,18 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
 
  Future<void> _restore() async {
-  final p=await SharedPreferences.getInstance();
   try {
+   final p=await SharedPreferences.getInstance();
    _shows.addAll((p.getStringList('efir_podcast_subscriptions_v1')??[]).map((s)=>PodcastShow.fromJson(jsonDecode(s))));
    _subscribed.addAll(_shows.map((s)=>s.feedUrl));
    final raw=p.getString('efir_podcast_downloads_v1');if(raw!=null)_downloads.addAll(Map<String,dynamic>.from(jsonDecode(raw)).map((k,v)=>MapEntry(k,v.toString())));
    _playlist.addAll((p.getStringList('efir_podcast_playlist_v1')??[]).map((s)=>PodcastEpisode.fromJson(jsonDecode(s))));
    _bookmarks.addAll((p.getStringList('efir_podcast_bookmarks_v1')??[]).map((s)=>Map<String,dynamic>.from(jsonDecode(s))));
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
-   _speed=p.getDouble('efir_podcast_speed_v1')??1.0;
+   _speed=(p.getDouble('efir_podcast_speed_v1')??1.0).clamp(0.5,3.0).toDouble();
    final last=p.getString('efir_podcast_last_episode_v1');
    // Do not let an asynchronous restore overwrite playback started by the user.
-    if(last!=null&&mounted&&_playing==null&&!_player.playing){
+   if(last!=null&&mounted&&_playing==null&&!_player.playing){
     final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
     final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork));
     final local=_downloads[episode.audioUrl];
