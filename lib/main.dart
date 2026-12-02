@@ -567,7 +567,7 @@ class _SplashGateState extends State<SplashGate> {
 }
 
 class EfirHome extends StatefulWidget { EfirHome({super.key}); @override State<EfirHome> createState()=>_EfirHomeState(); }
-class _EfirHomeState extends State<EfirHome>{
+class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  final audio=efirAudioPlayer; final tracks=<Track>[]; final favorites=<String>{};
  final musicCatalog=MusicCatalogRepository();
  final playlists=<String,List<String>>{}; final recentHistory=<String>[];
@@ -578,16 +578,26 @@ class _EfirHomeState extends State<EfirHome>{
  Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
  @override void initState(){
   super.initState();
+  WidgetsBinding.instance.addObserver(this);
   _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null){current=i;_schedulePlaybackSave();if(mounted)setState((){});}});
   _positionSubscription=audio.positionStream.listen((_)=>_schedulePlaybackSave());
   unawaited(_restoreLibrary());
  }
  @override void dispose(){
+  WidgetsBinding.instance.removeObserver(this);
   _persistTimer?.cancel();
   unawaited(_persistPlaybackState());
   _indexSubscription?.cancel();_positionSubscription?.cancel();
   // Keep the process-wide player alive for background playback.
   super.dispose();
+ }
+ @override void didChangeAppLifecycleState(AppLifecycleState state){
+  // Flush the latest playback position as soon as Android backgrounds the app.
+  // A debounce alone can lose the final seek position when the process is reclaimed.
+  if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused||state==AppLifecycleState.detached){
+   _persistTimer?.cancel();
+   unawaited(_persistPlaybackState());
+  }
  }
  Future<void> _restoreLibrary() async {
   try {
