@@ -629,6 +629,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     if(!_subscribed.contains(s.feedUrl))continue;
     try{
      final episodes=await _loadFeed(s);
+     // The screen may be disposed while the RSS request is in flight.
+     if(!mounted)return;
      // A subscription may be removed while its network request is in flight.
      if(!_subscribed.contains(s.feedUrl))continue;
      _feeds[s.feedUrl]=episodes;
@@ -645,10 +647,15 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
  }
  Future<void> _autoDownload(PodcastShow s) async {
-  if(!_auto||!_subscribed.contains(s.feedUrl))return;
-  if(_wifi){try{if(!(await Connectivity().checkConnectivity()).contains(ConnectivityResult.wifi))return;}catch(_){return;}}
+  if(!mounted||!_auto||!_subscribed.contains(s.feedUrl))return;
+  if(_wifi){
+   try{
+    final connectivity=await Connectivity().checkConnectivity();
+    if(!mounted||!connectivity.contains(ConnectivityResult.wifi))return;
+   }catch(_){return;}
+  }
   for(final e in (_feeds[s.feedUrl]??[]).take(3)){
-   if(!_auto||!_subscribed.contains(s.feedUrl))break;
+   if(!mounted||!_auto||!_subscribed.contains(s.feedUrl))break;
    if(!_downloads.containsKey(e.audioUrl))await _download(e,silent:true);
   }
  }
