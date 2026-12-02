@@ -266,6 +266,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _playbackSaveTimer=Timer(delay,_persistPlaybackStateInBackground);
  }
  void _persistPlaybackStateInBackground(){
+  // Immediate saves (pause, track change, lifecycle, dispose) supersede any
+  // pending debounced position save. Cancel it to avoid a stale duplicate
+  // write firing after the player has moved to another state.
+  _playbackSaveTimer?.cancel();
+  _playbackSaveTimer=null;
   unawaited(_persistPlaybackState().catchError((Object error,StackTrace stack){
    debugPrint('Podcast background playback save task: $error');
   }));
