@@ -256,7 +256,15 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
         _isEfirPodcastMediaItem(latestMediaTag)&&
         intentRevision==efirPlaybackRestoreGuard.revision&&
         _isPodcastSource&&_player.playing&&
-        !(prefs.getBool('efir_podcasts_background_playback')??true)){
+        !(() {
+         try{return prefs.getBool('efir_podcasts_background_playback')??true;}
+         catch(error){
+          // A malformed setting must not escape this lifecycle callback;
+          // default to allowing audio to continue in the background.
+          debugPrint('Podcast background-playback preference ignored: $error');
+          return true;
+         }
+        })()){
       efirPlaybackRestoreGuard.markUserInteraction();
       await _player.pause();
       await _persistPlaybackState();
@@ -1131,7 +1139,13 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final sameEpisode=_isPodcastSource&&_playing?.guid==e.guid&&_playing?.audioUrl==e.audioUrl;
    final prefs=await SharedPreferences.getInstance();
    if(!stillOwnsPlayIntent())return;
-   final autoNext=prefs.getBool('efir_podcasts_auto_next_episode')??false;
+   bool autoNext=false;
+   try{autoNext=prefs.getBool('efir_podcasts_auto_next_episode')??false;}
+   catch(error){
+    // Keep playback available when an outdated or malformed preference has
+    // the wrong stored type; automatic queue extension remains opt-in.
+    debugPrint('Podcast auto-next preference ignored: $error');
+   }
    List<PodcastEpisode> queue=[e];
    if(autoNext){
     final feed=_selected==null?null:_feeds[_selected!.feedUrl];
