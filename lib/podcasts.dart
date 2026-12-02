@@ -106,6 +106,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  StreamSubscription<PlayerState>? _playerStateSubscription;
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+ HttpClient? _searchClient;
  bool _refreshing=false;
  bool _refreshRequested=false;
  Future<void> _saveQueue=Future<void>.value();
@@ -177,6 +178,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   // the background. The timer only touches the player/storage, and UI updates
   // inside its expiry handler are guarded by mounted.
   _playbackSaveTimer?.cancel();
+  _searchRevision++;
+  _searchClient?.close(force:true);
+  _searchClient=null;
   _connectivitySubscription?.cancel();
   _positionSubscription?.cancel();
   _playerStateSubscription?.cancel();
@@ -612,11 +616,15 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Future<void> _searchShows([String? query]) async {
   final q=(query??_search.text).trim();if(q.isEmpty)return;
   final requestId=++_searchRevision;
+  // A newer query supersedes the previous network request, rather than only
+  // ignoring its eventual result after the full response has downloaded.
+  _searchClient?.close(force:true);
   FocusScope.of(context).unfocus();setState(()=>_loading=true);
   HttpClient? client;
   try{
    final uri=Uri.https('itunes.apple.com','/search',{'term':q,'entity':'podcast','limit':'35','country':'US'});
    client=HttpClient()..connectionTimeout=const Duration(seconds:10);
+   _searchClient=client;
    final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:15),responseTimeout:const Duration(seconds:15));
    if(res.statusCode<200||res.statusCode>299)throw Exception('Каталог недоступен (HTTP ${res.statusCode})');
    const maxCatalogBytes=5*1024*1024;
@@ -634,7 +642,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _results=list.whereType<Map>().map((raw){final j=Map<String,dynamic>.from(raw);return PodcastShow(title:j['collectionName']?.toString()??'Без названия',author:j['artistName']?.toString()??'Автор неизвестен',feedUrl:j['feedUrl']?.toString()??'',artwork:j['artworkUrl600']?.toString()??j['artworkUrl100']?.toString()??'',genre:j['primaryGenreName']?.toString()??'Подкасты');}).where((s){final feed=Uri.tryParse(s.feedUrl);return _isSafePodcastHttpUri(feed);}).toList();
    _tab=0;
   }catch(e){if(mounted&&requestId==_searchRevision)_msg('Ошибка поиска: '+e.toString());}
-  finally{client?.close(force:true);if(mounted&&requestId==_searchRevision)setState(()=>_loading=false);}
+  finally{
+   client?.close(force:true);
+   if(identical(_searchClient,client))_searchClient=null;
+   if(mounted&&requestId==_searchRevision)setState(()=>_loading=false);
+  }
  }
  Future<List<PodcastEpisode>> _readFeed(PodcastShow show) async {
   final uri=Uri.tryParse(show.feedUrl);
