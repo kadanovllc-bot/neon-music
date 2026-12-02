@@ -1503,6 +1503,8 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   // preserving shuffle, repeat and the current playback position semantics.
   if(_isMusicSource&&audio.sequenceState.sequence.isNotEmpty&&d.abs()==1){
    efirPlaybackRestoreGuard.markUserInteraction();
+   final skipIntentRevision=efirPlaybackRestoreGuard.revision;
+   bool stillOwnsSkipIntent()=>efirPlaybackRestoreGuard.revision==skipIntentRevision;
    _playbackTouched=true;
    try{
     if(d>0){
@@ -1510,12 +1512,16 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     }else{
      await audio.seekToPrevious();
     }
+    // A podcast or a newly selected track may have taken over while seek
+    // was pending. Never persist or refresh UI for the superseded skip.
+    if(!stillOwnsSkipIntent())return;
     _schedulePlaybackSave();
    }catch(e){
+    if(!stillOwnsSkipIntent())return;
     debugPrint('Media skip failed: $e');
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось переключить трек: $e')));
    }
-   if(mounted)setState((){});
+   if(mounted&&stillOwnsSkipIntent())setState((){});
    return;
   }
   await play(current+d);
