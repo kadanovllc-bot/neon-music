@@ -508,6 +508,13 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   try{
    final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:15),responseTimeout:const Duration(seconds:20));
    if(res.statusCode<200||res.statusCode>299)throw Exception('RSS недоступен (HTTP ${res.statusCode})');
+   final mimeType=res.headers.contentType?.mimeType.toLowerCase();
+   if(mimeType!=null&&(
+      mimeType=='text/html'||mimeType=='application/xhtml+xml'||
+      mimeType=='application/json'||mimeType=='text/json'||
+      mimeType.endsWith('+json'))){
+    throw Exception('Сервер вернул не RSS/XML, а $mimeType');
+   }
    const maxFeedBytes=5*1024*1024;
    if(res.contentLength>maxFeedBytes)throw Exception('RSS-фид превышает допустимый размер 5 МБ');
    // Enforce the limit while streaming too: some servers omit Content-Length.
