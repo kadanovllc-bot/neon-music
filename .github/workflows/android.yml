@@ -93,7 +93,7 @@ jobs:
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
-          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO"):
+          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO", "WAKE_LOCK", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"):
               value = f'android.permission.{permission}'
               if value not in m:
                   m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="' + value + '"/>', m, count=1)
@@ -188,7 +188,7 @@ jobs:
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
-          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO"):
+          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO", "WAKE_LOCK", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"):
               value = f'android.permission.{permission}'
               if value not in m:
                   m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="' + value + '"/>', m, count=1)
@@ -278,7 +278,7 @@ jobs:
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
-          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO"):
+          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO", "WAKE_LOCK", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"):
               value = f'android.permission.{permission}'
               if value not in m:
                   m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="' + value + '"/>', m, count=1)
@@ -371,7 +371,7 @@ jobs:
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
-          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO"):
+          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO", "WAKE_LOCK", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"):
               value = f'android.permission.{permission}'
               if value not in m:
                   m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="' + value + '"/>', m, count=1)
