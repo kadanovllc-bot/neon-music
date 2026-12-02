@@ -856,9 +856,15 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(cancelled())return;
   final old=_downloads[e.audioUrl];
   if(old!=null){
-   final oldFileExists=await File(old).exists();
-   if(cancelled())return;
-   if(oldFileExists){if(!silent)_msg('Уже скачано');return;}
+   try{
+    final oldFileExists=await File(old).exists();
+    if(cancelled())return;
+    if(oldFileExists){if(!silent)_msg('Уже скачано');return;}
+   }catch(error){
+    debugPrint('Podcast existing download check: $error');
+    if(!silent)_msg('Не удалось проверить сохранённый выпуск');
+    return;
+   }
   }
   if(!_downloadingUrls.add(e.audioUrl))return;
   File? partial;File? completedFile;HttpClient? client;bool saved=false;
