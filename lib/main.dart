@@ -2604,7 +2604,7 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
      child:ListTile(
       dense:true,
       contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:2),
-      leading:Glyph(ready==true?'headphones':ready==false?'warning':'clock',color:ready==true?teal:muted,size:18),
+      leading:Icon(ready==true?Icons.headphones:ready==false?Icons.warning_amber_rounded:Icons.schedule,color:ready==true?teal:muted,size:18),
       title:Text('Системное аудиоуправление',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),
       subtitle:Text(
        ready==true?'Служба плеера подключена. Доступны системные элементы управления.':
