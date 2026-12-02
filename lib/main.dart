@@ -1167,20 +1167,27 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    if(writeIntentRevision!=efirPlaybackRestoreGuard.revision||
       latestSourceId!=writeSourceId||
       !_isEfirMusicMediaItem(latestSourceTag))return;
-   final snapshotSavedAtMs=DateTime.now().millisecondsSinceEpoch;
+   // Re-sample time-sensitive player values after the compatibility writes.
+   // Position and playing state may have changed while those async writes ran,
+   // even though the user stayed on the same track and intent revision.
+   final latestPosition=audio.position.inMilliseconds;
+   final latestPlaying=audio.playing;
+   final latestShuffle=shuffle;
+   final latestLoop=loop;
+   final latestSnapshotSavedAtMs=DateTime.now().millisecondsSinceEpoch;
    // Commit a complete playback snapshot in one preference value. Legacy
    // keys above remain for compatibility with older app versions.
    await writePreference(p.setString('efir_playback_snapshot_v3',jsonEncode({
     'version':3,
-    'savedAtMs':snapshotSavedAtMs,
+    'savedAtMs':latestSnapshotSavedAtMs,
     'trackPaths':trackPaths,
     'queuePaths':rememberQueue?(queuePaths.isEmpty?trackPaths:queuePaths):trackPaths,
     'currentTrackPath':currentPath,
     'currentIndex':index,
-    'positionMs':position,
-    'wasPlaying':playing,
-    'shuffle':shuffleEnabled,
-    'loopMode':loopMode.index,
+    'positionMs':latestPosition,
+    'wasPlaying':latestPlaying,
+    'shuffle':latestShuffle,
+    'loopMode':latestLoop.index,
    })),'efir_playback_snapshot_v3');
    // Mark music as the last owner only if a podcast/source switch did not
    // happen while the snapshot was being written.
