@@ -145,7 +145,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    debugPrint('Podcast connectivity stream: $error');
   });
   _positionSubscription=_player.positionStream.listen((_) {if(_isPodcastSource)_schedulePlaybackSave();});
-  _playerStateSubscription=_player.playerStateStream.listen((_) {if(_isPodcastSource){if(_player.playing){_schedulePlaybackSave(delay:const Duration(milliseconds:250));}else{unawaited(_persistPlaybackState());}if(mounted)setState((){});}});
+  _playerStateSubscription=_player.playerStateStream.listen((_) {if(_isPodcastSource){if(_player.playing){_schedulePlaybackSave(delay:const Duration(milliseconds:250));}else{_persistPlaybackStateInBackground();}if(mounted)setState((){});}});
   // Sync the visible episode with Android notification and headset skip actions.
   _indexSubscription=_player.currentIndexStream.listen((index){
    if(!_isPodcastSource)return;
@@ -175,7 +175,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
    if(episode==null||_playing?.audioUrl==episode.audioUrl)return;
    _playing=episode;
-   unawaited(_persistPlaybackState());
+   _persistPlaybackStateInBackground();
    if(mounted)setState((){});
   });
   _restore();
@@ -195,13 +195,13 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _indexSubscription?.cancel();
   WidgetsBinding.instance.removeObserver(this);
   _search.dispose();
-  unawaited(_persistPlaybackState());
+  _persistPlaybackStateInBackground();
   super.dispose();
  }
  @override void didChangeAppLifecycleState(AppLifecycleState state){
   if(state==AppLifecycleState.inactive||state==AppLifecycleState.paused||state==AppLifecycleState.detached){
    _playbackSaveTimer?.cancel();
-   unawaited(_persistPlaybackState());
+   _persistPlaybackStateInBackground();
   }
   if(state==AppLifecycleState.resumed){
    unawaited(_checkSleepDeadline());
@@ -244,7 +244,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  void _schedulePlaybackSave({Duration delay=const Duration(seconds:3)}){
   _playbackSaveTimer?.cancel();
-  _playbackSaveTimer=Timer(delay,()=>unawaited(_persistPlaybackState()));
+  _playbackSaveTimer=Timer(delay,_persistPlaybackStateInBackground);
+ }
+ void _persistPlaybackStateInBackground(){
+  unawaited(_persistPlaybackState().catchError((Object error,StackTrace stack){
+   debugPrint('Podcast background playback save task: $error');
+  }));
  }
  Future<void> _persistPlaybackState() {
   if(_playing==null||!_isPodcastSource)return Future<void>.value();
