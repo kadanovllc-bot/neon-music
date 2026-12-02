@@ -69,12 +69,26 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
   if(state==AppLifecycleState.paused){
    unawaited(() async {
+    final initialEpisodeId=_playing?.audioUrl;
+    final initialMediaTag=_player.sequenceState.currentSource?.tag;
+    final initialMediaId=initialMediaTag is MediaItem?initialMediaTag.id:null;
+    final intentRevision=efirPlaybackRestoreGuard.revision;
     final prefs=await SharedPreferences.getInstance();
-    // Apply the podcast-specific setting without touching music playback.
+    final latestEpisodeId=_playing?.audioUrl;
+    final latestMediaTag=_player.sequenceState.currentSource?.tag;
+    final latestMediaId=latestMediaTag is MediaItem?latestMediaTag.id:null;
+    // A delayed lifecycle callback must not pause a newly selected episode
+    // or override a newer playback action while preferences were loading.
     if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
-       _isPodcastSource && _player.playing &&
+       initialEpisodeId!=null&&latestEpisodeId==initialEpisodeId&&
+       initialMediaId!=null&&latestMediaId==initialMediaId&&
+       latestMediaTag is MediaItem&&latestMediaTag.album=='Подкасты'&&
+       intentRevision==efirPlaybackRestoreGuard.revision&&
+       _isPodcastSource&&_player.playing&&
        !(prefs.getBool('efir_podcasts_background_playback')??true)){
+     efirPlaybackRestoreGuard.markUserInteraction();
      await _player.pause();
+     await _persistPlaybackState();
     }
    }());
   }
@@ -90,9 +104,17 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Future<void> _writePlaybackState() async {
   if(_playing==null||!_isPodcastSource)return;
   try{
+   final writeIntentRevision=efirPlaybackRestoreGuard.revision;
+   final writeMediaTag=_player.sequenceState.currentSource?.tag;
+   final writeMediaId=writeMediaTag is MediaItem?writeMediaTag.id:null;
    final prefs=await SharedPreferences.getInstance();
    final episode=_playing;
-   if(episode==null||!_isPodcastSource)return;
+   final latestMediaTag=_player.sequenceState.currentSource?.tag;
+   final latestMediaId=latestMediaTag is MediaItem?latestMediaTag.id:null;
+   if(episode==null||!_isPodcastSource||writeMediaId==null||
+      writeMediaId!=latestMediaId||latestMediaTag is! MediaItem||
+      latestMediaTag.album!='Подкасты'||
+      writeIntentRevision!=efirPlaybackRestoreGuard.revision)return;
    // Snapshot position and playback flags after storage is ready. The shared
    // player may have switched to music while preferences were initializing.
    final rememberPosition=prefs.getBool('efir_podcasts_remember_position')??true;
@@ -104,6 +126,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    await prefs.setString('efir_podcast_last_episode_v1',encodedEpisode);
    await prefs.setInt('efir_podcast_position_ms_v1',position);
    await prefs.setBool('efir_podcast_was_playing_v1',wasPlaying);
+   final latestCommitTag=_player.sequenceState.currentSource?.tag;
+   final latestCommitId=latestCommitTag is MediaItem?latestCommitTag.id:null;
+   if(!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl||
+      latestCommitId!=writeMediaId||
+      writeIntentRevision!=efirPlaybackRestoreGuard.revision)return;
    final savedAt=DateTime.now().millisecondsSinceEpoch;
     await prefs.setInt('efir_podcast_saved_at_ms_v1',savedAt);
     await prefs.setString('efir_podcast_playback_snapshot_v1',jsonEncode({
