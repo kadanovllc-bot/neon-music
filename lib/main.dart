@@ -804,23 +804,29 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }
   if(state==AppLifecycleState.paused){
    unawaited(() async {
-    final initialTag=audio.sequenceState.currentSource?.tag;
-    final initialId=initialTag is MediaItem?initialTag.id:null;
-    final initialIsMusic=_isEfirMusicMediaItem(initialTag);
-    final intentRevision=efirPlaybackRestoreGuard.revision;
-    final prefs=await SharedPreferences.getInstance();
-    final currentTag=audio.sequenceState.currentSource?.tag;
-    final currentId=currentTag is MediaItem?currentTag.id:null;
-    final currentIsMusic=_isEfirMusicMediaItem(currentTag);
-    // Respect the music background policy without allowing a delayed
-    // lifecycle callback to pause a newly selected track or newer intent.
-    if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
-       initialId!=null&&currentId==initialId&&initialIsMusic&&currentIsMusic&&
-       intentRevision==efirPlaybackRestoreGuard.revision&&audio.playing&&
-       !(prefs.getBool('efir_music_background_playback')??true)){
-     efirPlaybackRestoreGuard.markUserInteraction();
-     await audio.pause();
-     await _persistPlaybackState();
+    try{
+     final initialTag=audio.sequenceState.currentSource?.tag;
+     final initialId=initialTag is MediaItem?initialTag.id:null;
+     final initialIsMusic=_isEfirMusicMediaItem(initialTag);
+     final intentRevision=efirPlaybackRestoreGuard.revision;
+     final prefs=await SharedPreferences.getInstance();
+     final currentTag=audio.sequenceState.currentSource?.tag;
+     final currentId=currentTag is MediaItem?currentTag.id:null;
+     final currentIsMusic=_isEfirMusicMediaItem(currentTag);
+     // Respect the music background policy without allowing a delayed
+     // lifecycle callback to pause a newly selected track or newer intent.
+     if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
+        initialId!=null&&currentId==initialId&&initialIsMusic&&currentIsMusic&&
+        intentRevision==efirPlaybackRestoreGuard.revision&&audio.playing&&
+        !(prefs.getBool('efir_music_background_playback')??true)){
+      efirPlaybackRestoreGuard.markUserInteraction();
+      await audio.pause();
+      await _persistPlaybackState();
+     }
+    }catch(error){
+     // Lifecycle callbacks are fire-and-forget; contain transient storage
+     // and player errors instead of leaking an unhandled async exception.
+     debugPrint('Music background lifecycle policy: $error');
     }
    }());
   }
