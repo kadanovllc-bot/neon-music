@@ -449,9 +449,33 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      final decoded=Map<String,dynamic>.from(jsonDecode(snapshotRaw) as Map);
      final savedAt=decoded['savedAtMs'];
      final episodeData=decoded['episode'];
+     final positionMs=decoded['positionMs'];
+     final speed=decoded['speed'];
+     final queue=decoded['queue'];
      final now=DateTime.now().millisecondsSinceEpoch;
-     if((decoded['version']==1||decoded['version']==2)&&savedAt is int&&savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&episodeData is Map){
+     var validEpisode=false;
+     if(episodeData is Map){
+      try{
+       final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(episodeData));
+       validEpisode=episode.audioUrl.trim().isNotEmpty&&
+        _isSafePodcastHttpUri(Uri.tryParse(episode.audioUrl));
+      }catch(_){}
+     }
+     final validQueue=queue==null||(queue is List&&queue.every((item){
+      if(item is! Map)return false;
+      try{
+       final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(item));
+       return episode.audioUrl.trim().isNotEmpty&&
+        _isSafePodcastHttpUri(Uri.tryParse(episode.audioUrl));
+      }catch(_){return false;}
+     }));
+     if((decoded['version']==1||decoded['version']==2)&&
+        savedAt is int&&savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&
+        validEpisode&&positionMs is int&&positionMs>=0&&
+        speed is num&&speed.isFinite&&speed>=0.5&&speed<=3.0&&validQueue){
       playbackSnapshot=decoded;
+     }else{
+      debugPrint('Podcast playback snapshot rejected: invalid fields, episode or queue');
      }
     }catch(e){debugPrint('Podcast snapshot restore: $e');}
    }
