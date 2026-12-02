@@ -1742,6 +1742,22 @@ class EqualizerPage extends StatefulWidget {
 class _EqualizerPageState extends State<EqualizerPage> {
  late final Future<AndroidEqualizerParameters> _parameters;
  @override void initState(){super.initState();_parameters=widget.equalizer.parameters.timeout(const Duration(seconds:6));}
+ Future<void> _setEnabled(bool enabled) async {
+  try{await widget.equalizer.setEnabled(enabled);}
+  catch(error,stack){
+   debugPrint('Equalizer enabled state: $error\\n$stack');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось изменить эквалайзер: $error')));
+  }
+ }
+ Future<void> _setGain(AndroidEqualizerBand band,double gain) async {
+  try{
+   await widget.equalizer.setEnabled(true);
+   await band.setGain(gain);
+  }catch(error,stack){
+   debugPrint('Equalizer band update: $error\\n$stack');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось изменить частоту: $error')));
+  }
+ }
  @override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
   Header('Эквалайзер',back:()=>Navigator.pop(context)),
   Expanded(child:FutureBuilder<AndroidEqualizerParameters>(future:_parameters,builder:(context,snapshot){
@@ -1749,11 +1765,11 @@ class _EqualizerPageState extends State<EqualizerPage> {
    if(!snapshot.hasData)return Center(child:CircularProgressIndicator(color:teal));
    final params=snapshot.data!;
    return ListView(padding:const EdgeInsets.fromLTRB(18,8,18,24),children:[
-    CardSurface(child:Row(children:[Expanded(child:Text('Влияние на звук',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),StreamBuilder<bool>(stream:widget.equalizer.enabledStream,initialData:widget.equalizer.enabled,builder:(c,s)=>Switch(value:s.data??false,activeColor:teal,onChanged:(v)=>widget.equalizer.setEnabled(v))) ])),
+    CardSurface(child:Row(children:[Expanded(child:Text('Влияние на звук',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700))),StreamBuilder<bool>(stream:widget.equalizer.enabledStream,initialData:widget.equalizer.enabled,builder:(c,s)=>Switch(value:s.data??false,activeColor:teal,onChanged:_setEnabled)) ])),
     SizedBox(height:12),
     ...params.bands.map((band)=>CardSurface(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),child:Column(children:[
      Row(children:[Expanded(child:Text(band.centerFrequency>=1000?'${(band.centerFrequency/1000).toStringAsFixed(1)} kHz':'${band.centerFrequency.round()} Hz',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600))),StreamBuilder<double>(stream:band.gainStream,initialData:band.gain,builder:(c,s)=>Text('${(s.data??band.gain).toStringAsFixed(1)} dB',style:TextStyle(color:teal,fontSize:9,fontWeight:FontWeight.w700)))]),
-     StreamBuilder<double>(stream:band.gainStream,initialData:band.gain,builder:(c,s)=>Slider(value:(s.data??band.gain).clamp(params.minDecibels,params.maxDecibels).toDouble(),min:params.minDecibels,max:params.maxDecibels,activeColor:teal,inactiveColor:line,onChanged:(v)=>widget.equalizer.setEnabled(true).then((_)=>band.setGain(v))))
+     StreamBuilder<double>(stream:band.gainStream,initialData:band.gain,builder:(c,s)=>Slider(value:(s.data??band.gain).clamp(params.minDecibels,params.maxDecibels).toDouble(),min:params.minDecibels,max:params.maxDecibels,activeColor:teal,inactiveColor:line,onChanged:(v)=>_setGain(band,v)))
     ]))),
     Text('Ползунки изменяют частотные полосы аудиосигнала плеера на Android.',style:TextStyle(color:muted,fontSize:9)),
    ]);
