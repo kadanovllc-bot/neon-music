@@ -24,8 +24,9 @@ on:
         default: patch
 
 concurrency:
-  group: efir-android-${{ github.ref }}-${{ github.sha }}
-  cancel-in-progress: false
+  # Keep only the newest push validation per branch; manual Shorebird operations stay isolated.
+  group: efir-android-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.operation || 'push' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
