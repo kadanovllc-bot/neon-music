@@ -1155,6 +1155,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   // Keep the deadline persisted and retry while the process remains alive.
   try{
    if(_isPodcastSource&&_player.playing)await _player.pause();
+   // Commit the final paused position before clearing the persisted deadline.
+   // This avoids relying only on a player-state stream event during shutdown.
+   if(expiryRevision==_sleepTimerRevision)await _persistPlaybackState();
   }catch(error){
    debugPrint('Podcast sleep timer pause: $error');
    if(expiryRevision!=_sleepTimerRevision)return;
