@@ -156,10 +156,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   // timer when this screen is removed and re-arm it if the screen is reopened.
   _sleepTimer?.cancel();
   _playbackSaveTimer?.cancel();
-  _connectivitySubscription.cancel();
-  _positionSubscription.cancel();
-  _playerStateSubscription.cancel();
-  _indexSubscription.cancel();
+  _connectivitySubscription?.cancel();
+  _positionSubscription?.cancel();
+  _playerStateSubscription?.cancel();
+  _indexSubscription?.cancel();
+  WidgetsBinding.instance.removeObserver(this);
+  _search.dispose();
   super.dispose();
  }
  @override void didChangeAppLifecycleState(AppLifecycleState state){
