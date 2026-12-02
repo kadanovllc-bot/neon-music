@@ -774,6 +774,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  Duration? _lastStatsPosition; DateTime? _lastStatsWallClock; Timer? _statsSaveTimer;
  int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
  Timer? _persistTimer,_restoreIndexTimer;
+ Future<void> _librarySaveQueue=Future<void>.value();
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
@@ -1079,22 +1080,43 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   if(changed){await _persistLibrary();if(mounted)setState((){});}
  }
  Future<void> _persistLibrary() async {
-  try {
+  // Capture one consistent library snapshot before waiting for storage or
+  // another save. Rapid history/favorite/settings updates must not interleave
+  // old and new collection values across SharedPreferences keys.
+  final trackPaths=tracks.map((track)=>track.path).toList();
+  final savedFavorites=favorites.toList();
+  final savedPlaylists={for(final entry in playlists.entries)entry.key:List<String>.from(entry.value)};
+  final savedHistory=List<String>.from(recentHistory);
+  final savedStats={for(final entry in listeningStats.entries)entry.key:Map<String,dynamic>.from(entry.value)};
+  final savedGenres=Map<String,String>.from(trackGenres);
+  final savedArtwork={for(final track in tracks)if(track.artworkPath!=null)track.path:track.artworkPath};
+  final savedShuffle=shuffle;
+  final savedLoop=loop;
+  final operation=_librarySaveQueue.then((_) async {
    final p=await SharedPreferences.getInstance();
-   Future<void> writePreference(Future<bool> operation,String key) async {
-    if(!await operation)throw StateError('Library preference was not saved: $key');
+   Future<void> writePreference(Future<bool> result,String key) async {
+    if(!await result)throw StateError('Library preference was not saved: $key');
    }
-   await writePreference(p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList()),'efir_track_paths');
-   await writePreference(p.setStringList('efir_favorites',favorites.toList()),'efir_favorites');
-   await writePreference(p.setString('efir_playlists_v1',jsonEncode(playlists)),'efir_playlists_v1');
-   await writePreference(p.setStringList('efir_recent_history',recentHistory),'efir_recent_history');
-   await writePreference(p.setString('efir_listening_stats_v1',jsonEncode(listeningStats)),'efir_listening_stats_v1');
-   await writePreference(p.setString('efir_track_genres_v1',jsonEncode(trackGenres)),'efir_track_genres_v1');
-   await writePreference(p.setString('efir_track_artwork_v1',jsonEncode({for(final t in tracks)if(t.artworkPath!=null)t.path:t.artworkPath})),'efir_track_artwork_v1');
-   await writePreference(p.setBool('efir_shuffle',shuffle),'efir_shuffle');
-   await writePreference(p.setInt('efir_loop_mode',loop.index),'efir_loop_mode');
-   await writePreference(p.setBool('efir_loop_one',loop==LoopMode.one),'efir_loop_one');
-  } catch(e){debugPrint('Library save: $e');}
+   await writePreference(p.setStringList('efir_track_paths',trackPaths),'efir_track_paths');
+   await writePreference(p.setStringList('efir_favorites',savedFavorites),'efir_favorites');
+   await writePreference(p.setString('efir_playlists_v1',jsonEncode(savedPlaylists)),'efir_playlists_v1');
+   await writePreference(p.setStringList('efir_recent_history',savedHistory),'efir_recent_history');
+   await writePreference(p.setString('efir_listening_stats_v1',jsonEncode(savedStats)),'efir_listening_stats_v1');
+   await writePreference(p.setString('efir_track_genres_v1',jsonEncode(savedGenres)),'efir_track_genres_v1');
+   await writePreference(p.setString('efir_track_artwork_v1',jsonEncode(savedArtwork)),'efir_track_artwork_v1');
+   await writePreference(p.setBool('efir_shuffle',savedShuffle),'efir_shuffle');
+   await writePreference(p.setInt('efir_loop_mode',savedLoop.index),'efir_loop_mode');
+   await writePreference(p.setBool('efir_loop_one',savedLoop==LoopMode.one),'efir_loop_one');
+  });
+  // Keep later saves flowing after an error, while preserving the failure
+  // result for the caller that initiated this particular snapshot.
+  _librarySaveQueue=operation.then<void>((_) {},onError:(Object error,StackTrace stack){
+   debugPrint('Library save queue: $error');
+  });
+  try{await operation;}catch(error,stack){
+   debugPrint('Library save: $error\\n$stack');
+   rethrow;
+  }
  }
  void _schedulePlaybackSave(){
   _persistTimer?.cancel();
