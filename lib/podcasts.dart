@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -25,8 +26,8 @@ class PodcastEpisode {
 }
 
 class PodcastsPage extends StatefulWidget {
- final VoidCallback onEpisode; final ValueChanged<int> onTabChanged;
- const PodcastsPage({super.key,required this.onEpisode,required this.onTabChanged});
+ final VoidCallback onEpisode; final ValueChanged<int> onTabChanged; final Future<void> Function()? onBeforePlayback;
+ const PodcastsPage({super.key,required this.onEpisode,required this.onTabChanged,this.onBeforePlayback});
  @override State<PodcastsPage> createState()=>_PodcastsPageState();
 }
 class _PodcastsPageState extends State<PodcastsPage> {
@@ -118,8 +119,26 @@ class _PodcastsPageState extends State<PodcastsPage> {
   }catch(err){if(!silent)_msg('Не удалось скачать: '+err.toString());}
  }
  Future<void> _play(PodcastEpisode e) async {
-  try{final path=_downloads[e.audioUrl];if(path!=null&&File(path).existsSync())await _player.setFilePath(path);else await _player.setUrl(e.audioUrl);_playing=e;await _player.setSpeed(_speed);await _player.play();if(mounted)setState((){});}
-  catch(err){_msg('Не удалось воспроизвести: '+err.toString());}
+  try{
+   await widget.onBeforePlayback?.call();
+   final media=MediaItem(
+    id:e.guid.isEmpty?e.audioUrl:e.guid,
+    title:e.title,
+    artist:e.showTitle,
+    album:'Подкасты',
+    artUri:e.artwork.isEmpty?null:Uri.tryParse(e.artwork),
+   );
+   final path=_downloads[e.audioUrl];
+   if(path!=null&&File(path).existsSync()){
+    await _player.setAudioSource(AudioSource.file(path,tag:media));
+   }else{
+    await _player.setAudioSource(AudioSource.uri(Uri.parse(e.audioUrl),tag:media));
+   }
+   await _player.setSpeed(_speed);
+   _playing=e;
+   if(mounted)setState((){});
+   unawaited(_player.play().catchError((err){_msg('Воспроизведение остановлено: '+err.toString());}));
+  }catch(err){_msg('Не удалось воспроизвести: '+err.toString());}
  }
  Future<void> _bookmark() async {
   if(_playing==null)return;final ms=_player.position.inMilliseconds;_bookmarks.add({'episode':_playing!.toJson(),'position':ms});await _save();_msg('Закладка сохранена');
