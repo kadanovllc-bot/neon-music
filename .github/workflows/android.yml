@@ -208,8 +208,12 @@ jobs:
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
-              a = a.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")
-              a = a.replace("FlutterActivity()", "FlutterFragmentActivity()")
+              # Keep biometric FragmentActivity support and audio_service media controls
+              # identical in validation, patch, and release builds.
+              a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+              a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+              a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
+              a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
               activity.write_text(a)
           PY
           flutter pub get
@@ -298,8 +302,12 @@ jobs:
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
-              a = a.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")
-              a = a.replace("FlutterActivity()", "FlutterFragmentActivity()")
+              # Keep biometric FragmentActivity support and audio_service media controls
+              # identical in validation, patch, and release builds.
+              a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+              a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+              a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
+              a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
               activity.write_text(a)
           PY
           flutter pub get
@@ -392,8 +400,12 @@ jobs:
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
-              a = a.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")
-              a = a.replace("FlutterActivity()", "FlutterFragmentActivity()")
+              # Keep biometric FragmentActivity support and audio_service media controls
+              # identical in validation, patch, and release builds.
+              a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+              a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+              a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
+              a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
               activity.write_text(a)
           PY
           flutter pub get
