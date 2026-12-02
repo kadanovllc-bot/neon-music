@@ -164,8 +164,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    await prefs.setInt('efir_podcast_saved_at_ms_v1',savedAt);
    if(!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl||
       writeIntentRevision!=efirPlaybackRestoreGuard.revision)return;
+   final queueSnapshot=_activeQueue.isNotEmpty?_activeQueue:<PodcastEpisode>[episode];
    await prefs.setString('efir_podcast_playback_snapshot_v1',jsonEncode({
-    'version':1,'savedAtMs':savedAt,'episode':episode.toJson(),
+    'version':2,'savedAtMs':savedAt,'episode':episode.toJson(),
+    'queue':queueSnapshot.map((item)=>item.toJson()).toList(),
     'positionMs':position,'wasPlaying':wasPlaying,'speed':speed,
    }));
    if(!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl||
@@ -224,13 +226,22 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     // belonged to music. Keep the podcast UI aligned with the shared player.
     if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing){
     _playing=episode;
-    final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork),extras:const {'efir_source':'podcast'});
-    final local=_downloads[episode.audioUrl];
-    if(local!=null&&File(local).existsSync()){
-     await _player.setAudioSource(AudioSource.file(local,tag:media));
-    }else{
-     await _player.setAudioSource(AudioSource.uri(Uri.parse(episode.audioUrl),tag:media));
-    }
+    final rawQueue=playbackSnapshot?['queue'];
+    final restoredQueue=rawQueue is List
+     ?rawQueue.whereType<Map>().map((item)=>PodcastEpisode.fromJson(Map<String,dynamic>.from(item))).toList()
+     :<PodcastEpisode>[];
+    _activeQueue=restoredQueue.any((item)=>item.audioUrl==episode.audioUrl)
+     ?restoredQueue
+     :<PodcastEpisode>[episode];
+    final sources=_activeQueue.map((item){
+     final media=MediaItem(id:item.guid.isEmpty?item.audioUrl:item.guid,title:item.title,artist:item.showTitle,album:'Подкасты',artUri:item.artwork.isEmpty?null:Uri.tryParse(item.artwork),extras:const {'efir_source':'podcast'});
+     final local=_downloads[item.audioUrl];
+     return local!=null&&File(local).existsSync()
+      ?AudioSource.file(local,tag:media)
+      :AudioSource.uri(Uri.parse(item.audioUrl),tag:media);
+    }).toList();
+    final restoredIndex=_activeQueue.indexWhere((item)=>item.audioUrl==episode.audioUrl);
+    await _player.setAudioSources(sources,initialIndex:restoredIndex<0?0:restoredIndex,preload:true);
     // A user may choose another source while setAudioSource is in flight.
     // Never let the remainder of this restore seek or resume over that choice.
     if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
