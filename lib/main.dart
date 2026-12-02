@@ -1246,7 +1246,14 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final playing=audio.playing;
    final shuffleEnabled=shuffle;
    final loopMode=loop;
-   final rememberQueue=p.getBool('efir_music_remember_queue')??true;
+   bool rememberQueue=true;
+   try{
+    rememberQueue=p.getBool('efir_music_remember_queue')??true;
+   }catch(error){
+    // A corrupted preference must not prevent background playback state
+    // from being persisted; retain the safe default of remembering the queue.
+    debugPrint('Music queue preference ignored: $error');
+   }
    final queuePaths=audio.sequenceState.sequence
     .map((source)=>source.tag)
     .whereType<MediaItem>()
