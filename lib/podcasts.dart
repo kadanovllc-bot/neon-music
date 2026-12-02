@@ -248,7 +248,22 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      }
     }catch(error){debugPrint('Podcast downloads restore: $error');}
    }
-   final staleDownloads=_downloads.entries.where((entry)=>!File(entry.value).existsSync()).map((entry)=>entry.key).toList();
+   // Only restore files from the app-owned podcast directory. A corrupt
+   // preferences value must never make playback or deletion touch another
+   // path inside the app's sandbox.
+   final documents=await getApplicationDocumentsDirectory();
+   final podcastDirectory=Directory(documents.path+Platform.pathSeparator+'efir_podcasts');
+   final allowedPrefix=podcastDirectory.absolute.path+Platform.pathSeparator;
+   final staleDownloads=<String>[];
+   for(final entry in _downloads.entries){
+    final candidate=File(entry.value);
+    final absolutePath=candidate.absolute.path;
+    if(!absolutePath.startsWith(allowedPrefix)||
+       absolutePath.endsWith('.part')||
+       !candidate.existsSync()){
+     staleDownloads.add(entry.key);
+    }
+   }
    for(final key in staleDownloads){_downloads.remove(key);}
    if(staleDownloads.isNotEmpty){
     // Cleanup is best-effort: a preferences write failure must not prevent
