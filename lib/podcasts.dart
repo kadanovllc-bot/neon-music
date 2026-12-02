@@ -483,7 +483,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final last=playbackSnapshot!=null?jsonEncode(playbackSnapshot['episode']):p.getString('efir_podcast_last_episode_v1');
    final savedAt=playbackSnapshot?['savedAtMs'] as int? ?? p.getInt('efir_podcast_saved_at_ms_v1');
    final now=DateTime.now().millisecondsSinceEpoch;
-   final podcastStateIsFresh=savedAt==null||(savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&now-savedAt<=const Duration(days:30).inMilliseconds);
+   // Legacy podcast state without a timestamp may restore its episode,
+   // but must not seek or autoplay indefinitely after an unknown idle period.
+   final podcastStateIsFresh=savedAt!=null&&savedAt>0&&
+    savedAt<=now+const Duration(minutes:5).inMilliseconds&&
+    now-savedAt<=const Duration(days:30).inMilliseconds;
    // Do not let an asynchronous restore overwrite playback started by the user.
    if(last!=null&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_playing==null&&_player.sequenceState.currentSource==null){
     final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
