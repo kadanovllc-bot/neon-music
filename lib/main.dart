@@ -1575,24 +1575,25 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    // audio after the user has switched sources or requested another restore.
    if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
    final sources=next.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
+   await audio.setAudioSources(sources,initialIndex:nextIndex,initialPosition:nextPosition,preload:true);
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
+   // Commit the library queue only after the player accepted its replacement.
    tracks..clear()..addAll(next);
    current=nextIndex;
-   await audio.setAudioSources(sources,initialIndex:current,initialPosition:nextPosition,preload:true);
-   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
    // Queue edits can happen after switching from podcasts; re-apply the
    // persisted music speed instead of inheriting the podcast playback rate.
    final musicPrefs=await SharedPreferences.getInstance();
-   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
    await audio.setSpeed((musicPrefs.getDouble('efir_playback_speed')??1.0).clamp(0.5,3.0).toDouble());
-   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
    await audio.setShuffleModeEnabled(shuffle);
-   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
    await audio.setLoopMode(loop);
-   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
    await _persistLibrary();
-   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
    await _persistPlaybackState();
-   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
    if(wasPlaying)unawaited(audio.play().catchError((e){debugPrint('Queue resume error: $e');}));
   }catch(e){debugPrint('Queue update error: $e');return false;}
   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
