@@ -63,6 +63,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
  bool _refreshing=false;
+ bool _refreshRequested=false;
  Future<void> _saveQueue=Future<void>.value();
  List<PodcastEpisode> _activeQueue=[];
  Timer? _playbackSaveTimer;
@@ -455,7 +456,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
  }
  Future<void> _refresh() async {
-  if(_refreshing||_shows.isEmpty)return;
+  if(_refreshing){_refreshRequested=true;return;}
+  if(_shows.isEmpty)return;
   _refreshing=true;
   try{
    for(final s in List<PodcastShow>.from(_shows)){
@@ -470,7 +472,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
   }finally{
    _refreshing=false;
+   final refreshAgain=_refreshRequested;
+   _refreshRequested=false;
    if(mounted)setState((){});
+   // Coalesce requests received during the active refresh into one follow-up pass.
+   if(refreshAgain&&mounted)unawaited(_refresh());
   }
  }
  Future<void> _autoDownload(PodcastShow s) async {
