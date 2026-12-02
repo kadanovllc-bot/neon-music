@@ -32,7 +32,7 @@ class PodcastsPage extends StatefulWidget {
  @override State<PodcastsPage> createState()=>_PodcastsPageState();
 }
 class _PodcastsPageState extends State<PodcastsPage> {
- final _search=TextEditingController(); final _player=AudioPlayer();
+ final _search=TextEditingController(); final _player=AudioPlayer(handleInterruptions:true);
  StreamSubscription<void>? _noisyOutputSubscription;
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
  final Set<String> _subscribed={}; final List<PodcastShow> _shows=[];
