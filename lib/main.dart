@@ -1060,7 +1060,35 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     // Do not let a late disk restore replace playback started during startup.
     if(mounted&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&readLibraryString('efir_last_audio_type_v1')!='podcast'){
      final artworkUri=await _efirDefaultArtworkUri();
-     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
+     final sources=<AudioSource>[];
+     for(final track in tracks){
+      if(_playbackTouched||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
+      Uri? trackArtworkUri;
+      final artworkPath=track.artworkPath;
+      if(artworkPath!=null&&artworkPath.isNotEmpty){
+       try{
+        if(await File(artworkPath).exists()){
+         trackArtworkUri=Uri.file(artworkPath);
+        }
+       }catch(error){
+        // A missing or temporarily inaccessible artwork must not block
+        // restoring the playable audio queue.
+        debugPrint('Track artwork availability check: $error');
+       }
+      }
+      if(_playbackTouched||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
+      sources.add(AudioSource.uri(
+       Uri.file(track.path),
+       tag:MediaItem(
+        id:track.path,
+        title:track.title,
+        artist:track.artist??'Локальный файл',
+        album:track.album??'Эфир',
+        artUri:trackArtworkUri??artworkUri,
+        extras:const {'efir_source':'music'},
+       ),
+      ));
+     }
      _restoreExpectedIndex=current;
      _restoreIndexTimer?.cancel();
      _restoreIndexTimer=Timer(const Duration(seconds:3),(){_restoreExpectedIndex=null;});
