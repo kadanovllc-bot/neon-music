@@ -150,9 +150,17 @@ Future<void> main() async {
   await JustAudioBackground.init(
    androidNotificationChannelId:'ru.efir.music.playback',
    androidNotificationChannelName:'Эфир',
-   androidNotificationChannelDescription:'Музыка и подкасты',
+   androidNotificationChannelDescription:'Управление музыкой и подкастами',
+   androidNotificationIcon:'mipmap/ic_launcher',
    androidNotificationOngoing:true,
-   androidStopForegroundOnPause:true,
+   // Keep the media notification available while paused so playback can be
+   // resumed from the lock screen, notification shade or headset controls.
+   androidStopForegroundOnPause:false,
+   rewindInterval:const Duration(seconds:15),
+   fastForwardInterval:const Duration(seconds:30),
+   preloadArtwork:true,
+   artDownscaleWidth:512,
+   artDownscaleHeight:512,
   );
  } catch(e) {
   debugPrint('Audio service initialization failed: $e');
