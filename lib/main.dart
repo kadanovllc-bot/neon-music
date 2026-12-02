@@ -787,19 +787,29 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   super.initState();
   efirPlaybackRestoreGuard.beginSession();
   WidgetsBinding.instance.addObserver(this);
-  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;final switchedPath=active?.path;if(switchedPath!=null&&(recentHistory.isEmpty||recentHistory.first!=switchedPath)){if(audio.playing)_recordTrackPlay(switchedPath);recentHistory.remove(switchedPath);recentHistory.insert(0,switchedPath);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());}if(_restoreExpectedIndex!=null){if(_restoreExpectedIndex==i){_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();}else{_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}}else{_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}_schedulePlaybackSave();if(mounted)setState((){});}});
+  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;final switchedPath=active?.path;if(switchedPath!=null&&(recentHistory.isEmpty||recentHistory.first!=switchedPath)){if(audio.playing)_recordTrackPlay(switchedPath);recentHistory.remove(switchedPath);recentHistory.insert(0,switchedPath);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());}if(_restoreExpectedIndex!=null){if(_restoreExpectedIndex==i){_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();}else{_restoreExpectedIndex=null;_restoreIndexTimer?.cancel();_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}}else{_playbackTouched=true;efirPlaybackRestoreGuard.markUserInteraction();}_schedulePlaybackSave();if(mounted)setState((){});}},onError:(Object error,StackTrace stack){debugPrint('Music current-index stream: $error');}});
   _positionSubscription=audio.positionStream.listen((position) {if(_isMusicSource){_recordListeningProgress(position);_schedulePlaybackSave();}else{_lastStatsPosition=null;}},onError:(Object error,StackTrace stack){debugPrint('Music position stream: $error');});
   _playerStateSubscription=audio.playerStateStream.listen((_) {if(_isMusicSource){if(audio.playing){_schedulePlaybackSave();}else{unawaited(_persistPlaybackState().catchError((Object error,StackTrace stack){debugPrint('Music player-state save: $error');}));}}},onError:(Object error,StackTrace stack){debugPrint('Music player-state stream: $error');});
   _shuffleModeSubscription=audio.shuffleModeEnabledStream.listen((enabled){if(!_isMusicSource||shuffle==enabled)return;shuffle=enabled;unawaited(_persistLibrary());_schedulePlaybackSave();if(mounted)setState((){});},onError:(Object error,StackTrace stack){debugPrint('Music shuffle stream: $error');});
   _loopModeSubscription=audio.loopModeStream.listen((mode){if(!_isMusicSource||loop==mode)return;loop=mode;unawaited(_persistLibrary());_schedulePlaybackSave();if(mounted)setState((){});},onError:(Object error,StackTrace stack){debugPrint('Music loop stream: $error');});
   unawaited(_restoreLibrary());
  }
+ void _cancelMusicSubscription<T>(StreamSubscription<T>? subscription,String label){
+  if(subscription==null)return;
+  unawaited(subscription.cancel().catchError((Object error,StackTrace stack){
+   debugPrint('$label: $error');
+  }));
+ }
  @override void dispose(){
   WidgetsBinding.instance.removeObserver(this);
   _persistTimer?.cancel();_restoreIndexTimer?.cancel();
   _flushListeningStatsInBackground();
   unawaited(_persistPlaybackState());
-  _indexSubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();_shuffleModeSubscription?.cancel();_loopModeSubscription?.cancel();
+  _cancelMusicSubscription(_indexSubscription,'Music index subscription cleanup');
+  _cancelMusicSubscription(_positionSubscription,'Music position subscription cleanup');
+  _cancelMusicSubscription(_playerStateSubscription,'Music player-state subscription cleanup');
+  _cancelMusicSubscription(_shuffleModeSubscription,'Music shuffle subscription cleanup');
+  _cancelMusicSubscription(_loopModeSubscription,'Music loop subscription cleanup');
   // Keep the process-wide player alive for background playback.
   super.dispose();
  }
