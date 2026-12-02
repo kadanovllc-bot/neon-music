@@ -20,6 +20,7 @@ import 'package:camera/camera.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'podcasts.dart';
+import 'core/audio/playback_write_queue.dart';
 import 'music_catalog.dart';
 
 final GlobalKey<NavigatorState> efirNavigatorKey = GlobalKey<NavigatorState>();
@@ -582,7 +583,6 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  final playlists=<String,List<String>>{}; final recentHistory=<String>[];
  int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
  Timer? _persistTimer,_restoreIndexTimer;
- Future<void> _playbackWriteQueue=Future<void>.value();
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
@@ -664,10 +664,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  }
  Future<void> _persistPlaybackState() {
   if(!_isMusicSource)return Future<void>.value();
-  // Serialize writes so a delayed older snapshot cannot finish after a newer one.
-  final next=_playbackWriteQueue.then((_)=>_writePlaybackState());
-  _playbackWriteQueue=next.catchError((Object e,StackTrace st){debugPrint('Playback write queue: $e');});
-  return next;
+  return enqueuePlaybackStateWrite(_writePlaybackState,label:'Music');
  }
  Future<void> _writePlaybackState() async {
   if(!_isMusicSource)return;

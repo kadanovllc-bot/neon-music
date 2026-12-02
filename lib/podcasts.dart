@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:xml/xml.dart';
+import 'core/audio/playback_write_queue.dart';
 
 const _bg=Color(0xFFD8DADB),_surface=Color(0xFFF0F2F3),_tile=Color(0xFFE8ECEE),_ink=Color(0xFF203643),_muted=Color(0xFF788991),_teal=Color(0xFF5B858B);
 extension _FirstOrNull<T> on Iterable<T> { T? get firstOrNull => isEmpty ? null : first; }
@@ -37,7 +38,6 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
  Timer? _playbackSaveTimer;
- Future<void> _playbackWriteQueue=Future<void>.value();
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
  final Set<String> _subscribed={}; final List<PodcastShow> _shows=[];
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
@@ -63,10 +63,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  Future<void> _persistPlaybackState() {
   if(_playing==null||!_isPodcastSource)return Future<void>.value();
-  // Serialize writes so a stale save cannot overwrite a more recent episode position.
-  final next=_playbackWriteQueue.then((_)=>_writePlaybackState());
-  _playbackWriteQueue=next.catchError((Object e,StackTrace st){debugPrint('Podcast write queue: $e');});
-  return next;
+  return enqueuePlaybackStateWrite(_writePlaybackState,label:'Podcast');
  }
  Future<void> _writePlaybackState() async {
   if(_playing==null||!_isPodcastSource)return;
