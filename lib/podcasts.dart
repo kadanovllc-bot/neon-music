@@ -200,7 +200,16 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      // Respect the service preference: disabling position memory always
      // starts a restored episode from the beginning.
      final rememberPosition=p.getBool('efir_podcasts_remember_position')??true;
-     final savedPosition=rememberPosition&&podcastStateIsFresh?((playbackSnapshot?['positionMs'] as int?)??p.getInt('efir_podcast_position_ms_v1')??0):0;
+     final rawSavedPosition=rememberPosition&&podcastStateIsFresh
+      ?((playbackSnapshot?['positionMs'] as int?)??p.getInt('efir_podcast_position_ms_v1')??0)
+      :0;
+     // Corrupt/legacy negative positions are never valid seek targets. If
+     // duration is known, clamp positions beyond the episode to its endpoint.
+     final nonNegativePosition=rawSavedPosition<0?0:rawSavedPosition;
+     final durationMs=_player.duration?.inMilliseconds;
+     final savedPosition=durationMs!=null&&durationMs>=0
+      ?nonNegativePosition.clamp(0,durationMs).toInt()
+      :nonNegativePosition;
      if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
      if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
       await _player.setSpeed(_speed);
