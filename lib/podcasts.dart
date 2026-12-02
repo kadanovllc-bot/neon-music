@@ -299,15 +299,20 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  void _msg(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),behavior:SnackBarBehavior.floating));}
  Future<void> _searchShows([String? query]) async {
   final q=(query??_search.text).trim();if(q.isEmpty)return;FocusScope.of(context).unfocus();setState(()=>_loading=true);
+  HttpClient? client;
   try{
    final uri=Uri.https('itunes.apple.com','/search',{'term':q,'entity':'podcast','limit':'35','country':'US'});
-   final client=HttpClient()..connectionTimeout=const Duration(seconds:10);final req=await client.getUrl(uri);final res=await req.close().timeout(const Duration(seconds:15));final body=await res.transform(utf8.decoder).join();client.close(force:true);
-   if(res.statusCode!=200)throw Exception('Каталог недоступен');
+   client=HttpClient()..connectionTimeout=const Duration(seconds:10);
+   final req=await client.getUrl(uri).timeout(const Duration(seconds:15));
+   final res=await req.close().timeout(const Duration(seconds:15));
+   if(res.statusCode<200||res.statusCode>299)throw Exception('Каталог недоступен (HTTP ${res.statusCode})');
+   if(res.contentLength>5*1024*1024)throw Exception('Ответ каталога превышает 5 МБ');
+   final body=await res.transform(utf8.decoder).join().timeout(const Duration(seconds:20));
    final data=jsonDecode(body) as Map<String,dynamic>;final list=data['results'] as List? ?? [];
-   _results=list.whereType<Map>().map((raw){final j=Map<String,dynamic>.from(raw);return PodcastShow(title:j['collectionName']?.toString()??'Без названия',author:j['artistName']?.toString()??'Автор неизвестен',feedUrl:j['feedUrl']?.toString()??'',artwork:j['artworkUrl600']?.toString()??j['artworkUrl100']?.toString()??'',genre:j['primaryGenreName']?.toString()??'Подкасты');}).where((s)=>s.feedUrl.isNotEmpty).toList();
+   _results=list.whereType<Map>().map((raw){final j=Map<String,dynamic>.from(raw);return PodcastShow(title:j['collectionName']?.toString()??'Без названия',author:j['artistName']?.toString()??'Автор неизвестен',feedUrl:j['feedUrl']?.toString()??'',artwork:j['artworkUrl600']?.toString()??j['artworkUrl100']?.toString()??'',genre:j['primaryGenreName']?.toString()??'Подкасты');}).where((s){final feed=Uri.tryParse(s.feedUrl);return feed!=null&&feed.hasAuthority&&(feed.scheme=='http'||feed.scheme=='https');}).toList();
    _tab=0;
   }catch(e){_msg('Ошибка поиска: '+e.toString());}
-  if(mounted)setState(()=>_loading=false);
+  finally{client?.close(force:true);if(mounted)setState(()=>_loading=false);}
  }
  Future<List<PodcastEpisode>> _readFeed(PodcastShow show) async {
   final uri=Uri.tryParse(show.feedUrl);
@@ -362,7 +367,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Future<void> _download(PodcastEpisode e,{bool silent=false}) async {
   final old=_downloads[e.audioUrl];if(old!=null&&File(old).existsSync()){if(!silent)_msg('Уже скачано');return;}
   if(!_downloadingUrls.add(e.audioUrl))return;
-  File? partial;HttpClient? client;
+  File? partial;File? completedFile;HttpClient? client;bool saved=false;
   try{
    final uri=Uri.tryParse(e.audioUrl);
    if(uri==null||!uri.hasAuthority||(uri.scheme!='http'&&uri.scheme!='https'))throw Exception('Некорректная ссылка на аудио');
@@ -376,11 +381,19 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(res.contentLength==0)throw Exception('Сервер вернул пустой файл');
    await res.pipe(partial.openWrite()).timeout(const Duration(minutes:30));
    if(!await partial.exists()||await partial.length()==0)throw Exception('Загруженный файл пуст');
-   final completed=await partial.rename(file.path);
-   _downloads[e.audioUrl]=completed.path;await _save();
+   completedFile=await partial.rename(file.path);
+   _downloads[e.audioUrl]=completedFile!.path;
+   await _save();
+   saved=true;
    if(!silent)_msg('Эпизод скачан для офлайн-прослушивания');if(mounted)setState((){});
   }catch(err){
-   if(partial!=null&&await partial.exists()){try{await partial.delete();}catch(_){}}
+   if(!saved){
+    if(completedFile!=null){
+     if(_downloads[e.audioUrl]==completedFile!.path)_downloads.remove(e.audioUrl);
+     try{if(await completedFile!.exists())await completedFile!.delete();}catch(_){}
+    }
+    if(partial!=null&&await partial.exists()){try{await partial.delete();}catch(_){}}
+   }
    if(!silent)_msg('Не удалось скачать: '+err.toString());
   }finally{
    client?.close(force:true);_downloadingUrls.remove(e.audioUrl);
