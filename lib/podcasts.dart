@@ -18,6 +18,31 @@ bool _isSafePodcastHttpUri(Uri? uri) {
   (uri.scheme=='http'||uri.scheme=='https');
 }
 
+Future<HttpClientResponse> _openPodcastResponse(
+ HttpClient client,Uri initialUri,{
+ Duration requestTimeout=const Duration(seconds:20),
+ Duration responseTimeout=const Duration(seconds:30),
+}) async {
+ var uri=initialUri;
+ for(var redirect=0;redirect<=5;redirect++){
+  if(!_isSafePodcastHttpUri(uri))throw Exception('Некорректный адрес перенаправления');
+  final request=await client.getUrl(uri).timeout(requestTimeout);
+  request.followRedirects=false;
+  final response=await request.close().timeout(responseTimeout);
+  const redirectCodes=<int>{301,302,303,307,308};
+  if(!redirectCodes.contains(response.statusCode))return response;
+  final location=response.headers.value(HttpHeaders.locationHeader);
+  await response.drain<void>();
+  if(location==null||location.trim().isEmpty)throw Exception('Сервер вернул перенаправление без адреса');
+  final nextUri=uri.resolve(location.trim());
+  if(!_isSafePodcastHttpUri(nextUri))throw Exception('Сервер перенаправил на недопустимый адрес');
+  if(uri.scheme=='https'&&nextUri.scheme!='https')throw Exception('Запрещено перенаправление с HTTPS на HTTP');
+  if(redirect==5)throw Exception('Превышено число перенаправлений');
+  uri=nextUri;
+ }
+ throw Exception('Не удалось открыть источник подкаста');
+}
+
 bool _isEfirPodcastMediaItem(Object? value) {
  if(value is! MediaItem)return false;
  return value.extras?['efir_source']=='podcast'||value.album=='Подкасты';
@@ -454,8 +479,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   try{
    final uri=Uri.https('itunes.apple.com','/search',{'term':q,'entity':'podcast','limit':'35','country':'US'});
    client=HttpClient()..connectionTimeout=const Duration(seconds:10);
-   final req=await client.getUrl(uri).timeout(const Duration(seconds:15));
-   final res=await req.close().timeout(const Duration(seconds:15));
+   final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:15),responseTimeout:const Duration(seconds:15));
    if(res.statusCode<200||res.statusCode>299)throw Exception('Каталог недоступен (HTTP ${res.statusCode})');
    const maxCatalogBytes=5*1024*1024;
    if(res.contentLength>maxCatalogBytes)throw Exception('Ответ каталога превышает 5 МБ');
@@ -479,8 +503,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(!_isSafePodcastHttpUri(uri))throw Exception('Некорректная RSS-ссылка');
   final client=HttpClient()..connectionTimeout=const Duration(seconds:10);
   try{
-   final req=await client.getUrl(uri).timeout(const Duration(seconds:15));
-   final res=await req.close().timeout(const Duration(seconds:20));
+   final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:15),responseTimeout:const Duration(seconds:20));
    if(res.statusCode<200||res.statusCode>299)throw Exception('RSS недоступен (HTTP ${res.statusCode})');
    const maxFeedBytes=5*1024*1024;
    if(res.contentLength>maxFeedBytes)throw Exception('RSS-фид превышает допустимый размер 5 МБ');
@@ -584,8 +607,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final sourceExt=uri.path.toLowerCase().split('.').last;final ext=<String>{'mp3','m4a','aac','ogg','opus','flac','wav'}.contains(sourceExt)?'.'+sourceExt:'.audio';
    final stem=DateTime.now().microsecondsSinceEpoch.toString();final file=File(folder.path+Platform.pathSeparator+stem+ext);partial=File(file.path+'.part');
    client=HttpClient()..connectionTimeout=const Duration(seconds:15);
-   final req=await client.getUrl(uri).timeout(const Duration(seconds:20));
-   final res=await req.close().timeout(const Duration(seconds:30));
+   final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:20),responseTimeout:const Duration(seconds:30));
    if(res.statusCode<200||res.statusCode>299)throw Exception('Ошибка загрузки (HTTP ${res.statusCode})');
    final mimeType=res.headers.contentType?.mimeType.toLowerCase();
    const genericAudioTypes=<String>{
