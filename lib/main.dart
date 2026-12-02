@@ -586,13 +586,14 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
  bool _playbackTouched=false;
+ bool get _isMusicSource { final tag=audio.sequenceState.currentSource?.tag; return tag is MediaItem && tag.album=='Эфир'; }
  Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
  @override void initState(){
   super.initState();
   WidgetsBinding.instance.addObserver(this);
-  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null){current=i;_playbackTouched=true;_schedulePlaybackSave();if(mounted)setState((){});}});
-  _positionSubscription=audio.positionStream.listen((_)=>_schedulePlaybackSave());
-  _playerStateSubscription=audio.playerStateStream.listen((_)=>_schedulePlaybackSave());
+  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;_playbackTouched=true;_schedulePlaybackSave();if(mounted)setState((){});}});
+  _positionSubscription=audio.positionStream.listen((_) {if(_isMusicSource)_schedulePlaybackSave();});
+  _playerStateSubscription=audio.playerStateStream.listen((_) {if(_isMusicSource){if(audio.playing){_schedulePlaybackSave();}else{unawaited(_persistPlaybackState());}}});
   unawaited(_restoreLibrary());
  }
  @override void dispose(){
@@ -624,7 +625,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final savedLoop=p.getInt('efir_loop_mode');
    loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
    // Do not let a late disk restore replace playback started during startup.
-   if(tracks.isNotEmpty&&mounted&&!_playbackTouched){
+   if(tracks.isNotEmpty&&mounted&&!_playbackTouched&&p.getString('efir_last_audio_type_v1')!='podcast'){
     current=(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
     await audio.setAudioSources(sources,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
@@ -642,8 +643,9 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   _persistTimer=Timer(const Duration(seconds:2),()=>unawaited(_persistPlaybackState()));
  }
  Future<void> _persistPlaybackState() async {
+  if(!_isMusicSource)return;
   final index=current;final position=audio.position.inMilliseconds;
-  try {final p=await SharedPreferences.getInstance();await p.setInt('efir_current_index',index);await p.setInt('efir_position_ms',position);await p.setBool('efir_was_playing',audio.playing);await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());} catch(e){debugPrint('Playback state save: $e');}
+  try {final p=await SharedPreferences.getInstance();await p.setInt('efir_current_index',index);await p.setInt('efir_position_ms',position);await p.setBool('efir_was_playing',audio.playing);await p.setString('efir_last_audio_type_v1','music');await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());} catch(e){debugPrint('Playback state save: $e');}
  }
  void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
  void switchTab(int value){Navigator.of(context).pop();setState(()=>tab=value);}
@@ -697,7 +699,9 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   if(tracks.isEmpty)return; _playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
   try {
    final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
+   if(audio.playing)await audio.pause();
    await audio.setAudioSources(sources,initialIndex:current,preload:true);
+   await _persistPlaybackState();
    await audio.setShuffleModeEnabled(shuffle);
    await audio.setLoopMode(loop);
    unawaited(audio.play().catchError((e){debugPrint('Playback start error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось запустить музыку: $e')));}));
@@ -719,7 +723,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));unawaited(_persistLibrary());}
  Future<void> createPlaylist(String name) async {final n=name.trim();if(n.isEmpty||playlists.containsKey(n))return;playlists[n]=[];await _persistLibrary();if(mounted)setState((){});}
  Future<void> addToPlaylist(String name,int index) async {if(index<0||index>=tracks.length)return;final path=tracks[index].path;final list=playlists.putIfAbsent(name,()=>[]);if(!list.contains(path))list.add(path);await _persistLibrary();if(mounted){setState((){});ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Добавлено в «$name»')));}}
- void player()=>open(PlayerPage(audio:audio,equalizer:efirEqualizer,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
+ void player(){if(!_isMusicSource){if(active!=null)unawaited(play(current));return;}open(PlayerPage(audio:audio,equalizer:efirEqualizer,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
   onShuffle:()async{
    final next=!shuffle;
    try{await audio.setShuffleModeEnabled(next);shuffle=next;await _persistLibrary();if(mounted)setState((){});}
@@ -731,16 +735,16 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    try{await audio.setLoopMode(next);loop=next;await _persistLibrary();if(mounted)setState((){});}
    catch(e){debugPrint('Loop mode error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось изменить повтор: $e')));}
   },
-  onEqualizer:()=>open(EqualizerPage(equalizer:efirEqualizer))));
+  onEqualizer:()=>open(EqualizerPage(equalizer:efirEqualizer))));}
  @override Widget build(BuildContext c){
   final pages=<Widget>[
    CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
-   PodcastsPage(onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab,onBeforePlayback:()async{if(efirAudioPlayer.playing)await efirAudioPlayer.pause();}),ShortsPage(),ChatsPage(),
+   PodcastsPage(player:audio,onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab,onBeforePlayback:()async{if(efirAudioPlayer.playing)await efirAudioPlayer.pause();}),ShortsPage(),ChatsPage(),
    ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onServiceSettings:()=>open(const EfirServiceSettingsHubPage()),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirWorkspaceHubPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
   return Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
-   if(active!=null&&miniPlayerVisible)MiniPlayer(track:active!,audio:audio,onTap:player,onToggle:toggle,onPrevious:()=>skip(-1),onNext:()=>skip(1),onDismiss:()=>setState(()=>miniPlayerVisible=false)),
+   if(active!=null&&miniPlayerVisible&&_isMusicSource)MiniPlayer(track:active!,audio:audio,onTap:player,onToggle:toggle,onPrevious:()=>skip(-1),onNext:()=>skip(1),onDismiss:()=>setState(()=>miniPlayerVisible=false)),
    BottomBar(index:tab,onChange:(v)=>setState(()=>tab=v)),
   ])));
  }
