@@ -303,6 +303,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    // Do not let an asynchronous restore overwrite playback started by the user.
    if(last!=null&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_playing==null&&_player.sequenceState.currentSource==null){
     final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
+    if(!_isSafePodcastHttpUri(Uri.tryParse(episode.audioUrl))){
+     throw const FormatException('Invalid saved podcast episode URL');
+    }
     // A saved podcast episode is not the active item when the last session
     // belonged to music. Keep the podcast UI aligned with the shared player.
     if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing){
@@ -567,6 +570,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
  }
  Future<void> _play(PodcastEpisode e) async {
+  if(!_isSafePodcastHttpUri(Uri.tryParse(e.audioUrl))){
+   _msg('Невозможно воспроизвести выпуск: некорректная ссылка');
+   return;
+  }
   // Mark the user's intent before awaiting the music-to-podcast handoff.
   // Startup restore must never replace a track selected during that handoff.
   efirPlaybackRestoreGuard.markUserInteraction();
@@ -584,7 +591,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(autoNext){
     final feed=_selected==null?null:_feeds[_selected!.feedUrl];
     final candidates=feed!=null&&feed.any((item)=>item.audioUrl==e.audioUrl)?feed:(_playlist.any((item)=>item.audioUrl==e.audioUrl)?_playlist:<PodcastEpisode>[]);
-    if(candidates.isNotEmpty){final start=candidates.indexWhere((item)=>item.audioUrl==e.audioUrl);if(start>=0)queue=candidates.sublist(start);}
+    final safeCandidates=candidates.where((item)=>_isSafePodcastHttpUri(Uri.tryParse(item.audioUrl))).toList();
+    if(safeCandidates.isNotEmpty){final start=safeCandidates.indexWhere((item)=>item.audioUrl==e.audioUrl);if(start>=0)queue=safeCandidates.sublist(start);}
    }
    final initialIndex=queue.indexWhere((item)=>item.audioUrl==e.audioUrl);
    final sources=queue.map((episode){
