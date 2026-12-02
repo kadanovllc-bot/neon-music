@@ -582,7 +582,21 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }catch(err){_msg('Не удалось воспроизвести: '+err.toString());}
  }
  Future<void> _bookmark() async {
-  if(_playing==null||!_isPodcastSource)return;final ms=_player.position.inMilliseconds;_bookmarks.add({'episode':_playing!.toJson(),'position':ms});await _save();_msg('Закладка сохранена');
+  final episode=_playing;
+  if(episode==null||!_isPodcastSource)return;
+  final bookmark=<String,dynamic>{'episode':episode.toJson(),'position':_player.position.inMilliseconds};
+  _bookmarks.add(bookmark);
+  try{
+   await _save();
+  }catch(err){
+   _bookmarks.remove(bookmark);
+   debugPrint('Podcast bookmark save: $err');
+   if(mounted)setState((){});
+   _msg('Не удалось сохранить закладку');
+   return;
+  }
+  if(mounted)setState((){});
+  _msg('Закладка сохранена');
  }
  Future<void> _speedDialog() async {
   final v=await showModalBottomSheet<double>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Скорость воспроизведения')),for(final n in [0.5,0.75,1.0,1.25,1.5,1.75,2.0,2.5,3.0])ListTile(title:Text(n.toString()+'x'),onTap:()=>Navigator.pop(c,n))])));
@@ -650,7 +664,20 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(mounted)setState((){});
   _msg('Загрузка удалена');
  }
- Future<void> _addPlaylist(PodcastEpisode e) async {if(!_playlist.any((x)=>x.guid==e.guid)){_playlist.add(e);await _save();_msg('Добавлено в плейлист');}if(mounted)setState((){});}
+ Future<void> _addPlaylist(PodcastEpisode e) async {
+  if(_playlist.any((x)=>x.guid==e.guid)){if(mounted)_msg('Уже есть в плейлисте');return;}
+  _playlist.add(e);
+  try{
+   await _save();
+  }catch(err){
+   _playlist.removeWhere((x)=>identical(x,e));
+   debugPrint('Podcast playlist save: $err');
+   if(mounted)setState((){});
+   _msg('Не удалось сохранить плейлист');
+   return;
+  }
+  if(mounted){setState((){});_msg('Добавлено в плейлист');}
+ }
  String _time(Duration d)=>d.inMinutes.toString().padLeft(2,'0')+':'+d.inSeconds.remainder(60).toString().padLeft(2,'0');
  Widget _cover(String url,{double size=54})=>ClipRRect(borderRadius:BorderRadius.circular(9),child:url.isEmpty?Container(width:size,height:size,color:_tile,child:Icon(Icons.podcasts,color:_teal,size:24)):Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:size,height:size,color:_tile,child:Icon(Icons.podcasts,color:_teal))));
  Widget _head(String t)=>Padding(padding:const EdgeInsets.fromLTRB(17,17,17,7),child:Text(t,style:const TextStyle(color:_ink,fontSize:14,fontWeight:FontWeight.w700)));
