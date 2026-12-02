@@ -740,7 +740,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  @override Widget build(BuildContext c){
   final pages=<Widget>[
    CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
-   PodcastsPage(player:audio,onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab,onBeforePlayback:()async{if(efirAudioPlayer.playing)await efirAudioPlayer.pause();}),ShortsPage(),ChatsPage(),
+   PodcastsPage(player:audio,onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab,onBeforePlayback:()async{_playbackTouched=true;if(efirAudioPlayer.playing)await efirAudioPlayer.pause();}),ShortsPage(),ChatsPage(),
    ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onServiceSettings:()=>open(const EfirServiceSettingsHubPage()),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirWorkspaceHubPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
   return Scaffold(body:SafeArea(child:Column(children:[
