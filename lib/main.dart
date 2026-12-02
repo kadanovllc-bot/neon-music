@@ -987,22 +987,25 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     .toSet()
     .toList();
    final savedFavorites=favorites.toList();
-   await p.setInt('efir_playback_snapshot_version',2);
-   await p.setString('efir_current_track_path',currentPath);
-   await p.setInt('efir_current_index',index);
-   await p.setInt('efir_position_ms',position);
-   await p.setInt('efir_playback_saved_at_ms',DateTime.now().millisecondsSinceEpoch);
-   await p.setBool('efir_was_playing',playing);
-   await p.setBool('efir_shuffle',shuffleEnabled);
-   await p.setInt('efir_loop_mode',loopMode.index);
-   await p.setBool('efir_loop_one',loopMode==LoopMode.one);
-   await p.setStringList('efir_track_paths',trackPaths);
-   if(rememberQueue){
-    await p.setStringList('efir_music_queue_paths',queuePaths.isEmpty?trackPaths:queuePaths);
-   }else{
-    await p.remove('efir_music_queue_paths');
+   Future<void> writePreference(Future<bool> operation,String key) async {
+    if(!await operation)throw StateError('Music preference was not saved: $key');
    }
-   await p.setStringList('efir_favorites',savedFavorites);
+   await writePreference(p.setInt('efir_playback_snapshot_version',2),'efir_playback_snapshot_version');
+   await writePreference(p.setString('efir_current_track_path',currentPath),'efir_current_track_path');
+   await writePreference(p.setInt('efir_current_index',index),'efir_current_index');
+   await writePreference(p.setInt('efir_position_ms',position),'efir_position_ms');
+   await writePreference(p.setInt('efir_playback_saved_at_ms',DateTime.now().millisecondsSinceEpoch),'efir_playback_saved_at_ms');
+   await writePreference(p.setBool('efir_was_playing',playing),'efir_was_playing');
+   await writePreference(p.setBool('efir_shuffle',shuffleEnabled),'efir_shuffle');
+   await writePreference(p.setInt('efir_loop_mode',loopMode.index),'efir_loop_mode');
+   await writePreference(p.setBool('efir_loop_one',loopMode==LoopMode.one),'efir_loop_one');
+   await writePreference(p.setStringList('efir_track_paths',trackPaths),'efir_track_paths');
+   if(rememberQueue){
+    await writePreference(p.setStringList('efir_music_queue_paths',queuePaths.isEmpty?trackPaths:queuePaths),'efir_music_queue_paths');
+   }else{
+    await writePreference(p.remove('efir_music_queue_paths'),'efir_music_queue_paths');
+   }
+   await writePreference(p.setStringList('efir_favorites',savedFavorites),'efir_favorites');
    // Do not publish a stale snapshot if playback changed while the
    // compatibility keys above were being written.
    final latestSourceTag=audio.sequenceState.currentSource?.tag;
@@ -1013,7 +1016,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final snapshotSavedAtMs=DateTime.now().millisecondsSinceEpoch;
    // Commit a complete playback snapshot in one preference value. Legacy
    // keys above remain for compatibility with older app versions.
-   await p.setString('efir_playback_snapshot_v3',jsonEncode({
+   await writePreference(p.setString('efir_playback_snapshot_v3',jsonEncode({
     'version':3,
     'savedAtMs':snapshotSavedAtMs,
     'trackPaths':trackPaths,
@@ -1024,10 +1027,10 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     'wasPlaying':playing,
     'shuffle':shuffleEnabled,
     'loopMode':loopMode.index,
-   }));
+   })),'efir_playback_snapshot_v3');
    // Mark music as the last owner only if a podcast/source switch did not
    // happen while the snapshot was being written.
-   if(_isMusicSource)await p.setString('efir_last_audio_type_v1','music');
+   if(_isMusicSource)await writePreference(p.setString('efir_last_audio_type_v1','music'),'efir_last_audio_type_v1');
   } catch(e){debugPrint('Playback state save: $e');}
  }
  void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
