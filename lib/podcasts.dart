@@ -621,7 +621,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    ++_searchRevision;
    _searchClient?.close(force:true);
    _searchClient=null;
-   if(mounted)setState(()=>_loading=false);
+   if(mounted)setState(()=>{
+    _loading=false;
+    _results=[];
+    _tab=0;
+   });
    return;
   }
   final requestId=++_searchRevision;
