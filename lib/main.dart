@@ -1471,14 +1471,30 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  Future<void> toggle() async {
   if(!_isMusicSource){if(active!=null){await play(current);}else{await add();}return;}
   efirPlaybackRestoreGuard.markUserInteraction();
+  final toggleIntentRevision=efirPlaybackRestoreGuard.revision;
+  bool stillOwnsToggleIntent()=>efirPlaybackRestoreGuard.revision==toggleIntentRevision;
   _playbackTouched=true;
   if(active==null){await add();return;}
   try{
-   if(audio.playing){await audio.pause();}
-   else{unawaited(audio.play().catchError((e){debugPrint('Toggle playback error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось запустить музыку: $e')));}));}
+   if(audio.playing){
+    await audio.pause();
+    if(!stillOwnsToggleIntent())return;
+   }else{
+    unawaited(audio.play().catchError((e){
+     // A newer selection owns the shared player; suppress stale toggle errors.
+     if(!stillOwnsToggleIntent())return;
+     debugPrint('Toggle playback error: $e');
+     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось запустить музыку: $e')));
+    }));
+   }
+   if(!stillOwnsToggleIntent())return;
    _schedulePlaybackSave();
-  }catch(e){debugPrint('Playback toggle error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ошибка управления плеером: $e')));}
-  if(mounted)setState((){});
+  }catch(e){
+   if(!stillOwnsToggleIntent())return;
+   debugPrint('Playback toggle error: $e');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ошибка управления плеером: $e')));
+  }
+  if(mounted&&stillOwnsToggleIntent())setState((){});
  }
  Future<void> skip(int d) async {
   if(tracks.isEmpty||d==0)return;
