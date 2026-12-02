@@ -357,6 +357,18 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      return null;
     }
    }
+   List<String> readPodcastStringList(String key){
+    try{return p.getStringList(key)??[];}
+    catch(error){debugPrint('Podcast preference $key ignored: $error');return [];}
+   }
+   bool? readPodcastBool(String key){
+    try{return p.getBool(key);}
+    catch(error){debugPrint('Podcast preference $key ignored: $error');return null;}
+   }
+   int? readPodcastInt(String key){
+    try{return p.getInt(key);}
+    catch(error){debugPrint('Podcast preference $key ignored: $error');return null;}
+   }
    // A damaged shared volume preference must not abort podcast
    // subscriptions, downloads, or playback restoration.
    try{
@@ -369,7 +381,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
    }catch(error){debugPrint('Podcast volume restore: $error');}
    final restoredShows=_decodePodcastRecords(
-    p.getStringList('efir_podcast_subscriptions_v1')??[],
+    readPodcastStringList('efir_podcast_subscriptions_v1'),
     PodcastShow.fromJson,'subscription',
    );
    for(final show in restoredShows){
@@ -468,7 +480,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }catch(error){debugPrint('Podcast download directory cleanup: $error');}
    }
    final restoredPlaylist=_decodePodcastRecords(
-    p.getStringList('efir_podcast_playlist_v1')??[],
+    readPodcastStringList('efir_podcast_playlist_v1'),
     PodcastEpisode.fromJson,'playlist',
    );
    for(final episode in restoredPlaylist){
@@ -477,7 +489,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     _playlist.add(episode);
    }
    final restoredBookmarks=_decodePodcastRecords(
-    p.getStringList('efir_podcast_bookmarks_v1')??[],
+    readPodcastStringList('efir_podcast_bookmarks_v1'),
     (value){
      final episode=value['episode'];
      final position=value['position'];
@@ -501,8 +513,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     if(_bookmarks.any((saved)=>(saved['episode'] as Map)['audioUrl']==audioUrl&&saved['position']==bookmark['position']))continue;
     _bookmarks.add(bookmark);
    }
-   _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
-   final savedSleepDeadline=p.getInt('efir_podcast_sleep_deadline_ms_v1');
+   _auto=readPodcastBool('efir_podcast_auto_v1')??false;_wifi=readPodcastBool('efir_podcast_wifi_v1')??true;_skipSilence=readPodcastBool('efir_podcast_skip_v1')??false;
+   final savedSleepDeadline=readPodcastInt('efir_podcast_sleep_deadline_ms_v1');
    if(savedSleepDeadline!=null){
     final nowMs=DateTime.now().millisecondsSinceEpoch;
     final latestAllowedDeadline=nowMs+const Duration(minutes:90).inMilliseconds;
@@ -572,7 +584,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
    }catch(error){debugPrint('Podcast speed restore: $error');}
    final last=playbackSnapshot!=null?jsonEncode(playbackSnapshot['episode']):p.getString('efir_podcast_last_episode_v1');
-   final savedAt=playbackSnapshot?['savedAtMs'] as int? ?? p.getInt('efir_podcast_saved_at_ms_v1');
+   final savedAt=playbackSnapshot?['savedAtMs'] as int? ?? readPodcastInt('efir_podcast_saved_at_ms_v1');
    final now=DateTime.now().millisecondsSinceEpoch;
    // Legacy podcast state without a timestamp may restore its episode,
    // but must not seek or autoplay indefinitely after an unknown idle period.
@@ -645,9 +657,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
      // Respect the service preference: disabling position memory always
      // starts a restored episode from the beginning.
-     final rememberPosition=p.getBool('efir_podcasts_remember_position')??true;
+     final rememberPosition=readPodcastBool('efir_podcasts_remember_position')??true;
      final rawSavedPosition=rememberPosition&&podcastStateIsFresh
-      ?((playbackSnapshot?['positionMs'] as int?)??p.getInt('efir_podcast_position_ms_v1')??0)
+      ?((playbackSnapshot?['positionMs'] as int?)??readPodcastInt('efir_podcast_position_ms_v1')??0)
       :0;
      // Corrupt/legacy negative positions are never valid seek targets. If
      // duration is known, clamp positions beyond the episode to its endpoint.
@@ -667,7 +679,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
       // Resume only when the last podcast session was actively playing.
       // A session that was paused before exit remains paused after restart.
       if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl&&
-       podcastStateIsFresh&&((playbackSnapshot?['wasPlaying'] as bool?)??p.getBool('efir_podcast_was_playing_v1')??false)){
+       podcastStateIsFresh&&((playbackSnapshot?['wasPlaying'] as bool?)??readPodcastBool('efir_podcast_was_playing_v1')??false)){
        unawaited(_player.play().catchError((e){debugPrint('Podcast resume: $e');}));
       }
      }
