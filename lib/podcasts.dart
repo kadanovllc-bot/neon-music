@@ -310,16 +310,26 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(mounted)setState(()=>_loading=false);
  }
  Future<List<PodcastEpisode>> _readFeed(PodcastShow show) async {
-  final client=HttpClient()..connectionTimeout=const Duration(seconds:10);final req=await client.getUrl(Uri.parse(show.feedUrl));final res=await req.close().timeout(const Duration(seconds:15));
-  if(res.statusCode<200||res.statusCode>299){client.close(force:true);throw Exception('RSS недоступен');}
-  final body=await res.transform(utf8.decoder).join();client.close(force:true);final doc=XmlDocument.parse(body);
-  final channel=doc.findAllElements('channel').firstOrNull;final items=channel?.findElements('item').toList()??doc.findAllElements('item').toList();final out=<PodcastEpisode>[];
-  for(final item in items){
-   final enc=item.findElements('enclosure').firstOrNull;final url=enc?.getAttribute('url')??'';if(url.isEmpty)continue;
-   final title=item.getElement('title')?.innerText.trim()??'Новый выпуск';
-   out.add(PodcastEpisode(title:title,audioUrl:url,date:item.getElement('pubDate')?.innerText??'',description:item.getElement('description')?.innerText??'',guid:item.getElement('guid')?.innerText??url,showTitle:show.title,artwork:show.artwork));
-  }
-  return out;
+  final uri=Uri.tryParse(show.feedUrl);
+  if(uri==null||!uri.hasAuthority||(uri.scheme!='http'&&uri.scheme!='https'))throw Exception('Некорректная RSS-ссылка');
+  final client=HttpClient()..connectionTimeout=const Duration(seconds:10);
+  try{
+   final req=await client.getUrl(uri).timeout(const Duration(seconds:15));
+   final res=await req.close().timeout(const Duration(seconds:20));
+   if(res.statusCode<200||res.statusCode>299)throw Exception('RSS недоступен (HTTP ${res.statusCode})');
+   if(res.contentLength>5*1024*1024)throw Exception('RSS-фид превышает допустимый размер 5 МБ');
+   final body=await res.transform(utf8.decoder).join().timeout(const Duration(seconds:30));
+   final doc=XmlDocument.parse(body);
+   final channel=doc.findAllElements('channel').firstOrNull;final items=channel?.findElements('item').toList()??doc.findAllElements('item').toList();final out=<PodcastEpisode>[];
+   for(final item in items){
+    final enc=item.findElements('enclosure').firstOrNull;final url=enc?.getAttribute('url')??'';
+    final mediaUri=Uri.tryParse(url);
+    if(mediaUri==null||!mediaUri.hasAuthority||(mediaUri.scheme!='http'&&mediaUri.scheme!='https'))continue;
+    final title=item.getElement('title')?.innerText.trim()??'Новый выпуск';
+    out.add(PodcastEpisode(title:title,audioUrl:url,date:item.getElement('pubDate')?.innerText??'',description:item.getElement('description')?.innerText??'',guid:item.getElement('guid')?.innerText??url,showTitle:show.title,artwork:show.artwork));
+   }
+   return out;
+  }finally{client.close(force:true);}
  }
  Future<void> _openShow(PodcastShow s) async {
   setState(()=>_selected=s);if(_feeds.containsKey(s.feedUrl))return;
