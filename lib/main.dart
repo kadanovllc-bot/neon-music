@@ -1526,8 +1526,8 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }
   await play(current+d);
  }
- Future<void> replaceQueue(List<Track> next) async {
-  if(next.isEmpty)return;
+ Future<bool> replaceQueue(List<Track> next) async {
+  if(next.isEmpty)return false;
   // Snapshot the actual player sequence before replacing it. The library's
   // current index is not a queue index after collections and reordering.
   final wasPlaying=audio.playing;
@@ -1573,7 +1573,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final artworkUri=await _efirDefaultArtworkUri();
    // Artwork lookup is asynchronous. Do not let an older queue tap replace
    // audio after the user has switched sources or requested another restore.
-   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
    final sources=next.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
    tracks..clear()..addAll(next);
    current=nextIndex;
@@ -1594,8 +1594,10 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    await _persistPlaybackState();
    if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
    if(wasPlaying)unawaited(audio.play().catchError((e){debugPrint('Queue resume error: $e');}));
-  }catch(e){debugPrint('Queue update error: $e');}
-  if(mounted)setState((){});
+  }catch(e){debugPrint('Queue update error: $e');return false;}
+  if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return false;
+  setState((){});
+  return true;
  }
  void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));efirFavoritesRevision.value++;unawaited(_persistLibrary().catchError((Object error,StackTrace stack){debugPrint('Music favorites background save: $error');}));}
  Future<void> setTrackGenre(String path,String? genre) async {
@@ -1605,14 +1607,14 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  }
  Future<void> playCollection(List<Track> collection) async {
   if(collection.isEmpty)return;
-  await replaceQueue(collection);
+  if(!await replaceQueue(collection))return;
   await play(0);
  }
  Future<void> playPlaylist(String name) async {
   final paths=playlists[name]??[];
   final queue=paths.map((path){for(final track in tracks){if(track.path==path)return track;}return null;}).whereType<Track>().toList();
   if(queue.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('В плейлисте пока нет доступных треков')));return;}
-  await replaceQueue(queue);
+  if(!await replaceQueue(queue))return;
   await play(0);
  }
  Future<void> createPlaylist(String name) async {final n=name.trim();if(n.isEmpty||playlists.containsKey(n))return;playlists[n]=[];await _persistLibrary();if(mounted)setState((){});}
