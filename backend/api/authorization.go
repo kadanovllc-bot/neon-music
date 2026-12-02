@@ -24,7 +24,7 @@ type EfirPermission string
 
 const (
 	PermissionViewCreatorCenter       EfirPermission = "creator_center.view"
-	PermissionManagePlatformSettings EfirPermission = "platform.settings.manage"
+	PermissionManagePlatformSettings  EfirPermission = "platform.settings.manage"
 	PermissionManageUsers             EfirPermission = "users.manage"
 	PermissionModerateContent         EfirPermission = "content.moderate"
 	PermissionViewFinancialReports    EfirPermission = "finance.reports.view"
@@ -60,41 +60,41 @@ var rolePermissions = map[EfirRole]map[EfirPermission]struct{}{
 	RoleCreator: {
 		PermissionManageOwnAccount: {},
 		PermissionManageOwnContent: {},
-		PermissionPublishContent: {},
+		PermissionPublishContent:   {},
 	},
 	RoleCompany: {
-		PermissionManageOwnAccount: {},
-		PermissionManageOwnContent: {},
-		PermissionPublishContent: {},
+		PermissionManageOwnAccount:        {},
+		PermissionManageOwnContent:        {},
+		PermissionPublishContent:          {},
 		PermissionManageBusinessWorkspace: {},
 	},
 	RoleModerator: {
 		PermissionManageOwnAccount: {},
-		PermissionModerateContent: {},
+		PermissionModerateContent:  {},
 	},
 	RoleFinanceManager: {
-		PermissionManageOwnAccount: {},
+		PermissionManageOwnAccount:     {},
 		PermissionViewFinancialReports: {},
-		PermissionManagePayouts: {},
+		PermissionManagePayouts:        {},
 	},
 	RoleSystemAdmin: {
-		PermissionManageOwnAccount: {},
-		PermissionViewCreatorCenter: {},
-		PermissionManageUsers: {},
-		PermissionModerateContent: {},
+		PermissionManageOwnAccount:       {},
+		PermissionViewCreatorCenter:      {},
+		PermissionManageUsers:            {},
+		PermissionModerateContent:        {},
 		PermissionManagePlatformSettings: {},
 	},
 	RoleFounder: {
-		PermissionManageOwnAccount: {},
-		PermissionViewCreatorCenter: {},
-		PermissionManagePlatformSettings: {},
-		PermissionManageUsers: {},
-		PermissionModerateContent: {},
-		PermissionViewFinancialReports: {},
-		PermissionManagePayouts: {},
+		PermissionManageOwnAccount:        {},
+		PermissionViewCreatorCenter:       {},
+		PermissionManagePlatformSettings:  {},
+		PermissionManageUsers:             {},
+		PermissionModerateContent:         {},
+		PermissionViewFinancialReports:    {},
+		PermissionManagePayouts:           {},
 		PermissionManageBusinessWorkspace: {},
-		PermissionPublishContent: {},
-		PermissionManageOwnContent: {},
+		PermissionPublishContent:          {},
+		PermissionManageOwnContent:        {},
 	},
 }
 
