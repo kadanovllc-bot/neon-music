@@ -1254,13 +1254,16 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(!stillOwnsPlayIntent())return;
    if(mounted)setState((){});
    unawaited(_player.play().catchError((err){
+    // A newer music/podcast selection owns the shared player now. Do not
+    // show an obsolete failure over the playback the user just requested.
+    if(!stillOwnsPlayIntent())return;
     final message='Воспроизведение остановлено: '+err.toString();
     if(mounted){_msg(message);}else{debugPrint('Podcast playback after screen disposal: $err');}
    }));
    _schedulePlaybackSave();
   }catch(err){
-   // A screen may be removed while source setup or persistence is awaiting.
-   // Keep the failure observable even when there is no UI left to notify.
+   // Ignore stale setup failures after another playback request supersedes us.
+   if(!stillOwnsPlayIntent())return;
    debugPrint('Podcast playback setup: $err');
    if(mounted)_msg('Не удалось воспроизвести: '+err.toString());
   }
