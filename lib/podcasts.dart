@@ -1409,10 +1409,17 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   try{
    final file=File(path);
    if(await file.exists()){
-    // A replacement download may have taken ownership of this URL while
-    // the filesystem lookup was pending. Never delete its newly mapped file.
+    // The mapping or active playback can change while the filesystem lookup
+    // is pending. Re-check both immediately before deleting the audio file.
     if(_downloads[e.audioUrl]!=path){
      if(mounted)setState((){});
+     return;
+    }
+    if(_isPodcastSource&&_playing?.audioUrl==e.audioUrl){
+     _downloads[e.audioUrl]=path;
+     try{await _save();}catch(restoreError){debugPrint('Podcast active download restore after file check: $restoreError');}
+     if(mounted)setState((){});
+     _msg('Нельзя удалить файл текущего выпуска во время воспроизведения');
      return;
     }
     await file.delete();
