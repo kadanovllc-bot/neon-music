@@ -1399,14 +1399,21 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    tracks..clear()..addAll(next);
    current=nextIndex;
    await audio.setAudioSources(sources,initialIndex:current,initialPosition:nextPosition,preload:true);
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
    // Queue edits can happen after switching from podcasts; re-apply the
    // persisted music speed instead of inheriting the podcast playback rate.
    final musicPrefs=await SharedPreferences.getInstance();
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
    await audio.setSpeed((musicPrefs.getDouble('efir_playback_speed')??1.0).clamp(0.5,3.0).toDouble());
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
    await audio.setShuffleModeEnabled(shuffle);
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
    await audio.setLoopMode(loop);
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
    await _persistLibrary();
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
    await _persistPlaybackState();
+   if(!mounted||efirPlaybackRestoreGuard.revision!=queueIntentRevision)return;
    if(wasPlaying)unawaited(audio.play().catchError((e){debugPrint('Queue resume error: $e');}));
   }catch(e){debugPrint('Queue update error: $e');}
   if(mounted)setState((){});
