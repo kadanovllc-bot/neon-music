@@ -72,6 +72,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
  bool _loading=false,_auto=false,_wifi=true,_skipSilence=false,_playbackTouched=false; int _tab=0; double _speed=1;
+ int _searchRevision=0;
  Timer? _sleepTimer; int? _sleepDeadlineMs; String _sleepLabel='Выкл.';
  @override void initState(){
   super.initState();
@@ -371,7 +372,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  void _msg(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),behavior:SnackBarBehavior.floating));}
  Future<void> _searchShows([String? query]) async {
-  final q=(query??_search.text).trim();if(q.isEmpty)return;FocusScope.of(context).unfocus();setState(()=>_loading=true);
+  final q=(query??_search.text).trim();if(q.isEmpty)return;
+  final requestId=++_searchRevision;
+  FocusScope.of(context).unfocus();setState(()=>_loading=true);
   HttpClient? client;
   try{
    final uri=Uri.https('itunes.apple.com','/search',{'term':q,'entity':'podcast','limit':'35','country':'US'});
@@ -390,10 +393,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    })().timeout(const Duration(seconds:30));
    final body=utf8.decode(bytes);
    final data=jsonDecode(body) as Map<String,dynamic>;final list=data['results'] as List? ?? [];
+   if(!mounted||requestId!=_searchRevision)return;
    _results=list.whereType<Map>().map((raw){final j=Map<String,dynamic>.from(raw);return PodcastShow(title:j['collectionName']?.toString()??'Без названия',author:j['artistName']?.toString()??'Автор неизвестен',feedUrl:j['feedUrl']?.toString()??'',artwork:j['artworkUrl600']?.toString()??j['artworkUrl100']?.toString()??'',genre:j['primaryGenreName']?.toString()??'Подкасты');}).where((s){final feed=Uri.tryParse(s.feedUrl);return feed!=null&&feed.hasAuthority&&(feed.scheme=='http'||feed.scheme=='https');}).toList();
    _tab=0;
-  }catch(e){_msg('Ошибка поиска: '+e.toString());}
-  finally{client?.close(force:true);if(mounted)setState(()=>_loading=false);}
+  }catch(e){if(mounted&&requestId==_searchRevision)_msg('Ошибка поиска: '+e.toString());}
+  finally{client?.close(force:true);if(mounted&&requestId==_searchRevision)setState(()=>_loading=false);}
  }
  Future<List<PodcastEpisode>> _readFeed(PodcastShow show) async {
   final uri=Uri.tryParse(show.feedUrl);
