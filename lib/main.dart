@@ -1031,7 +1031,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  }
  Future<void> createPlaylist(String name) async {final n=name.trim();if(n.isEmpty||playlists.containsKey(n))return;playlists[n]=[];await _persistLibrary();if(mounted)setState((){});}
  Future<void> addToPlaylist(String name,int index) async {if(index<0||index>=tracks.length)return;final path=tracks[index].path;final list=playlists.putIfAbsent(name,()=>[]);if(!list.contains(path))list.add(path);await _persistLibrary();if(mounted){setState((){});ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Добавлено в «$name»')));}}
- void player(){if(!_isMusicSource){if(active!=null)unawaited(play(current));return;}open(PlayerPage(audio:audio,equalizer:efirEqualizer,track:active,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
+ void player(){if(!_isMusicSource){if(active!=null)unawaited(play(current));return;}open(PlayerPage(audio:audio,equalizer:efirEqualizer,track:active,queueTracks:tracks,favorites:favorites,onToggle:toggle,onSkip:skip,onFavorite:favorite,onAdd:add,shuffle:shuffle,loop:loop,
   onShuffle:()async{
    final next=!shuffle;
    try{await audio.setShuffleModeEnabled(next);shuffle=next;await _persistLibrary();if(mounted)setState((){});}
@@ -1189,8 +1189,8 @@ class MiniPlayer extends StatelessWidget{
   ])));
 }
 class PlayerPage extends StatelessWidget{
- final AudioPlayer audio;final AndroidEqualizer equalizer;final Track? track;final Set<String> favorites;final VoidCallback onToggle,onFavorite,onAdd,onShuffle,onLoop,onQueue,onEqualizer;final ValueChanged<int> onSkip;final bool shuffle;final LoopMode loop;
- PlayerPage({super.key,required this.audio,required this.equalizer,required this.track,required this.favorites,required this.onToggle,required this.onFavorite,required this.onAdd,required this.onShuffle,required this.onLoop,required this.onQueue,required this.onEqualizer,required this.onSkip,required this.shuffle,required this.loop});
+ final AudioPlayer audio;final AndroidEqualizer equalizer;final Track? track;final List<Track> queueTracks;final Set<String> favorites;final VoidCallback onToggle,onFavorite,onAdd,onShuffle,onLoop,onQueue,onEqualizer;final ValueChanged<int> onSkip;final bool shuffle;final LoopMode loop;
+ PlayerPage({super.key,required this.audio,required this.equalizer,required this.track,required this.queueTracks,required this.favorites,required this.onToggle,required this.onFavorite,required this.onAdd,required this.onShuffle,required this.onLoop,required this.onQueue,required this.onEqualizer,required this.onSkip,required this.shuffle,required this.loop});
  String _time(Duration d)=>d.inMinutes.toString()+':'+(d.inSeconds%60).toString().padLeft(2,'0');
  @override Widget build(BuildContext c)=>StreamBuilder<SequenceState?>(
   stream:audio.sequenceStateStream,
@@ -1198,8 +1198,7 @@ class PlayerPage extends StatelessWidget{
   builder:(context,sequenceSnapshot){
    final tag=sequenceSnapshot.data?.currentSource?.tag;
    final mediaId=tag is MediaItem?tag.id:null;
-   final liveTrack=mediaId==null?track:(track?.path==mediaId?track:null);
-   final resolvedTrack=liveTrack??(mediaId==null?track:null);
+   final resolvedTrack=mediaId==null?track:queueTracks.cast<Track?>().firstWhere((item)=>item?.path==mediaId,orElse:()=>null);
    final fav=resolvedTrack!=null&&favorites.contains(resolvedTrack.path);
    return Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
    Header('',back:()=>Navigator.pop(c),action:Row(mainAxisSize:MainAxisSize.min,children:[GestureDetector(onTap:onQueue,child:Padding(padding:EdgeInsets.symmetric(horizontal:10,vertical:6),child:Glyph('list',color:teal,size:18))),GestureDetector(onTap:onAdd,child:Glyph('compose',size:17))])),
@@ -1232,7 +1231,7 @@ class PlayerPage extends StatelessWidget{
      ])),
      SizedBox(height:12),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[
       GestureDetector(onTap:onFavorite,child:Glyph('heart',color:fav?teal:muted,size:17)),
-      if(track!=null)GestureDetector(onTap:()=>Share.shareXFiles([XFile(track!.path)],text:'Слушай музыку вместе с Эфиром'),child:Glyph('share',color:muted,size:17)),
+      if(resolvedTrack!=null)GestureDetector(onTap:()=>Share.shareXFiles([XFile(resolvedTrack.path)],text:'Слушай музыку вместе с Эфиром'),child:Glyph('share',color:muted,size:17)),
       GestureDetector(onTap:()=>ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Этот трек уже сохранён на устройстве'),duration:Duration(seconds:2))),child:Glyph('download',color:muted,size:17)),
       GestureDetector(onTap:()=>showModalBottomSheet<void>(context:c,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(ctx)=>SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(20,18,20,28),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Текст песни',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),SizedBox(height:8),Text(resolvedTrack?.title??'Нет выбранного трека',style:TextStyle(color:muted,fontSize:10)),SizedBox(height:18),Center(child:Text('Текст песни пока не добавлен',style:TextStyle(color:muted,fontSize:11))),SizedBox(height:8)])))),child:Text('Текст',style:TextStyle(color:muted,fontSize:10,fontWeight:FontWeight.w600))),
      ]),
