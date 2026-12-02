@@ -638,7 +638,7 @@ class EfirHome extends StatefulWidget { EfirHome({super.key}); @override State<E
 class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  final audio=efirAudioPlayer; final tracks=<Track>[]; final favorites=<String>{};
  final musicCatalog=MusicCatalogRepository();
- final playlists=<String,List<String>>{}; final recentHistory=<String>[]; final listeningStats=<String,Map<String,dynamic>>{};
+ final playlists=<String,List<String>>{}; final recentHistory=<String>[]; final listeningStats=<String,Map<String,dynamic>>{}; final trackGenres=<String,String>{};
  Duration? _lastStatsPosition; Timer? _statsSaveTimer;
  int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
  Timer? _persistTimer,_restoreIndexTimer;
@@ -703,6 +703,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     }
    }
    favorites.addAll(p.getStringList('efir_favorites')??[]);
+   final savedGenres=p.getString('efir_track_genres_v1');if(savedGenres!=null){try{trackGenres.addAll(Map<String,String>.from(jsonDecode(savedGenres) as Map));}catch(e){debugPrint('Track genres restore: $e');}}
    final savedPlaylists=p.getString('efir_playlists_v1');
    if(savedPlaylists!=null){final decoded=jsonDecode(savedPlaylists) as Map<String,dynamic>;playlists.addAll(decoded.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
    recentHistory.addAll(p.getStringList('efir_recent_history')??[]);
@@ -741,7 +742,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   if(mounted)setState((){});
  }
  Future<void> _persistLibrary() async {
-  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setString('efir_listening_stats_v1',jsonEncode(listeningStats));await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
+  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setString('efir_listening_stats_v1',jsonEncode(listeningStats));await p.setString('efir_track_genres_v1',jsonEncode(trackGenres));await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
  }
  void _schedulePlaybackSave(){
   _persistTimer?.cancel();
@@ -902,6 +903,11 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   if(mounted)setState((){});
  }
  void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));unawaited(_persistLibrary());}
+ Future<void> setTrackGenre(String path,String? genre) async {
+  if(genre==null||genre.isEmpty){trackGenres.remove(path);}else{trackGenres[path]=genre;}
+  await _persistLibrary();
+  if(mounted)setState((){});
+ }
  Future<void> playCollection(List<Track> collection) async {
   if(collection.isEmpty)return;
   await replaceQueue(collection);
@@ -931,7 +937,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   onEqualizer:()=>open(EqualizerPage(equalizer:efirEqualizer))));}
  @override Widget build(BuildContext c){
   final pages=<Widget>[
-   CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,listeningStats:listeningStats,onPlay:play,onPlayCollection:playCollection,onTabChanged:switchTab))),
+   CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,listeningStats:listeningStats,trackGenres:trackGenres,onSetGenre:setTrackGenre,onPlay:play,onPlayCollection:playCollection,onTabChanged:switchTab))),
    PodcastsPage(player:audio,onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab,onBeforePlayback:()async{_playbackTouched=true;if(efirAudioPlayer.playing)await efirAudioPlayer.pause();}),ShortsPage(),ChatsPage(),
    ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onServiceSettings:()=>open(const EfirServiceSettingsHubPage()),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirWorkspaceHubPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,listeningStats:listeningStats,onPlay:play,onPlayPlaylist:playPlaylist,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
@@ -3739,8 +3745,8 @@ class _EfirEditorPageState extends State<EfirEditorPage>{
   ]));
 }
 class PlaylistsPage extends StatefulWidget{
- final List<Track> tracks;final Map<String,List<String>> playlists;final Map<String,Map<String,dynamic>> listeningStats;final ValueChanged<int> onPlay;final ValueChanged<String> onPlayPlaylist;final ValueChanged<String> onCreate;final void Function(String,int) onAddTrack;final ValueChanged<int> onTabChanged;
- PlaylistsPage({super.key,required this.tracks,required this.playlists,required this.listeningStats,required this.onPlay,required this.onPlayPlaylist,required this.onCreate,required this.onAddTrack,required this.onTabChanged});
+ final List<Track> tracks;final Map<String,List<String>> playlists;final Map<String,Map<String,dynamic>> listeningStats;final Map<String,String> trackGenres;final Future<void> Function(String,String?) onSetGenre;final ValueChanged<int> onPlay;final ValueChanged<String> onPlayPlaylist;final ValueChanged<String> onCreate;final void Function(String,int) onAddTrack;final ValueChanged<int> onTabChanged;
+ PlaylistsPage({super.key,required this.tracks,required this.playlists,required this.listeningStats,required this.trackGenres,required this.onSetGenre,required this.onPlay,required this.onPlayPlaylist,required this.onCreate,required this.onAddTrack,required this.onTabChanged});
  @override State<PlaylistsPage> createState()=>_PlaylistsPageState();
 }
 class _PlaylistsPageState extends State<PlaylistsPage>{
@@ -3758,12 +3764,14 @@ class _PlaylistsPageState extends State<PlaylistsPage>{
 }
 class SearchPage extends StatefulWidget{final List<Track> tracks;final Set<String> favorites;final List<String> recentHistory;final Map<String,Map<String,dynamic>> listeningStats;final ValueChanged<int> onPlay;final ValueChanged<List<Track>> onPlayCollection;final ValueChanged<int> onTabChanged;SearchPage({super.key,required this.tracks,required this.favorites,required this.recentHistory,required this.listeningStats,required this.onPlay,required this.onPlayCollection,required this.onTabChanged});@override State<SearchPage> createState()=>_SearchPageState();}
 class _SearchPageState extends State<SearchPage>{
- final input=TextEditingController();static const tags=['Поп','Рок','Электроника','Хип-хоп','Джаз','Relax'];
+ final input=TextEditingController();String? selectedGenre;static const tags=['Поп','Рок','Электроника','Хип-хоп','Джаз','Классика','Relax','Подкаст'];
+  Future<void> _chooseGenre(Track track) async {final value=await showModalBottomSheet<String?>(context:context,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(context)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[Padding(padding:EdgeInsets.all(16),child:Text('Жанр: ${track.title}',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),...tags.map((tag)=>ListTile(dense:true,title:Text(tag,style:TextStyle(color:ink,fontSize:11)),trailing:widget.trackGenres[track.path]==tag?Icon(Icons.check,color:teal,size:18):null,onTap:()=>Navigator.pop(context,tag))),ListTile(dense:true,title:Text('Без жанра',style:TextStyle(color:muted,fontSize:11)),onTap:()=>Navigator.pop(context,'__none__'))])));if(value!=null)await widget.onSetGenre(track.path,value=='__none__'?null:value);}
  @override void dispose(){input.dispose();super.dispose();}
  @override Widget build(BuildContext c){
   final q=input.text.trim().toLowerCase();
-  final found=widget.tracks.asMap().entries.where((e)=>e.value.title.toLowerCase().contains(q)).toList();
+  final found=widget.tracks.asMap().entries.where((e)=>e.value.title.toLowerCase().contains(q)&&(selectedGenre==null||widget.trackGenres[e.value.path]==selectedGenre)).toList();
   final recent=widget.recentHistory.map((p)=>widget.tracks.indexWhere((t)=>t.path==p)).where((i)=>i>=0).toList();
+  final genreTracks=widget.tracks.where((t)=>widget.trackGenres[t.path]==selectedGenre).toList();
   final totalSeconds=widget.listeningStats.values.fold<int>(0,(sum,item)=>sum+(item['seconds'] as int? ?? 0));
   final totalPlays=widget.listeningStats.values.fold<int>(0,(sum,item)=>sum+(item['plays'] as int? ?? 0));
   final topTracks=widget.tracks.where((t)=>widget.listeningStats.containsKey(t.path)).toList()..sort((a,b)=>(widget.listeningStats[b.path]?['seconds'] as int? ?? 0).compareTo(widget.listeningStats[a.path]?['seconds'] as int? ?? 0));
@@ -3780,11 +3788,11 @@ class _SearchPageState extends State<SearchPage>{
   ])),
   Section('Чаще всего слушали'),
   if(topTracks.isEmpty)Padding(padding:EdgeInsets.all(10),child:Text('Статистика появится по мере прослушивания музыки.',style:TextStyle(color:muted,fontSize:10))) else ...topTracks.take(5).map((t)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Cover('assets/mountain_cover.jpg',size:34),title:Text(t.title,style:TextStyle(color:ink,fontSize:10)),subtitle:Text('${((widget.listeningStats[t.path]?['seconds'] as int? ?? 0)/60).floor()} мин · ${widget.listeningStats[t.path]?['plays']??0} запусков',style:TextStyle(color:muted,fontSize:9)),onTap:()=>widget.onPlay(widget.tracks.indexOf(t)))),
-  Section('Жанры'),Wrap(spacing:7,runSpacing:7,children:tags.map((s)=>ActionChip(label:Text(s,style:TextStyle(color:ink,fontSize:9)),backgroundColor:tile,side:BorderSide.none,onPressed:(){input.text=s;setState((){});})).toList()),
+  Section('Жанры'),Wrap(spacing:7,runSpacing:7,children:tags.map((s)=>ActionChip(label:Text(s,style:TextStyle(color:selectedGenre==s?Colors.white:ink,fontSize:9)),backgroundColor:selectedGenre==s?teal:tile,side:BorderSide.none,onPressed:(){setState(()=>selectedGenre=selectedGenre==s?null:s);})).toList()),if(selectedGenre!=null)...[Row(children:[Expanded(child:Section('Жанр: $selectedGenre')),TextButton(onPressed:()=>setState(()=>selectedGenre=null),child:Text('Сбросить',style:TextStyle(color:teal,fontSize:9)))]),if(genreTracks.isEmpty)Text('В этом жанре пока нет треков. Назначь жанр через результаты поиска.',style:TextStyle(color:muted,fontSize:10)) else ...genreTracks.map((t)=>ListTile(dense:true,title:Text(t.title,style:TextStyle(color:ink,fontSize:10)),trailing:Glyph('play',color:teal,size:14),onTap:()=>widget.onPlay(widget.tracks.indexOf(t)),onLongPress:()=>_chooseGenre(t)))],
  Row(children:[Expanded(child:Section('Недавно слушали')),if(recent.isNotEmpty)TextButton(onPressed:()=>widget.onPlayCollection(recent.map((i)=>widget.tracks[i]).toList()),child:Text('Играть всё',style:TextStyle(color:teal,fontSize:9)))]),if(recent.isEmpty)Padding(padding:EdgeInsets.all(12),child:Text('История появится после первых прослушиваний.',style:TextStyle(color:muted,fontSize:10))) else ...recent.take(12).map((i)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Cover('assets/chill_morning.jpg',size:38),title:Text(widget.tracks[i].title,style:TextStyle(color:ink,fontSize:10)),subtitle:Text('Прослушиваний: ${widget.listeningStats[widget.tracks[i].path]?['plays']??0} · ${((widget.listeningStats[widget.tracks[i].path]?['seconds'] as int? ?? 0)/60).floor()} мин.',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('play',color:teal,size:15),onTap:()=>widget.onPlay(i))),
  Row(children:[Expanded(child:Section('Избранное')),if(widget.favorites.isNotEmpty)TextButton(onPressed:()=>widget.onPlayCollection(widget.tracks.where((t)=>widget.favorites.contains(t.path)).toList()),child:Text('Играть всё',style:TextStyle(color:teal,fontSize:9)))]),if(widget.favorites.isEmpty)Text('Добавляй любимые треки сердечком в плеере.',style:TextStyle(color:muted,fontSize:10)) else ...widget.tracks.asMap().entries.where((e)=>widget.favorites.contains(e.value.path)).take(8).map((e)=>ListTile(dense:true,title:Text(e.value.title,style:TextStyle(color:ink,fontSize:10)),trailing:Glyph('heart',color:teal,size:14),onTap:()=>widget.onPlay(e.key))),
  ] else ...[
- Section('Результаты поиска'),if(found.isEmpty)Padding(padding:EdgeInsets.all(12),child:Text('Ничего не найдено в локальной библиотеке.',style:TextStyle(color:muted,fontSize:10))) else ...found.map((e)=>ListTile(dense:true,leading:Cover('assets/mountain_cover.jpg',size:38),title:Text(e.value.title,style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Локальный файл',style:TextStyle(color:muted,fontSize:9)),trailing:GestureDetector(onTap:()=>widget.onPlay(e.key),child:Glyph('play',color:teal,size:15)),onTap:()=>widget.onPlay(e.key))),
+ Section('Результаты поиска'),if(found.isEmpty)Padding(padding:EdgeInsets.all(12),child:Text('Ничего не найдено в локальной библиотеке.',style:TextStyle(color:muted,fontSize:10))) else ...found.map((e)=>ListTile(dense:true,leading:Cover('assets/mountain_cover.jpg',size:38),title:Text(e.value.title,style:TextStyle(color:ink,fontSize:11)),subtitle:Text('Локальный файл',style:TextStyle(color:muted,fontSize:9)),trailing:PopupMenuButton<String>(icon:Glyph('more',color:muted,size:15),color:surface,onSelected:(value)=>widget.onSetGenre(e.value.path,value=='__none__'?null:value),itemBuilder:(_)=>[...tags.map((tag)=>PopupMenuItem(value:tag,child:Text(tag,style:TextStyle(color:ink,fontSize:11)))),PopupMenuItem(value:'__none__',child:Text('Без жанра',style:TextStyle(color:muted,fontSize:11)))]),onTap:()=>widget.onPlay(e.key))),
  ]
  ]),bottomNavigationBar:BottomBar(index:0,onChange:widget.onTabChanged));}
 }
