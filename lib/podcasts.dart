@@ -108,6 +108,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     final savedPosition=p.getInt('efir_podcast_position_ms_v1')??0;
     if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
     await _player.setSpeed(_speed);
+    // Resume only when the last podcast session was actively playing.
+    // A session that was paused before exit remains paused after restart.
+    if(p.getBool('efir_podcast_was_playing_v1')??false){
+     unawaited(_player.play().catchError((e){debugPrint('Podcast resume: $e');}));
+    }
     }
    }
   }catch(e){debugPrint('Podcast restore: $e');}
