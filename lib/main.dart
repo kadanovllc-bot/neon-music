@@ -1159,6 +1159,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final visibleCurrent=activePath==null?0:visibleQueue.indexWhere((track)=>track.path==activePath);
    open(QueuePage(
     tracks:visibleQueue,
+    audio:audio,
     currentIndex:visibleCurrent<0?0:visibleCurrent,
     onPlay:(index){
      if(index<0||index>=visibleQueue.length)return;
@@ -1403,8 +1404,8 @@ class _EqualizerPageState extends State<EqualizerPage> {
 }
 
 class QueuePage extends StatefulWidget{
- final List<Track> tracks;final int currentIndex;final ValueChanged<int> onPlay;final VoidCallback onAdd;final ValueChanged<List<Track>> onChanged;
- QueuePage({super.key,required this.tracks,required this.currentIndex,required this.onPlay,required this.onAdd,required this.onChanged});
+ final List<Track> tracks;final AudioPlayer audio;final int currentIndex;final ValueChanged<int> onPlay;final VoidCallback onAdd;final ValueChanged<List<Track>> onChanged;
+ QueuePage({super.key,required this.tracks,required this.audio,required this.currentIndex,required this.onPlay,required this.onAdd,required this.onChanged});
  @override State<QueuePage> createState()=>_QueuePageState();
 }
 class _QueuePageState extends State<QueuePage>{
@@ -1421,10 +1422,18 @@ class _QueuePageState extends State<QueuePage>{
   widget.onChanged(List<Track>.from(items));
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('«${removed.title}» удалён из очереди')));
  }
- @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Очередь воспроизведения',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),actions:[IconButton(onPressed:widget.onAdd,icon:Glyph('plus',color:teal,size:18))]),body:items.isEmpty?Center(child:Text('Очередь пуста',style:TextStyle(color:muted,fontSize:11))):ReorderableListView.builder(padding:EdgeInsets.fromLTRB(14,8,14,20),itemCount:items.length,onReorder:_reorder,itemBuilder:(context,index){
-  final track=items[index];final isCurrent=widget.currentIndex>=0&&widget.currentIndex<items.length&&index==widget.currentIndex;
-  return ListTile(key:ValueKey(track.path),dense:true,contentPadding:EdgeInsets.symmetric(horizontal:5),leading:Text('${index+1}'.padLeft(2,'0'),style:TextStyle(color:isCurrent?teal:muted,fontSize:10,fontWeight:FontWeight.w700)),title:Text(track.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:isCurrent?FontWeight.w700:FontWeight.w400)),subtitle:Text(isCurrent?'Воспроизводится сейчас':'Локальная библиотека',style:TextStyle(color:muted,fontSize:8)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>_remove(index),icon:Glyph('close',color:muted,size:13)),Glyph('reorder',color:muted,size:15)]),onTap:()=>widget.onPlay(index));
- }));
+ @override Widget build(BuildContext c)=>StreamBuilder<SequenceState?>(
+  stream:widget.audio.sequenceStateStream,
+  initialData:widget.audio.sequenceState,
+  builder:(context,snapshot){
+   final tag=snapshot.data?.currentSource?.tag;
+   final activePath=tag is MediaItem&&tag.album=='Эфир'?tag.id:null;
+   final liveIndex=activePath==null?widget.currentIndex:items.indexWhere((track)=>track.path==activePath);
+   return Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Очередь воспроизведения',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),actions:[IconButton(onPressed:widget.onAdd,icon:Glyph('plus',color:teal,size:18))]),body:items.isEmpty?Center(child:Text('Очередь пуста',style:TextStyle(color:muted,fontSize:11))):ReorderableListView.builder(padding:EdgeInsets.fromLTRB(14,8,14,20),itemCount:items.length,onReorder:_reorder,itemBuilder:(context,index){
+    final track=items[index];final isCurrent=liveIndex>=0&&liveIndex<items.length&&index==liveIndex;
+    return ListTile(key:ValueKey(track.path),dense:true,contentPadding:EdgeInsets.symmetric(horizontal:5),leading:Text('${index+1}'.padLeft(2,'0'),style:TextStyle(color:isCurrent?teal:muted,fontSize:10,fontWeight:FontWeight.w700)),title:Text(track.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10,fontWeight:isCurrent?FontWeight.w700:FontWeight.w400)),subtitle:Text(isCurrent?'Воспроизводится сейчас':'Локальная библиотека',style:TextStyle(color:muted,fontSize:8)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>_remove(index),icon:Glyph('close',color:muted,size:13)),Glyph('reorder',color:muted,size:15)]),onTap:()=>widget.onPlay(index));
+   }));
+  });
 }
 class ShortsPage extends StatefulWidget{ShortsPage({super.key});@override State<ShortsPage> createState()=>_ShortsPageState();}
 class _ShortsPageState extends State<ShortsPage>{
