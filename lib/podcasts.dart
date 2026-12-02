@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
@@ -32,14 +33,24 @@ class PodcastsPage extends StatefulWidget {
 }
 class _PodcastsPageState extends State<PodcastsPage> {
  final _search=TextEditingController(); final _player=AudioPlayer();
+ StreamSubscription<void>? _noisyOutputSubscription;
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
  final Set<String> _subscribed={}; final List<PodcastShow> _shows=[];
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
  bool _loading=false,_auto=false,_wifi=true,_skipSilence=false; int _tab=0; double _speed=1;
  Timer? _sleepTimer; String _sleepLabel='Выкл.';
- @override void initState(){super.initState();_restore();}
- @override void dispose(){_search.dispose();_sleepTimer?.cancel();_player.dispose();super.dispose();}
+ @override void initState(){super.initState();unawaited(_bindNoisyOutput());_restore();}
+ Future<void> _bindNoisyOutput() async {
+  try {
+   final session=await AudioSession.instance;
+   if(!mounted)return;
+   _noisyOutputSubscription=session.becomingNoisyEventStream.listen((_) {
+    if(_player.playing){unawaited(_player.pause().catchError((e){debugPrint('Podcast pause after audio output disconnect: $e');}));}
+   });
+  }catch(e){debugPrint('Podcast audio output listener: $e');}
+ }
+ @override void dispose(){_search.dispose();_sleepTimer?.cancel();_noisyOutputSubscription?.cancel();_player.dispose();super.dispose();}
 
  Future<void> _restore() async {
   final p=await SharedPreferences.getInstance();
