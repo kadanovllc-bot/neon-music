@@ -109,8 +109,12 @@ jobs:
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
-              a = a.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")
-              a = a.replace("FlutterActivity()", "FlutterFragmentActivity()")
+              # The app needs FragmentActivity for local_auth and the audio_service
+              # base activity for reliable media-button/background-service integration.
+              a = a.replace("io.flutter.embedding.android.FlutterActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+              a = a.replace("io.flutter.embedding.android.FlutterFragmentActivity", "com.ryanheise.audioservice.AudioServiceFragmentActivity")
+              a = a.replace("FlutterActivity()", "AudioServiceFragmentActivity()")
+              a = a.replace("FlutterFragmentActivity()", "AudioServiceFragmentActivity()")
               activity.write_text(a)
           PY
       - name: Resolve dependencies and normalize plugin SDK
