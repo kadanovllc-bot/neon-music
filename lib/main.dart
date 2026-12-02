@@ -624,13 +624,15 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    shuffle=p.getBool('efir_shuffle')??false;
    final savedLoop=p.getInt('efir_loop_mode');
    loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
-   // Do not let a late disk restore replace playback started during startup.
-   if(tracks.isNotEmpty&&mounted&&!_playbackTouched&&p.getString('efir_last_audio_type_v1')!='podcast'){
+   if(tracks.isNotEmpty){
     current=(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
-    final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
-    await audio.setAudioSources(sources,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
-    await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop); await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
-    if(p.getBool('efir_was_playing')??false){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
+    // Do not let a late disk restore replace playback started during startup.
+    if(mounted&&!_playbackTouched&&p.getString('efir_last_audio_type_v1')!='podcast'){
+     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
+     await audio.setAudioSources(sources,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
+     await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop); await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
+     if(p.getBool('efir_was_playing')??false){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
+    }
    }
   } catch(e){debugPrint('Library restore: $e');}
   if(mounted)setState((){});
