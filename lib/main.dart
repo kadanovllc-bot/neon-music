@@ -22,6 +22,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'podcasts.dart';
 import 'core/audio/playback_write_queue.dart';
 import 'music_catalog.dart';
+import 'core/audio/audio_genre_metadata.dart';
 
 final GlobalKey<NavigatorState> efirNavigatorKey = GlobalKey<NavigatorState>();
 const FlutterSecureStorage efirSecureStorage = FlutterSecureStorage();
@@ -740,6 +741,16 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    }
   } catch(e){debugPrint('Library restore: $e');}
   if(mounted)setState((){});
+  unawaited(_scanMissingTrackGenres());
+ }
+ Future<void> _scanMissingTrackGenres([List<Track>? candidates]) async {
+  final pending=(candidates??tracks).where((track)=>!trackGenres.containsKey(track.path)).toList();
+  var changed=false;
+  for(final track in pending){
+   try{final genre=await readAudioGenreMetadata(track.path);if(genre!=null&&genre.isNotEmpty&&!trackGenres.containsKey(track.path)){trackGenres[track.path]=genre;changed=true;}}
+   catch(e){debugPrint('Genre metadata ${track.path}: $e');}
+  }
+  if(changed){await _persistLibrary();if(mounted)setState((){});}
  }
  Future<void> _persistLibrary() async {
   try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setString('efir_listening_stats_v1',jsonEncode(listeningStats));await p.setString('efir_track_genres_v1',jsonEncode(trackGenres));await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
@@ -833,6 +844,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     return;
    }
    setState(()=>tracks.addAll(added));
+   await _scanMissingTrackGenres(added);
    await _persistLibrary();
    if(tracks.length==added.length)await play(0);
   } catch(e) {
