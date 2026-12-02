@@ -582,6 +582,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  final playlists=<String,List<String>>{}; final recentHistory=<String>[];
  int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
  Timer? _persistTimer,_restoreIndexTimer;
+ Future<void> _playbackWriteQueue=Future<void>.value();
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
