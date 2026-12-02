@@ -32,7 +32,8 @@ Future<HttpClientResponse> _openPodcastResponse(
   const redirectCodes=<int>{301,302,303,307,308};
   if(!redirectCodes.contains(response.statusCode))return response;
   final location=response.headers.value(HttpHeaders.locationHeader);
-  await response.drain<void>();
+  // Redirect bodies are irrelevant; cancel untrusted streams instead of draining them.
+  await response.listen((_) {},cancelOnError:true).cancel();
   if(location==null||location.trim().isEmpty)throw Exception('Сервер вернул перенаправление без адреса');
   final nextUri=uri.resolve(location.trim());
   if(!_isSafePodcastHttpUri(nextUri))throw Exception('Сервер перенаправил на недопустимый адрес');
