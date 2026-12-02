@@ -1192,16 +1192,23 @@ class PlayerPage extends StatelessWidget{
  final AudioPlayer audio;final AndroidEqualizer equalizer;final Track? track;final Set<String> favorites;final VoidCallback onToggle,onFavorite,onAdd,onShuffle,onLoop,onQueue,onEqualizer;final ValueChanged<int> onSkip;final bool shuffle;final LoopMode loop;
  PlayerPage({super.key,required this.audio,required this.equalizer,required this.track,required this.favorites,required this.onToggle,required this.onFavorite,required this.onAdd,required this.onShuffle,required this.onLoop,required this.onQueue,required this.onEqualizer,required this.onSkip,required this.shuffle,required this.loop});
  String _time(Duration d)=>d.inMinutes.toString()+':'+(d.inSeconds%60).toString().padLeft(2,'0');
- @override Widget build(BuildContext c){
-  final fav=track!=null&&favorites.contains(track!.path);
-  return Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
+ @override Widget build(BuildContext c)=>StreamBuilder<SequenceState?>(
+  stream:audio.sequenceStateStream,
+  initialData:audio.sequenceState,
+  builder:(context,sequenceSnapshot){
+   final tag=sequenceSnapshot.data?.currentSource?.tag;
+   final mediaId=tag is MediaItem?tag.id:null;
+   final liveTrack=mediaId==null?track:(track?.path==mediaId?track:null);
+   final resolvedTrack=liveTrack??(mediaId==null?track:null);
+   final fav=resolvedTrack!=null&&favorites.contains(resolvedTrack.path);
+   return Scaffold(backgroundColor:Colors.transparent,body:SafeArea(child:Column(children:[
    Header('',back:()=>Navigator.pop(c),action:Row(mainAxisSize:MainAxisSize.min,children:[GestureDetector(onTap:onQueue,child:Padding(padding:EdgeInsets.symmetric(horizontal:10,vertical:6),child:Glyph('list',color:teal,size:18))),GestureDetector(onTap:onAdd,child:Glyph('compose',size:17))])),
    Expanded(child:LayoutBuilder(builder:(c,b){
     final art=(b.maxWidth-32).clamp(210.0,310.0).toDouble();
     return ListView(padding:EdgeInsets.fromLTRB(16,0,16,12),children:[
-     Center(child:Cover(track?.artworkPath??'assets/mountain_cover.jpg',size:art,radius:12)),SizedBox(height:18),
-     Center(child:Text(track?.title??'Bequem_-_Sit_Back...',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700))),
-     SizedBox(height:3),Center(child:Text(track?.displayArtist??'Локальный файл',style:TextStyle(color:muted,fontSize:10))),SizedBox(height:12),
+     Center(child:Cover(resolvedTrack?.artworkPath??'assets/mountain_cover.jpg',size:art,radius:12)),SizedBox(height:18),
+     Center(child:Text(resolvedTrack?.title??'Bequem_-_Sit_Back...',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w700))),
+     SizedBox(height:3),Center(child:Text(resolvedTrack?.displayArtist??'Локальный файл',style:TextStyle(color:muted,fontSize:10))),SizedBox(height:12),
      StreamBuilder<Duration>(stream:audio.positionStream,builder:(c,s){
       final pos=s.data??Duration.zero;final dur=audio.duration??Duration.zero;final max=dur.inMilliseconds.toDouble();
       final v=max<=0?0.0:pos.inMilliseconds.clamp(0,dur.inMilliseconds).toDouble();
@@ -1227,12 +1234,14 @@ class PlayerPage extends StatelessWidget{
       GestureDetector(onTap:onFavorite,child:Glyph('heart',color:fav?teal:muted,size:17)),
       if(track!=null)GestureDetector(onTap:()=>Share.shareXFiles([XFile(track!.path)],text:'Слушай музыку вместе с Эфиром'),child:Glyph('share',color:muted,size:17)),
       GestureDetector(onTap:()=>ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('Этот трек уже сохранён на устройстве'),duration:Duration(seconds:2))),child:Glyph('download',color:muted,size:17)),
-      GestureDetector(onTap:()=>showModalBottomSheet<void>(context:c,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(ctx)=>SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(20,18,20,28),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Текст песни',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),SizedBox(height:8),Text(track?.title??'Нет выбранного трека',style:TextStyle(color:muted,fontSize:10)),SizedBox(height:18),Center(child:Text('Текст песни пока не добавлен',style:TextStyle(color:muted,fontSize:11))),SizedBox(height:8)])))),child:Text('Текст',style:TextStyle(color:muted,fontSize:10,fontWeight:FontWeight.w600))),
+      GestureDetector(onTap:()=>showModalBottomSheet<void>(context:c,backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(ctx)=>SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(20,18,20,28),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Текст песни',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700)),SizedBox(height:8),Text(resolvedTrack?.title??'Нет выбранного трека',style:TextStyle(color:muted,fontSize:10)),SizedBox(height:18),Center(child:Text('Текст песни пока не добавлен',style:TextStyle(color:muted,fontSize:11))),SizedBox(height:8)])))),child:Text('Текст',style:TextStyle(color:muted,fontSize:10,fontWeight:FontWeight.w600))),
      ]),
      SizedBox(height:12),Row(children:[Glyph('music',color:muted,size:14),Expanded(child:StreamBuilder<double>(stream:audio.volumeStream,builder:(c,s)=>Slider(value:(s.data??.7).clamp(0,1).toDouble(),onChanged:(v)=>audio.setVolume(v),activeColor:teal,inactiveColor:line))),IconButton(tooltip:'Эквалайзер',onPressed:onEqualizer,icon:Glyph('eq',color:teal,size:18))]),
     ]);
    })),
   ])));
+  }
+ );
  }
 }
 
