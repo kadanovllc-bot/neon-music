@@ -688,7 +688,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
    final savedPath=_downloads[e.audioUrl];
    if(savedPath!=null){
-    if(await File(savedPath).exists())continue;
+    final savedFileExists=await File(savedPath).exists();
+    // File-system checks and preference writes yield to the event loop. The
+    // user may disable auto-download or unsubscribe while either is pending.
+    if(!mounted||!_auto||!_subscribed.contains(s.feedUrl))return;
+    if(savedFileExists)continue;
     // A file can disappear after restore (for example, storage cleanup).
     // Remove its stale index before attempting a fresh automatic download.
     _downloads.remove(e.audioUrl);
@@ -699,6 +703,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      debugPrint('Podcast stale download cleanup: $error');
      continue;
     }
+    if(!mounted||!_auto||!_subscribed.contains(s.feedUrl))return;
    }
    await _download(e,silent:true);
   }
