@@ -402,8 +402,16 @@ class _CameraStoryPageState extends State<CameraStoryPage> {
       if(cameras.isEmpty)throw CameraException('NoCamera','Камера не найдена');
       final selected=cameras.firstWhere((c)=>c.lensDirection==CameraLensDirection.back,orElse:()=>cameras.first);
       final prefs=await SharedPreferences.getInstance();
-    final savedPlayerVolume=prefs.getDouble('efir_player_volume_v1');
-    if(savedPlayerVolume!=null)await audio.setVolume(savedPlayerVolume.clamp(0.0,1.0).toDouble());
+      // Camera capture must remain available if the shared audio preference
+      // is malformed or the audio player rejects a volume update.
+      try{
+       final savedPlayerVolume=prefs.getDouble('efir_player_volume_v1');
+       if(savedPlayerVolume!=null&&savedPlayerVolume.isFinite){
+        await audio.setVolume(savedPlayerVolume.clamp(0.0,1.0).toDouble());
+       }else if(savedPlayerVolume!=null){
+        debugPrint('Camera audio volume restore skipped: invalid saved value');
+       }
+      }catch(error){debugPrint('Camera audio volume restore: $error');}
       final microphoneEnabled=prefs.getBool('efir_chat_global_microphone')??true;
       final controller=CameraController(selected,ResolutionPreset.high,enableAudio:microphoneEnabled);
       await controller.initialize();
