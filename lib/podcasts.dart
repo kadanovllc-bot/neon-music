@@ -108,6 +108,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  int _searchRevision=0;
  int _sleepTimerRevision=0;
  int _volumeRevision=0;
+ Future<void> _volumeSaveQueue=Future<void>.value();
  Timer? _sleepTimer; int? _sleepDeadlineMs; String _sleepLabel='Выкл.';
  @override void initState(){
   super.initState();
@@ -933,10 +934,19 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final previous=_player.volume;
   try{
    await _player.setVolume(value);
-   final prefs=await SharedPreferences.getInstance();
-   if(revision!=_volumeRevision)return;
-   final saved=await prefs.setDouble('efir_player_volume_v1',value);
-   if(!saved)throw StateError('Player volume preference was not saved');
+   // Serialize preference writes. A slower earlier slider event must never
+   // finish after, and overwrite, a newer volume choice.
+   final save=_volumeSaveQueue.then((_) async {
+    if(revision!=_volumeRevision)return;
+    final prefs=await SharedPreferences.getInstance();
+    if(revision!=_volumeRevision)return;
+    final saved=await prefs.setDouble('efir_player_volume_v1',value);
+    if(!saved)throw StateError('Player volume preference was not saved');
+   });
+   _volumeSaveQueue=save.catchError((Object error){
+    debugPrint('Podcast volume queue: $error');
+   });
+   await save;
   }catch(error){
    debugPrint('Podcast volume update: $error');
    // Do not roll back a newer slider movement if this write completed late.
