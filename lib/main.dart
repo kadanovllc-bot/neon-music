@@ -258,6 +258,10 @@ Future<void> main() async {
     await efirAudioPlayer.play();
    }
   }().catchError((e){debugPrint('Audio interruption handling failed: $e');}));
+ },onError:(Object error,StackTrace stack){
+  // Stream-level audio-session errors are separate from failures in the
+  // asynchronous event handler; contain both to protect app playback.
+  debugPrint('Audio interruption stream: $error');
  });
  efirAudioDevicesSubscription=audioSession.devicesStream.listen((devices){
   final outputs=devices.where((device)=>device.isOutput).toList();
@@ -296,6 +300,9 @@ Future<void> main() async {
     await efirAudioPlayer.pause();
    }
   }().catchError((e){debugPrint('Pause after audio output disconnect: $e');}));
+ },onError:(Object error,StackTrace stack){
+  // A plugin stream error must not escape the audio-session listener.
+  debugPrint('Audio output disconnect stream: $error');
  });
 
  try { final prefs=await SharedPreferences.getInstance(); final savedAvatar=prefs.getString('efir_profile_avatar_path'); efirProfileAvatar.value=(savedAvatar==null||savedAvatar.isEmpty||!File(savedAvatar).existsSync())?null:savedAvatar; applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; chatWallpaperPreset=prefs.getInt('efir_chat_wallpaper_preset')??0; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
