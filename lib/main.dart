@@ -872,6 +872,22 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      return [];
     }
    }
+   String? readLibraryString(String key){
+    try{return p.getString(key);}
+    catch(error){debugPrint('Library preference $key ignored: $error');return null;}
+   }
+   bool? readLibraryBool(String key){
+    try{return p.getBool(key);}
+    catch(error){debugPrint('Library preference $key ignored: $error');return null;}
+   }
+   int? readLibraryInt(String key){
+    try{return p.getInt(key);}
+    catch(error){debugPrint('Library preference $key ignored: $error');return null;}
+   }
+   double? readLibraryDouble(String key){
+    try{return p.getDouble(key);}
+    catch(error){debugPrint('Library preference $key ignored: $error');return null;}
+   }
    Future<bool> restoredFileExists(String path,String label) async {
     try{return await File(path).exists();}
     catch(error){
@@ -925,7 +941,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    // Retain an old library/queue, but never autoplay or seek to a stale
    // position after a long period without a saved playback update.
    final snapshotSavedAt=snapshot?['savedAtMs'] as int?;
-   final playbackSavedAt=snapshotSavedAt??p.getInt('efir_playback_saved_at_ms');
+   final playbackSavedAt=snapshotSavedAt??readLibraryInt('efir_playback_saved_at_ms');
    final restoreNowMs=DateTime.now().millisecondsSinceEpoch;
    final playbackStateIsFresh=playbackSavedAt!=null&&playbackSavedAt>0&&
     playbackSavedAt<=restoreNowMs+const Duration(minutes:5).inMilliseconds&&
@@ -938,7 +954,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    if(!mounted||restoreRevision!=efirPlaybackRestoreGuard.revision)return;
    tracks.addAll(paths.map((path)=>Track(path.split(Platform.pathSeparator).last,path)));
    // Restore the last saved queue order; retain any library files added later.
-   if(p.getBool('efir_music_remember_queue')??true){
+   if(readLibraryBool('efir_music_remember_queue')??true){
     final savedQueue=(snapshot?['queuePaths'] as List?)?.whereType<String>().toList()??readStringList('efir_music_queue_paths');
     if(savedQueue.isNotEmpty){
      final byPath={for(final track in tracks)track.path:track};
@@ -949,7 +965,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final availableTrackPaths=tracks.map((track)=>track.path).toSet();
    final restoredFavorites=readStringList('efir_favorites');
    favorites.addAll(restoredFavorites.where(availableTrackPaths.contains).toSet());
-   final savedArtwork=p.getString('efir_track_artwork_v1');
+   final savedArtwork=readLibraryString('efir_track_artwork_v1');
    if(savedArtwork!=null){
     try{
      final decoded=jsonDecode(savedArtwork);
@@ -968,7 +984,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      }
     }catch(error){debugPrint('Artwork restore: $error');}
    }
-   final savedGenres=p.getString('efir_track_genres_v1');
+   final savedGenres=readLibraryString('efir_track_genres_v1');
    if(savedGenres!=null){
     try{
      final decoded=jsonDecode(savedGenres);
@@ -983,7 +999,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      }
     }catch(error){debugPrint('Track genres restore: $error');}
    }
-   final savedPlaylists=p.getString('efir_playlists_v1');
+   final savedPlaylists=readLibraryString('efir_playlists_v1');
    if(savedPlaylists!=null){
     try{
      final decoded=jsonDecode(savedPlaylists);
@@ -1008,7 +1024,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    }
    final restoredHistory=readStringList('efir_recent_history');
    recentHistory.addAll(restoredHistory.where(availableTrackPaths.contains).toSet().take(100));
-   final statsRaw=p.getString('efir_listening_stats_v1');
+   final statsRaw=readLibraryString('efir_listening_stats_v1');
    if(statsRaw!=null){
     try{
      final decoded=jsonDecode(statsRaw);
@@ -1034,22 +1050,22 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      }
     }catch(error){debugPrint('Listening stats restore: $error');}
    }
-   shuffle=(snapshot?['shuffle'] as bool?)??p.getBool('efir_shuffle')??false;
-   final savedLoop=(snapshot?['loopMode'] as int?)??p.getInt('efir_loop_mode');
-   loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
+   shuffle=(snapshot?['shuffle'] as bool?)??readLibraryBool('efir_shuffle')??false;
+   final savedLoop=(snapshot?['loopMode'] as int?)??readLibraryInt('efir_loop_mode');
+   loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((readLibraryBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
    if(tracks.isNotEmpty){
-    final savedTrackPath=(snapshot?['currentTrackPath'] as String?)??p.getString('efir_current_track_path');
+    final savedTrackPath=(snapshot?['currentTrackPath'] as String?)??readLibraryString('efir_current_track_path');
     final pathIndex=savedTrackPath==null?-1:tracks.indexWhere((track)=>track.path==savedTrackPath);
-    current=pathIndex>=0?pathIndex:(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
+    current=pathIndex>=0?pathIndex:(readLibraryInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
     // Do not let a late disk restore replace playback started during startup.
-    if(mounted&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&p.getString('efir_last_audio_type_v1')!='podcast'){
+    if(mounted&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&readLibraryString('efir_last_audio_type_v1')!='podcast'){
      final artworkUri=await _efirDefaultArtworkUri();
      final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
      _restoreExpectedIndex=current;
      _restoreIndexTimer?.cancel();
      _restoreIndexTimer=Timer(const Duration(seconds:3),(){_restoreExpectedIndex=null;});
      try {
-      final savedPosition=Duration(milliseconds:playbackStateIsFresh?((snapshot?['positionMs'] as int?)??p.getInt('efir_position_ms')??0).clamp(0,1<<62):0);
+      final savedPosition=Duration(milliseconds:playbackStateIsFresh?((snapshot?['positionMs'] as int?)??readLibraryInt('efir_position_ms')??0).clamp(0,1<<62):0);
       await audio.setAudioSources(sources,initialIndex:current,initialPosition:savedPosition);
       // Some source files may have been replaced or shortened since the last
       // session. Clamp the restored seek to the prepared track's duration.
@@ -1071,7 +1087,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      // A malformed or out-of-range saved speed must not abort library
      // restoration or prevent the last track from resuming.
      try{
-      final savedSpeed=p.getDouble('efir_playback_speed')??1.0;
+      final savedSpeed=readLibraryDouble('efir_playback_speed')??1.0;
       if(savedSpeed.isFinite&&savedSpeed>=0.5&&savedSpeed<=3.0){
        await audio.setSpeed(savedSpeed);
       }else{
@@ -1079,7 +1095,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
       }
      }catch(error){debugPrint('Playback speed restore: $error');}
      if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
-     if(playbackStateIsFresh&&((snapshot?['wasPlaying'] as bool?)??p.getBool('efir_was_playing')??false)){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
+     if(playbackStateIsFresh&&((snapshot?['wasPlaying'] as bool?)??readLibraryBool('efir_was_playing')??false)){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
     }
    }
   } catch(e){debugPrint('Library restore: $e');}
