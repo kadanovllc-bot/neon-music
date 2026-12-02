@@ -174,7 +174,32 @@ Future<void> main() async {
  final audioSession=await AudioSession.instance;
  await audioSession.configure(const AudioSessionConfiguration.music());
  efirEqualizer=AndroidEqualizer();
- efirAudioPlayer=AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
+ // Use explicit interruption handling so per-service resume preferences are honored.
+ efirAudioPlayer=AudioPlayer(handleInterruptions:false,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
+ efirInterruptionSubscription=audioSession.interruptionEventStream.listen((event){
+  unawaited(() async {
+   final tag=efirAudioPlayer.sequenceState.currentSource?.tag;
+   final mediaId=tag is MediaItem?tag.id:null;
+   if(event.begin){
+    efirWasPlayingBeforeInterruption=efirAudioPlayer.playing;
+    efirInterruptedMediaId=mediaId;
+    if(efirWasPlayingBeforeInterruption)await efirAudioPlayer.pause();
+    return;
+   }
+   final shouldResume=efirWasPlayingBeforeInterruption;
+   final interruptedId=efirInterruptedMediaId;
+   efirWasPlayingBeforeInterruption=false;
+   efirInterruptedMediaId=null;
+   if(!shouldResume)return;
+   final currentTag=efirAudioPlayer.sequenceState.currentSource?.tag;
+   final currentId=currentTag is MediaItem?currentTag.id:null;
+   if(interruptedId!=null&&currentId!=interruptedId)return;
+   final prefs=await SharedPreferences.getInstance();
+   final isPodcast=currentTag is MediaItem&&currentTag.album=='Подкасты';
+   final key=isPodcast?'efir_podcasts_resume_after_calls':'efir_music_resume_after_calls';
+   if((prefs.getBool(key)??true)&&!efirAudioPlayer.playing)await efirAudioPlayer.play();
+  }().catchError((e){debugPrint('Audio interruption handling failed: $e');}));
+ });
  efirNoisyOutputSubscription=audioSession.becomingNoisyEventStream.listen((_) {
   unawaited(() async {
    final prefs=await SharedPreferences.getInstance();
@@ -2601,7 +2626,7 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
   super.initState();
   values=isMusic
    ?{'background_playback':true,'pause_on_disconnect':true,'resume_after_calls':true,'auto_next':true,'download_wifi_only':false,'normalize_volume':false,'remember_queue':true}
-   :{'background_playback':true,'pause_on_disconnect':true,'auto_next_episode':false,'download_wifi_only':true,'new_episode_alerts':true,'remember_position':true,'auto_remove_finished':false};
+   :{'background_playback':true,'pause_on_disconnect':true,'resume_after_calls':true,'auto_next_episode':false,'download_wifi_only':true,'new_episode_alerts':true,'remember_position':true,'auto_remove_finished':false};
   labels=isMusic
    ?{'background_playback':'Фоновое воспроизведение','pause_on_disconnect':'Ставить на паузу при отключении гарнитуры','resume_after_calls':'Возобновлять после звонка','auto_next':'Автоматически включать следующий трек','download_wifi_only':'Загружать только по Wi-Fi','normalize_volume':'Выравнивание громкости','remember_queue':'Запоминать очередь'}
    :{'background_playback':'Фоновое воспроизведение','pause_on_disconnect':'Ставить на паузу при отключении гарнитуры','resume_after_calls':'Возобновлять после звонка','auto_next_episode':'Автоматически включать следующий выпуск','download_wifi_only':'Загружать только по Wi-Fi','new_episode_alerts':'Уведомлять о новых выпусках','remember_position':'Запоминать позицию прослушивания','auto_remove_finished':'Удалять прослушанные выпуски'};
