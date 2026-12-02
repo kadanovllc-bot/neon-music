@@ -47,7 +47,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   super.initState();
   WidgetsBinding.instance.addObserver(this);
   _positionSubscription=_player.positionStream.listen((_) {if(_isPodcastSource)_schedulePlaybackSave();});
-  _playerStateSubscription=_player.playerStateStream.listen((_) {if(_isPodcastSource){if(_player.playing){_schedulePlaybackSave(delay:const Duration(milliseconds:250));}else{unawaited(_persistPlaybackState());}}});
+  _playerStateSubscription=_player.playerStateStream.listen((_) {if(_isPodcastSource){if(_player.playing){_schedulePlaybackSave(delay:const Duration(milliseconds:250));}else{unawaited(_persistPlaybackState());}if(mounted)setState((){});}});
   _restore();
  }
  @override void didChangeAppLifecycleState(AppLifecycleState state){
@@ -96,7 +96,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(last!=null){
     final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
     _playing=episode;
-    if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing){
+    if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing&&_player.sequenceState.currentSource==null){
     final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork));
     final local=_downloads[episode.audioUrl];
     if(local!=null&&File(local).existsSync()){
@@ -119,7 +119,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
   await p.setStringList('efir_podcast_playlist_v1',_playlist.map((e)=>jsonEncode(e.toJson())).toList());
   await p.setStringList('efir_podcast_bookmarks_v1',_bookmarks.map((e)=>jsonEncode(e)).toList());
-  await p.setBool('efir_podcast_auto_v1',_auto);await p.setBool('efir_podcast_wifi_v1',_wifi);await p.setBool('efir_podcast_skip_v1',_skipSilence);
+  await p.setBool('efir_podcast_auto_v1',_auto);await p.setBool('efir_podcast_wifi_v1',_wifi);await p.setBool('efir_podcast_skip_v1',_skipSilence);await p.setDouble('efir_podcast_speed_v1',_speed);
  }
  void _msg(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),behavior:SnackBarBehavior.floating));}
  Future<void> _searchShows([String? query]) async {
