@@ -244,7 +244,13 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
    final staleDownloads=_downloads.entries.where((entry)=>!File(entry.value).existsSync()).map((entry)=>entry.key).toList();
    for(final key in staleDownloads){_downloads.remove(key);}
-   if(staleDownloads.isNotEmpty)await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
+   if(staleDownloads.isNotEmpty){
+    // Cleanup is best-effort: a preferences write failure must not prevent
+    // subscriptions, playlists, bookmarks, and playback from being restored.
+    try{
+     await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
+    }catch(error){debugPrint('Podcast stale download cleanup save: $error');}
+   }
    _playlist.addAll(_decodePodcastRecords(
     p.getStringList('efir_podcast_playlist_v1')??[],
     PodcastEpisode.fromJson,'playlist',
