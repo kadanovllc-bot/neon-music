@@ -302,9 +302,11 @@ Future<void> main() async {
  unawaited(loadEfirRemoteConfig());
 }
 Future<void> loadEfirRemoteConfig() async {
- final prefs=await SharedPreferences.getInstance();
+ SharedPreferences? prefs;
+ HttpClient? client;
  try {
-  final client=HttpClient()..connectionTimeout=const Duration(seconds:4);
+  prefs=await SharedPreferences.getInstance();
+  client=HttpClient()..connectionTimeout=const Duration(seconds:4);
   final request=await client.getUrl(Uri.parse(efirRemoteConfigUrl));
   final response=await request.close().timeout(const Duration(seconds:5));
   if(response.statusCode==200){
@@ -315,12 +317,19 @@ Future<void> loadEfirRemoteConfig() async {
    if(!prefs.containsKey('editor_playlists') && data['showPlaylists'] is bool) showCatalogPlaylists=data['showPlaylists'];
    if(!prefs.containsKey('editor_local_music') && data['showLocalMusic'] is bool) showCatalogLocalMusic=data['showLocalMusic'];
   }
-  client.close(force:true);
- } catch(e){debugPrint('Эфир remote config: $e');}
- catalogHeroTitle=prefs.getString('editor_hero_title')??catalogHeroTitle;
- showCatalogGenres=prefs.getBool('editor_genres')??showCatalogGenres;
- showCatalogPlaylists=prefs.getBool('editor_playlists')??showCatalogPlaylists;
- showCatalogLocalMusic=prefs.getBool('editor_local_music')??showCatalogLocalMusic;
+ } catch(e){
+  debugPrint('Эфир remote config: $e');
+ } finally {
+  client?.close(force:true);
+ }
+ // Local creator settings remain authoritative even when the network is
+ // unavailable. A failed preferences initialization is contained above.
+ if(prefs!=null){
+  catalogHeroTitle=prefs.getString('editor_hero_title')??catalogHeroTitle;
+  showCatalogGenres=prefs.getBool('editor_genres')??showCatalogGenres;
+  showCatalogPlaylists=prefs.getBool('editor_playlists')??showCatalogPlaylists;
+  showCatalogLocalMusic=prefs.getBool('editor_local_music')??showCatalogLocalMusic;
+ }
  themeRevision.value++;
 }
 Future<void> saveEditorConfig() async {
