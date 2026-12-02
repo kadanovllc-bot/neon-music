@@ -590,7 +590,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  @override void initState(){
   super.initState();
   WidgetsBinding.instance.addObserver(this);
-  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null){current=i;_schedulePlaybackSave();if(mounted)setState((){});}});
+  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null){current=i;_playbackTouched=true;_schedulePlaybackSave();if(mounted)setState((){});}});
   _positionSubscription=audio.positionStream.listen((_)=>_schedulePlaybackSave());
   _playerStateSubscription=audio.playerStateStream.listen((_)=>_schedulePlaybackSave());
   unawaited(_restoreLibrary());
