@@ -1133,12 +1133,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }catch(err){
    _bookmarks.remove(bookmark);
    debugPrint('Podcast bookmark save: $err');
-   if(mounted)setState((){});
-   _msg('Не удалось сохранить закладку');
+   if(mounted){setState((){});_msg('Не удалось сохранить закладку');}
    return;
   }
-  if(mounted)setState((){});
-  _msg('Закладка сохранена');
+  if(mounted){setState((){});_msg('Закладка сохранена');}
  }
  Future<void> _speedDialog() async {
   final v=await showModalBottomSheet<double>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Скорость воспроизведения')),for(final n in [0.5,0.75,1.0,1.25,1.5,1.75,2.0,2.5,3.0])ListTile(title:Text(n.toString()+'x'),onTap:()=>Navigator.pop(c,n))])));
