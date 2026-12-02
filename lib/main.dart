@@ -24,6 +24,11 @@ import 'core/audio/playback_write_queue.dart';
 import 'music_catalog.dart';
 import 'core/audio/audio_genre_metadata.dart';
 
+bool _isEfirMusicMediaItem(Object? value) {
+ if(value is! MediaItem)return false;
+ return value.extras?['efir_source']=='music'||value.album=='Эфир';
+}
+
 final GlobalKey<NavigatorState> efirNavigatorKey = GlobalKey<NavigatorState>();
 const FlutterSecureStorage efirSecureStorage = FlutterSecureStorage();
 final LocalAuthentication efirLocalAuth = LocalAuthentication();
@@ -717,7 +722,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  StreamSubscription<LoopMode>? _loopModeSubscription;
  bool _playbackTouched=false;
  int? _restoreExpectedIndex;
- bool get _isMusicSource { final tag=audio.sequenceState.currentSource?.tag; return tag is MediaItem && tag.album=='Эфир'; }
+ bool get _isMusicSource { final tag=audio.sequenceState.currentSource?.tag; return _isEfirMusicMediaItem(tag); }
  Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
  @override void initState(){
   super.initState();
@@ -830,7 +835,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     // Do not let a late disk restore replace playback started during startup.
     if(mounted&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&p.getString('efir_last_audio_type_v1')!='podcast'){
      final artworkUri=await _efirDefaultArtworkUri();
-     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri))).toList();
+     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
      _restoreExpectedIndex=current;
      _restoreIndexTimer?.cancel();
      _restoreIndexTimer=Timer(const Duration(seconds:3),(){_restoreExpectedIndex=null;});
@@ -906,7 +911,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    // identity supplied by the active MediaItem, then resolve its index in the
    // restored queue by path on the next launch.
    final currentTag=audio.sequenceState.currentSource?.tag;
-   final currentPath=currentTag is MediaItem&&currentTag.album=='Эфир'
+   final currentPath=_isEfirMusicMediaItem(currentTag)
     ?currentTag.id
     :(active?.path??'');
    final index=currentPath.isEmpty?current:trackPaths.indexOf(currentPath);
@@ -919,7 +924,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final queuePaths=audio.sequenceState.sequence
     .map((source)=>source.tag)
     .whereType<MediaItem>()
-    .where((item)=>item.album=='Эфир')
+    .where(_isEfirMusicMediaItem)
     .map((item)=>item.id)
     .where((path)=>trackPaths.contains(path))
     .toSet()
@@ -1043,7 +1048,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();_playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);_recordTrackPlay(path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
   try {
    final artworkUri=await _efirDefaultArtworkUri();
-   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri))).toList();
+   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
    if(audio.playing)await audio.pause();
    await audio.setAudioSources(sources,initialIndex:current,preload:true);
    await _persistPlaybackState();
@@ -1135,7 +1140,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   current=nextIndex;
   try{
    final artworkUri=await _efirDefaultArtworkUri();
-   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri))).toList();
+   final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
    await audio.setAudioSources(sources,initialIndex:current,initialPosition:nextPosition,preload:true);
    await audio.setShuffleModeEnabled(shuffle);
    await audio.setLoopMode(loop);
@@ -1455,7 +1460,7 @@ class _QueuePageState extends State<QueuePage>{
   initialData:widget.audio.sequenceState,
   builder:(context,snapshot){
    final tag=snapshot.data?.currentSource?.tag;
-   final activePath=tag is MediaItem&&tag.album=='Эфир'?tag.id:null;
+   final activePath=_isEfirMusicMediaItem(tag)?(tag as MediaItem).id:null;
    final liveIndex=activePath==null?widget.currentIndex:items.indexWhere((track)=>track.path==activePath);
    return Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Очередь воспроизведения',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),actions:[IconButton(onPressed:widget.onAdd,icon:Glyph('plus',color:teal,size:18))]),body:items.isEmpty?Center(child:Text('Очередь пуста',style:TextStyle(color:muted,fontSize:11))):ReorderableListView.builder(padding:EdgeInsets.fromLTRB(14,8,14,20),itemCount:items.length,onReorder:_reorder,itemBuilder:(context,index){
     final track=items[index];final isCurrent=liveIndex>=0&&liveIndex<items.length&&index==liveIndex;
