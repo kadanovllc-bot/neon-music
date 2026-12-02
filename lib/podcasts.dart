@@ -614,7 +614,16 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  void _msg(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),behavior:SnackBarBehavior.floating));}
  Future<void> _searchShows([String? query]) async {
-  final q=(query??_search.text).trim();if(q.isEmpty)return;
+  final q=(query??_search.text).trim();
+  if(q.isEmpty){
+   // Clearing the search field must invalidate and close an in-flight request;
+   // otherwise its late response can repopulate results after the user cleared it.
+   ++_searchRevision;
+   _searchClient?.close(force:true);
+   _searchClient=null;
+   if(mounted)setState(()=>_loading=false);
+   return;
+  }
   final requestId=++_searchRevision;
   // A newer query supersedes the previous network request, rather than only
   // ignoring its eventual result after the full response has downloaded.
