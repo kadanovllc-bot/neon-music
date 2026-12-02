@@ -1055,7 +1055,16 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      // own file. A concurrent operation may already have adopted that path.
      if(_downloads[e.audioUrl]==completedFile!.path){
       _downloads.remove(e.audioUrl);
-      try{if(await completedFile!.exists())await completedFile!.delete();}catch(cleanupError){
+      try{
+       final fileStillExists=await completedFile!.exists();
+       // File I/O yields to other downloads. Re-check ownership immediately
+       // before deletion in case a concurrent save adopted this same path.
+       if(fileStillExists&&_downloads[e.audioUrl]!=completedFile!.path){
+        await completedFile!.delete();
+       }else if(fileStillExists){
+        debugPrint('Podcast completed download cleanup skipped: file was adopted by another operation');
+       }
+      }catch(cleanupError){
        debugPrint('Podcast completed download cleanup: $cleanupError');
       }
      }else{
