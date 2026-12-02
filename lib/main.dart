@@ -712,7 +712,7 @@ class _EfirHomeState extends State<EfirHome>{
   final pages=<Widget>[
    CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
    PodcastsPage(onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),ShortsPage(),ChatsPage(),
-   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onServiceSettings:()=>open(const EfirServiceSettingsHubPage()),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
+   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onServiceSettings:()=>open(const EfirServiceSettingsHubPage()),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirWorkspaceHubPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
   return Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
@@ -2535,6 +2535,343 @@ class EfirWalletPage extends StatelessWidget{
   actions:[TextButton(onPressed:()=>Navigator.pop(c),child:Text('Понятно',style:TextStyle(color:teal)))],
  ));
 }
+
+class EfirWorkspaceHubPage extends StatelessWidget {
+  const EfirWorkspaceHubPage({super.key});
+
+  Widget _workspaceTile(
+    BuildContext context, {
+    required String icon,
+    required String title,
+    required String subtitle,
+    required String status,
+    required VoidCallback onTap,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: CardSurface(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: teal.withOpacity(.10),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Center(child: Glyph(icon, color: teal, size: 20)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(
+                  color: ink, fontSize: 12, fontWeight: FontWeight.w700,
+                )),
+                const SizedBox(height: 4),
+                Text(subtitle, style: TextStyle(
+                  color: muted, fontSize: 9, height: 1.35,
+                )),
+                const SizedBox(height: 6),
+                Text(status, style: TextStyle(
+                  color: teal, fontSize: 8, fontWeight: FontWeight.w700,
+                )),
+              ],
+            )),
+            Glyph('chevron', color: muted, size: 14),
+          ]),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      leading: IconButton(
+        onPressed: () => Navigator.pop(context),
+        icon: Glyph('back', size: 18),
+      ),
+      title: Text('Рабочие пространства', style: TextStyle(
+        color: ink, fontSize: 15, fontWeight: FontWeight.w700,
+      )),
+    ),
+    body: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        Text(
+          'Раздельные кабинеты для личных публикаций и работы организации.',
+          style: TextStyle(color: muted, fontSize: 10, height: 1.45),
+        ),
+        const SizedBox(height: 16),
+        Section('ЛИЧНОЕ ТВОРЧЕСТВО'),
+        _workspaceTile(
+          context,
+          icon: 'compose',
+          title: 'Кабинет автора',
+          subtitle: 'Музыка, подкасты, Shorts, публикации и черновики.',
+          status: 'Локальная подготовка материалов доступна',
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => const EfirStudioPage(),
+          )),
+        ),
+        const SizedBox(height: 8),
+        Section('ДЛЯ ОРГАНИЗАЦИЙ'),
+        _workspaceTile(
+          context,
+          icon: 'briefcase',
+          title: 'Кабинет компании',
+          subtitle: 'Профиль организации, сотрудники, кампании и документы.',
+          status: 'Подготовка локальных черновиков',
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => const EfirBusinessWorkspacePage(),
+          )),
+        ),
+        const SizedBox(height: 8),
+        CardSurface(padding: const EdgeInsets.all(13), child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Glyph('lock', color: muted, size: 16),
+            const SizedBox(width: 9),
+            Expanded(child: Text(
+              'Права доступа к рабочим пространствам должны подтверждаться сервером. '
+              'Назначение ролей и доступ к финансовым операциям пока не включены.',
+              style: TextStyle(color: muted, fontSize: 9, height: 1.45),
+            )),
+          ],
+        )),
+      ],
+    ),
+  );
+}
+
+class EfirBusinessWorkspacePage extends StatefulWidget {
+  const EfirBusinessWorkspacePage({super.key});
+
+  @override
+  State<EfirBusinessWorkspacePage> createState() =>
+      _EfirBusinessWorkspacePageState();
+}
+
+class _EfirBusinessWorkspacePageState
+    extends State<EfirBusinessWorkspacePage> {
+  static const _storageKey = 'efir_business_workspace_drafts_v1';
+  final _companyName = TextEditingController();
+  final _description = TextEditingController();
+  final _campaignName = TextEditingController();
+  final _campaignGoal = TextEditingController();
+  final List<Map<String, dynamic>> _drafts = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDrafts();
+  }
+
+  @override
+  void dispose() {
+    _companyName.dispose();
+    _description.dispose();
+    _campaignName.dispose();
+    _campaignGoal.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadDrafts() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_storageKey);
+      if (raw != null) {
+        final decoded = jsonDecode(raw) as List;
+        _drafts.addAll(decoded.map(
+          (entry) => Map<String, dynamic>.from(entry as Map),
+        ));
+      }
+      _companyName.text = prefs.getString('efir_business_name') ?? '';
+      _description.text = prefs.getString('efir_business_description') ?? '';
+    } catch (error) {
+      debugPrint('Business workspace restore failed: $error');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _saveCompany() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('efir_business_name', _companyName.text.trim());
+    await prefs.setString(
+      'efir_business_description', _description.text.trim(),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Черновик профиля компании сохранён на устройстве'),
+    ));
+  }
+
+  Future<void> _createCampaign() async {
+    _campaignName.clear();
+    _campaignGoal.clear();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: surface,
+        title: Text('Новая кампания', style: TextStyle(
+          color: ink, fontSize: 14, fontWeight: FontWeight.w700,
+        )),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _campaignName,
+              style: TextStyle(color: ink, fontSize: 11),
+              decoration: const InputDecoration(labelText: 'Название кампании'),
+            ),
+            TextField(
+              controller: _campaignGoal,
+              maxLines: 3,
+              style: TextStyle(color: ink, fontSize: 11),
+              decoration: const InputDecoration(labelText: 'Цель и описание'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text('Отмена', style: TextStyle(color: muted)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text('Сохранить', style: TextStyle(color: teal)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || _campaignName.text.trim().isEmpty) return;
+    _drafts.insert(0, {
+      'title': _campaignName.text.trim(),
+      'goal': _campaignGoal.text.trim(),
+      'createdAt': DateTime.now().toIso8601String(),
+      'status': 'Черновик',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_storageKey, jsonEncode(_drafts));
+    if (mounted) setState(() {});
+  }
+
+  Widget _sectionCard(String title, String subtitle, Widget child) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: CardSurface(padding: const EdgeInsets.all(13), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: TextStyle(
+              color: ink, fontSize: 11, fontWeight: FontWeight.w700,
+            )),
+            const SizedBox(height: 4),
+            Text(subtitle, style: TextStyle(
+              color: muted, fontSize: 9, height: 1.35,
+            )),
+            const SizedBox(height: 10),
+            child,
+          ],
+        )),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      leading: IconButton(
+        onPressed: () => Navigator.pop(context),
+        icon: Glyph('back', size: 18),
+      ),
+      title: Text('Кабинет компании', style: TextStyle(
+        color: ink, fontSize: 15, fontWeight: FontWeight.w700,
+      )),
+    ),
+    body: _loading
+      ? Center(child: CircularProgressIndicator(color: teal))
+      : ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          _sectionCard(
+            'ПРОФИЛЬ ОРГАНИЗАЦИИ',
+            'Черновик сведений о компании хранится только на этом устройстве.',
+            Column(children: [
+              TextField(
+                controller: _companyName,
+                style: TextStyle(color: ink, fontSize: 11),
+                decoration: const InputDecoration(labelText: 'Название компании'),
+              ),
+              TextField(
+                controller: _description,
+                maxLines: 3,
+                style: TextStyle(color: ink, fontSize: 11),
+                decoration: const InputDecoration(labelText: 'Описание деятельности'),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _saveCompany,
+                  child: Text('Сохранить черновик', style: TextStyle(color: teal)),
+                ),
+              ),
+            ]),
+          ),
+          _sectionCard(
+            'КОМАНДА И ДОСТУПЫ',
+            'Приглашения сотрудников и назначение полномочий появятся после подключения авторизации и серверной модели ролей.',
+            Row(children: [
+              Glyph('group', color: muted, size: 17),
+              const SizedBox(width: 8),
+              Expanded(child: Text(
+                'Управление участниками пока недоступно',
+                style: TextStyle(color: muted, fontSize: 9),
+              )),
+            ]),
+          ),
+          _sectionCard(
+            'РЕКЛАМНЫЕ КАМПАНИИ',
+            'Подготовьте описание кампании. Создание заявки не запускает рекламу и не списывает деньги.',
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              OutlinedButton.icon(
+                onPressed: _createCampaign,
+                icon: Glyph('plus', color: teal, size: 15),
+                label: Text('Создать черновик кампании', style: TextStyle(
+                  color: teal, fontSize: 10,
+                )),
+              ),
+              const SizedBox(height: 6),
+              if (_drafts.isEmpty)
+                Text('Черновиков пока нет.', style: TextStyle(
+                  color: muted, fontSize: 9,
+                )),
+              ..._drafts.map((draft) => ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Glyph('compose', color: teal, size: 16),
+                title: Text(
+                  (draft['title'] ?? 'Без названия').toString(),
+                  style: TextStyle(color: ink, fontSize: 10),
+                ),
+                subtitle: Text('Черновик · не опубликовано', style: TextStyle(
+                  color: muted, fontSize: 9,
+                )),
+              )),
+            ]),
+          ),
+        ],
+      ),
+  );
+}
+
 class EfirStudioPage extends StatefulWidget{
  const EfirStudioPage({super.key});
  @override State<EfirStudioPage> createState()=>_EfirStudioPageState();
