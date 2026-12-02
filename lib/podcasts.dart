@@ -579,9 +579,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  Future<void> _expireSleepTimer() async {
   _sleepTimer?.cancel();_sleepTimer=null;_sleepDeadlineMs=null;_sleepLabel='Выкл.';
-  final prefs=await SharedPreferences.getInstance();
-  await prefs.remove('efir_podcast_sleep_deadline_ms_v1');
-  if(_isPodcastSource&&_player.playing)await _player.pause();
+  // Expiry must stop audio even if preference storage is temporarily unavailable.
+  try{
+   if(_isPodcastSource&&_player.playing)await _player.pause();
+  }catch(error){debugPrint('Podcast sleep timer pause: $error');}
+  try{
+   final prefs=await SharedPreferences.getInstance();
+   await prefs.remove('efir_podcast_sleep_deadline_ms_v1');
+  }catch(error){debugPrint('Podcast sleep timer cleanup: $error');}
   if(mounted)setState((){});
  }
  Future<void> _checkSleepDeadline() async {
