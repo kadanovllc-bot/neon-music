@@ -58,9 +58,32 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _playerStateSubscription=_player.playerStateStream.listen((_) {if(_isPodcastSource){if(_player.playing){_schedulePlaybackSave(delay:const Duration(milliseconds:250));}else{unawaited(_persistPlaybackState());}if(mounted)setState((){});}});
   // Sync the visible episode with Android notification and headset skip actions.
   _indexSubscription=_player.currentIndexStream.listen((index){
-   if(!_isPodcastSource||index==null||index<0||index>=_activeQueue.length)return;
-   final episode=_activeQueue[index];
-   if(_playing?.audioUrl==episode.audioUrl)return;
+   if(!_isPodcastSource)return;
+   // Prefer the MediaItem currently published by the shared player. This
+   // remains reliable after process restore, when _activeQueue may not yet
+   // have been reconstructed, and when Android transport controls move the
+   // player independently of the podcast screen.
+   final tag=_player.sequenceState.currentSource?.tag;
+   final media=tag is MediaItem?tag:null;
+   PodcastEpisode? episode;
+   if(media!=null){
+    for(final candidate in _activeQueue){
+     if(candidate.audioUrl==media.id||candidate.guid==media.id){episode=candidate;break;}
+    }
+    episode??=_playing!=null&&(_playing!.audioUrl==media.id||_playing!.guid==media.id)?_playing:null;
+    episode??=PodcastEpisode(
+     title:media.title,
+     audioUrl:media.id,
+     date:'',
+     description:'',
+     guid:media.id,
+     showTitle:media.artist??'Подкаст',
+     artwork:media.artUri?.toString()??'',
+    );
+   }else if(index!=null&&index>=0&&index<_activeQueue.length){
+    episode=_activeQueue[index];
+   }
+   if(episode==null||_playing?.audioUrl==episode.audioUrl)return;
    _playing=episode;
    unawaited(_persistPlaybackState());
    if(mounted)setState((){});
