@@ -1024,7 +1024,16 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
      await audio.setLoopMode(loop);
      if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
-     await audio.setSpeed(p.getDouble('efir_playback_speed')??1.0);
+     // A malformed or out-of-range saved speed must not abort library
+     // restoration or prevent the last track from resuming.
+     try{
+      final savedSpeed=p.getDouble('efir_playback_speed')??1.0;
+      if(savedSpeed.isFinite&&savedSpeed>=0.5&&savedSpeed<=3.0){
+       await audio.setSpeed(savedSpeed);
+      }else{
+       debugPrint('Playback speed restore skipped: invalid saved value');
+      }
+     }catch(error){debugPrint('Playback speed restore: $error');}
      if(_playbackTouched||!_isMusicSource||!efirPlaybackRestoreGuard.canApply(restoreRevision))return;
      if(playbackStateIsFresh&&((snapshot?['wasPlaying'] as bool?)??p.getBool('efir_was_playing')??false)){unawaited(audio.play().catchError((e){debugPrint('Resume playback: $e');}));}
     }
