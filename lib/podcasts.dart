@@ -647,6 +647,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _refreshing=true;
   try{
    for(final s in List<PodcastShow>.from(_shows)){
+    // Do not start another RSS request if the page was closed during a
+    // previous feed refresh or its automatic download.
+    if(!mounted)return;
     if(!_subscribed.contains(s.feedUrl))continue;
     try{
      final episodes=await _loadFeed(s);
