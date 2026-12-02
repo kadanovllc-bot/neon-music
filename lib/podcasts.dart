@@ -923,7 +923,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(!saved){
     if(completedFile!=null){
      if(_downloads[e.audioUrl]==completedFile!.path)_downloads.remove(e.audioUrl);
-     try{if(await completedFile!.exists())await completedFile!.delete();}catch(_){}
+     try{if(await completedFile!.exists())await completedFile!.delete();}catch(cleanupError){
+      debugPrint('Podcast completed download cleanup: $cleanupError');
+     }
     }
     if(partial!=null){
      try{if(await partial.exists())await partial.delete();}catch(cleanupError){
