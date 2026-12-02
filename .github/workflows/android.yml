@@ -330,7 +330,8 @@ jobs:
 
   apk:
     needs: prepare
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'release')
+    # APK releases are manual only; pushes run analysis/tests without producing a release artifact.
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
