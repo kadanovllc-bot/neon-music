@@ -972,7 +972,29 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }catch(e){debugPrint('Playback toggle error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ошибка управления плеером: $e')));}
   if(mounted)setState((){});
  }
- Future<void> skip(int d)=>tracks.isEmpty?Future<void>.value():play(current+d);
+ Future<void> skip(int d) async {
+  if(tracks.isEmpty||d==0)return;
+  // Keep the existing MediaSession queue intact. Android Bluetooth/headset
+  // transport buttons and the in-app controls must advance the same sequence,
+  // preserving shuffle, repeat and the current playback position semantics.
+  if(_isMusicSource&&audio.sequenceState.sequence.isNotEmpty&&d.abs()==1){
+   efirPlaybackRestoreGuard.markUserInteraction();
+   _playbackTouched=true;
+   try{
+    if(d>0){
+     await audio.seekToNext();
+    }else{
+     await audio.seekToPrevious();
+    }
+    _schedulePlaybackSave();
+   }catch(e){
+    debugPrint('Media skip failed: $e');
+   }
+   if(mounted)setState((){});
+   return;
+  }
+  await play(current+d);
+ }
  Future<void> replaceQueue(List<Track> next) async {
   if(next.isEmpty)return;
   final wasPlaying=audio.playing, position=audio.position, activePath=active?.path;
