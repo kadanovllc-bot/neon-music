@@ -12,6 +12,17 @@ on:
       - 'EFIR_restored_source.zip'
       - '.github/workflows/android.yml'
       - '!**/*.md'
+  pull_request:
+    branches: [feature/efir-platform-foundation]
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'shorebird.yaml'
+      - 'EFIR_restored_source.zip'
+      - '.github/workflows/android.yml'
+      - '!**/*.md'
   workflow_dispatch:
     inputs:
       operation:
@@ -67,6 +78,7 @@ jobs:
           mkdir -p project/lib/core project/test
           if [ -d lib/core ]; then cp -R lib/core/. project/lib/core/; fi
           if [ -f test/efir_access_test.dart ]; then cp test/efir_access_test.dart project/test/efir_access_test.dart; fi
+          if [ -f test/playback_write_queue_test.dart ]; then cp test/playback_write_queue_test.dart project/test/playback_write_queue_test.dart; fi
           cp pubspec.yaml project/pubspec.yaml
           cp shorebird.yaml project/shorebird.yaml
           test -f project/lib/main.dart
@@ -202,6 +214,7 @@ jobs:
             exit "$analyze_status"
           fi
           flutter test test/efir_access_test.dart --no-pub
+          flutter test test/playback_write_queue_test.dart --no-pub
           # Compile Android in CI without publishing an installable release artifact.
           # This validates the generated manifest, Activity base class and audio_service plugin wiring.
           flutter build apk --debug --no-pub

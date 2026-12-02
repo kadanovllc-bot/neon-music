@@ -108,8 +108,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    // Do not let an asynchronous restore overwrite playback started by the user.
    if(last!=null&&!_playbackTouched&&_playing==null&&_player.sequenceState.currentSource==null){
     final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
-    _playing=episode;
+    // A saved podcast episode is not the active item when the last session
+    // belonged to music. Keep the podcast UI aligned with the shared player.
     if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing){
+    _playing=episode;
     final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork));
     final local=_downloads[episode.audioUrl];
     if(local!=null&&File(local).existsSync()){
