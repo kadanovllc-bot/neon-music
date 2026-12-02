@@ -1043,9 +1043,19 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
  }
  Future<void> _checkSleepDeadline() async {
-  final deadline=_sleepDeadlineMs;
-  if(deadline!=null&&DateTime.now().millisecondsSinceEpoch>=deadline){await _expireSleepTimer(expectedRevision:_sleepTimerRevision);}
-  else if(deadline!=null&&mounted){_armSleepTimer();setState((){});}
+  try{
+   final deadline=_sleepDeadlineMs;
+   if(deadline!=null&&DateTime.now().millisecondsSinceEpoch>=deadline){
+    await _expireSleepTimer(expectedRevision:_sleepTimerRevision);
+   }else if(deadline!=null&&mounted){
+    _armSleepTimer();
+    setState((){});
+   }
+  }catch(error){
+   // Lifecycle resume invokes this method without awaiting it. Contain any
+   // unexpected storage/timer failure rather than leaking an async exception.
+   debugPrint('Podcast sleep deadline check: $error');
+  }
  }
  Future<void> _sleepDialog() async {
   final n=await showModalBottomSheet<int>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Таймер сна')),for(final m in [15,30,45,60,90])ListTile(title:Text('$m минут'),onTap:()=>Navigator.pop(c,m)),ListTile(title:const Text('Отключить'),onTap:()=>Navigator.pop(c,0))])));
