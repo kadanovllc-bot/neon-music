@@ -1210,6 +1210,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }catch(err){
    _bookmarks.remove(bookmark);
    debugPrint('Podcast bookmark save: $err');
+   // A later concurrent save may already have captured this bookmark before
+   // the failed write rolled it back. Queue a fresh snapshot without it.
+   try{await _save();}catch(rollbackError){
+    debugPrint('Podcast bookmark rollback persistence: $rollbackError');
+   }
    if(mounted){setState((){});_msg('Не удалось сохранить закладку');}
    return;
   }
