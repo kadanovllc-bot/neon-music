@@ -359,9 +359,28 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(mounted)setState((){});
  }
  Future<void> _subscribe(PodcastShow s) async {
-  if(_subscribed.contains(s.feedUrl)){_shows.removeWhere((x)=>x.feedUrl==s.feedUrl);_subscribed.remove(s.feedUrl);_msg('Подписка отменена');}
-  else{_shows.insert(0,s);_subscribed.add(s.feedUrl);_msg('Подписка оформлена');}
-  await _save();if(mounted)setState((){});if(_auto)unawaited(_refresh());
+  final wasSubscribed=_subscribed.contains(s.feedUrl);
+  final previousIndex=_shows.indexWhere((x)=>x.feedUrl==s.feedUrl);
+  if(wasSubscribed){_shows.removeWhere((x)=>x.feedUrl==s.feedUrl);_subscribed.remove(s.feedUrl);}
+  else{_shows.insert(0,s);_subscribed.add(s.feedUrl);}
+  try{
+   await _save();
+  }catch(err){
+   if(wasSubscribed){
+    _subscribed.add(s.feedUrl);
+    if(previousIndex>=0&&previousIndex<=_shows.length){_shows.insert(previousIndex,s);}else{_shows.add(s);}
+   }else{
+    _shows.removeWhere((x)=>x.feedUrl==s.feedUrl);
+    _subscribed.remove(s.feedUrl);
+   }
+   debugPrint('Podcast subscription save: $err');
+   if(mounted)setState((){});
+   _msg('Не удалось сохранить изменение подписки');
+   return;
+  }
+  if(mounted)setState((){});
+  _msg(wasSubscribed?'Подписка отменена':'Подписка оформлена');
+  if(_auto)unawaited(_refresh());
  }
  Future<void> _refresh() async {
   if(_refreshing||_shows.isEmpty)return;
