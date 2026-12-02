@@ -1340,6 +1340,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     _schedulePlaybackSave();
    }catch(e){
     debugPrint('Media skip failed: $e');
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось переключить трек: $e')));
    }
    if(mounted)setState((){});
    return;
