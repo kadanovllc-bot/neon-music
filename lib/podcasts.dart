@@ -1106,9 +1106,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final deadline=_sleepDeadlineMs;
   if(deadline==null){_sleepLabel='Выкл.';return;}
   final remaining=deadline-DateTime.now().millisecondsSinceEpoch;
-  if(remaining<=0){unawaited(_expireSleepTimer(expectedRevision:revision));return;}
+  if(remaining<=0){unawaited(_expireSleepTimer(expectedRevision:revision).catchError((Object error,StackTrace stack){debugPrint('Podcast sleep timer expiry task: $error');}));return;}
   _sleepLabel='${(remaining/60000).ceil()} мин';
-  _sleepTimer=Timer(Duration(milliseconds:remaining),()=>unawaited(_expireSleepTimer(expectedRevision:revision)));
+  _sleepTimer=Timer(Duration(milliseconds:remaining),()=>unawaited(_expireSleepTimer(expectedRevision:revision).catchError((Object error,StackTrace stack){debugPrint('Podcast sleep timer expiry task: $error');})));
  }
  Future<void> _expireSleepTimer({int? expectedRevision}) async {
   if(expectedRevision!=null&&expectedRevision!=_sleepTimerRevision)return;
@@ -1125,7 +1125,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _sleepDeadlineMs=expiredDeadline;
    _sleepLabel='Повтор';
    final retryRevision=++_sleepTimerRevision;
-   _sleepTimer=Timer(const Duration(seconds:5),()=>unawaited(_expireSleepTimer(expectedRevision:retryRevision)));
+   _sleepTimer=Timer(const Duration(seconds:5),()=>unawaited(_expireSleepTimer(expectedRevision:retryRevision).catchError((Object error,StackTrace stack){debugPrint('Podcast sleep timer retry task: $error');})));
    if(mounted)setState((){});
    return;
   }
@@ -1143,7 +1143,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    // never route this retry through expiry again, as a new episode may start.
    final retryRevision=++_sleepTimerRevision;
    _sleepLabel='Очистка';
-   _sleepTimer=Timer(const Duration(seconds:5),()=>unawaited(_retryExpiredSleepTimerCleanup(retryRevision)));
+   _sleepTimer=Timer(const Duration(seconds:5),()=>unawaited(_retryExpiredSleepTimerCleanup(retryRevision).catchError((Object error,StackTrace stack){debugPrint('Podcast sleep timer cleanup task: $error');})));
   }
   if(mounted)setState((){});
  }
