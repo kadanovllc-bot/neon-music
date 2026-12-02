@@ -1253,8 +1253,17 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    await audio.setAudioSources(sources,initialIndex:current,preload:true);
    // Podcasts share the process-wide AudioPlayer, so restore the music
    // service's own speed whenever music takes ownership of the player.
-   final musicPrefs=await SharedPreferences.getInstance();
-   await audio.setSpeed((musicPrefs.getDouble('efir_playback_speed')??1.0).clamp(0.5,3.0).toDouble());
+   // Queue edits can happen after switching from podcasts; restore a
+   // valid music speed without letting optional state block queue updates.
+   try{
+    final musicPrefs=await SharedPreferences.getInstance();
+    final savedSpeed=musicPrefs.getDouble('efir_playback_speed')??1.0;
+    if(savedSpeed.isFinite&&savedSpeed>=0.5&&savedSpeed<=3.0){
+     await audio.setSpeed(savedSpeed);
+    }else{
+     debugPrint('Music queue speed restore skipped: invalid saved value');
+    }
+   }catch(error){debugPrint('Music queue speed restore: $error');}
    await _persistPlaybackState();
    await audio.setShuffleModeEnabled(shuffle);
    await audio.setLoopMode(loop);
