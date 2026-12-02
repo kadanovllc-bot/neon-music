@@ -584,19 +584,22 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  Timer? _persistTimer;
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<Duration>? _positionSubscription;
+ StreamSubscription<PlayerState>? _playerStateSubscription;
+ bool _playbackTouched=false;
  Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
  @override void initState(){
   super.initState();
   WidgetsBinding.instance.addObserver(this);
   _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null){current=i;_schedulePlaybackSave();if(mounted)setState((){});}});
   _positionSubscription=audio.positionStream.listen((_)=>_schedulePlaybackSave());
+  _playerStateSubscription=audio.playerStateStream.listen((_)=>_schedulePlaybackSave());
   unawaited(_restoreLibrary());
  }
  @override void dispose(){
   WidgetsBinding.instance.removeObserver(this);
   _persistTimer?.cancel();
   unawaited(_persistPlaybackState());
-  _indexSubscription?.cancel();_positionSubscription?.cancel();
+  _indexSubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();
   // Keep the process-wide player alive for background playback.
   super.dispose();
  }
@@ -620,7 +623,8 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    shuffle=p.getBool('efir_shuffle')??false;
    final savedLoop=p.getInt('efir_loop_mode');
    loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
-   if(tracks.isNotEmpty){
+   // Do not let a late disk restore replace playback started during startup.
+   if(tracks.isNotEmpty&&mounted&&!_playbackTouched){
     current=(p.getInt('efir_current_index')??0).clamp(0,tracks.length-1).toInt();
     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
     await audio.setAudioSources(sources,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
@@ -690,7 +694,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }
  }
  Future<void> play(int i) async {
-  if(tracks.isEmpty)return; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
+  if(tracks.isEmpty)return; _playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
   try {
    final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
    await audio.setAudioSources(sources,initialIndex:current,preload:true);
@@ -702,6 +706,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   if(mounted)setState((){});
  }
  Future<void> toggle() async {
+  _playbackTouched=true;
   if(active==null){await add();return;}
   try{
    if(audio.playing){await audio.pause();}
