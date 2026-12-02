@@ -30,6 +30,8 @@ final LocalAuthentication efirLocalAuth = LocalAuthentication();
 final ValueNotifier<bool> efirAppLockState = ValueNotifier<bool>(false);
 bool efirBiometricInProgress = false;
 StreamSubscription<void>? efirNoisyOutputSubscription;
+StreamSubscription<Set<AudioDevice>>? efirAudioDevicesSubscription;
+final ValueNotifier<String> efirAudioOutputStatus=ValueNotifier<String>('Определяем аудиовыход…');
 StreamSubscription<AudioInterruptionEvent>? efirInterruptionSubscription;
 bool efirWasPlayingBeforeInterruption=false;
 bool efirWasDuckedBeforeInterruption=false;
@@ -226,6 +228,20 @@ Future<void> main() async {
    if((prefs.getBool(key)??true)&&!efirAudioPlayer.playing)await efirAudioPlayer.play();
   }().catchError((e){debugPrint('Audio interruption handling failed: $e');}));
  });
+ efirAudioDevicesSubscription=audioSession.devicesStream.listen((devices){
+  final outputs=devices.where((device)=>device.isOutput).toList();
+  final labels=outputs.map((device){
+   switch(device.type.name){
+    case 'bluetoothA2dp': case 'bluetoothSco': case 'bluetoothLe': return 'Bluetooth';
+    case 'wiredHeadset': case 'wiredHeadphones': return 'Проводные наушники';
+    case 'builtInSpeaker': case 'builtInSpeakerSafe': return 'Динамик телефона';
+    case 'builtInEarpiece': return 'Разговорный динамик';
+    case 'hdmi': case 'displayPort': return 'Внешний дисплей';
+    default: return device.name.isNotEmpty?device.name:'Внешнее устройство';
+   }
+  }).toSet();
+  efirAudioOutputStatus.value=labels.isEmpty?'Аудиовыход не определён':labels.join(' · ');
+ },onError:(Object error){debugPrint('Audio device monitoring failed: $error');});
  efirNoisyOutputSubscription=audioSession.becomingNoisyEventStream.listen((_) {
   unawaited(() async {
    final prefs=await SharedPreferences.getInstance();
@@ -2829,6 +2845,8 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
      ),
     ),
    ),
+   const SizedBox(height:8),
+   ValueListenableBuilder<String>(valueListenable:efirAudioOutputStatus,builder:(context,status,_)=>CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:2),leading:Glyph('headphones',color:teal,size:17),title:Text('Текущий аудиовыход',style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text(status,style:TextStyle(color:muted,fontSize:9))))),
    const SizedBox(height:16),Section('ВОСПРОИЗВЕДЕНИЕ'),
    CardSurface(child:Column(children:[
     for(final key in values.keys.take(3))SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),activeThumbColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(labels[key]!,style:TextStyle(color:ink,fontSize:10))),
