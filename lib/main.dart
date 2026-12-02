@@ -1463,10 +1463,20 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    if(!stillOwnsPlayIntent())return;
    await audio.setLoopMode(loop);
    if(!stillOwnsPlayIntent())return;
-   unawaited(audio.play().catchError((e){debugPrint('Playback start error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось запустить музыку: $e')));}));
+   unawaited(audio.play().catchError((e){
+    // Do not surface a delayed failure from a track that no longer owns
+    // the shared player after a newer selection.
+    if(!stillOwnsPlayIntent())return;
+    debugPrint('Playback start error: $e');
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось запустить музыку: $e')));
+   }));
    _schedulePlaybackSave();
-  } catch(e){debugPrint('Playback error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ошибка воспроизведения: $e')));}
-  if(mounted)setState((){});
+  } catch(e){
+   if(!stillOwnsPlayIntent())return;
+   debugPrint('Playback error: $e');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ошибка воспроизведения: $e')));
+  }
+  if(mounted&&stillOwnsPlayIntent())setState((){});
  }
  Future<void> toggle() async {
   if(!_isMusicSource){if(active!=null){await play(current);}else{await add();}return;}
