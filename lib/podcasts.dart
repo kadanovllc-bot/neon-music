@@ -654,10 +654,21 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Future<void> _sleepDialog() async {
   final n=await showModalBottomSheet<int>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Таймер сна')),for(final m in [15,30,45,60,90])ListTile(title:Text('$m минут'),onTap:()=>Navigator.pop(c,m)),ListTile(title:const Text('Отключить'),onTap:()=>Navigator.pop(c,0))])));
   if(n==null)return;
+  final nextDeadline=n==0?null:DateTime.now().add(Duration(minutes:n)).millisecondsSinceEpoch;
+  try{
+   final prefs=await SharedPreferences.getInstance();
+   final saved=n==0
+    ?await prefs.remove('efir_podcast_sleep_deadline_ms_v1')
+    :await prefs.setInt('efir_podcast_sleep_deadline_ms_v1',nextDeadline!);
+   if(!saved)throw StateError('Sleep timer preference was not saved');
+  }catch(error){
+   debugPrint('Podcast sleep timer save: $error');
+   if(mounted)_msg('Не удалось сохранить таймер сна');
+   return;
+  }
   _sleepTimer?.cancel();
-  final prefs=await SharedPreferences.getInstance();
-  if(n==0){_sleepDeadlineMs=null;_sleepLabel='Выкл.';await prefs.remove('efir_podcast_sleep_deadline_ms_v1');}
-  else{_sleepDeadlineMs=DateTime.now().add(Duration(minutes:n)).millisecondsSinceEpoch;await prefs.setInt('efir_podcast_sleep_deadline_ms_v1',_sleepDeadlineMs!);_armSleepTimer();}
+  _sleepDeadlineMs=nextDeadline;
+  _armSleepTimer();
   if(mounted)setState((){});
  }
  Future<void> _removeDownload(PodcastEpisode e) async {
