@@ -1092,8 +1092,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    await _player.setLoopMode(LoopMode.off);
    if(!stillOwnsPlayIntent())return;
    if(!sameEpisode){
-    _activeQueue=queue;
+    // Publish the new in-memory queue only after the shared player accepts it;
+    // a failed source replacement must leave the previous queue intact.
     await _player.setAudioSources(sources,initialIndex:initialIndex<0?0:initialIndex,preload:true);
+    if(!stillOwnsPlayIntent())return;
+    _activeQueue=queue;
    }
    if(!stillOwnsPlayIntent())return;
    await _player.setSpeed(_speed);
