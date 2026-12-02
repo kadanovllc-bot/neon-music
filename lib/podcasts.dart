@@ -127,6 +127,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final restoreRevision=efirPlaybackRestoreGuard.beginRestore();
   try {
    final p=await SharedPreferences.getInstance();
+   final sharedVolume=p.getDouble('efir_player_volume_v1');
+   if(sharedVolume!=null)await _player.setVolume(sharedVolume.clamp(0.0,1.0).toDouble());
    _shows.addAll((p.getStringList('efir_podcast_subscriptions_v1')??[]).map((s)=>PodcastShow.fromJson(jsonDecode(s))));
    _subscribed.addAll(_shows.map((s)=>s.feedUrl));
    final raw=p.getString('efir_podcast_downloads_v1');if(raw!=null)_downloads.addAll(Map<String,dynamic>.from(jsonDecode(raw)).map((k,v)=>MapEntry(k,v.toString())));
@@ -312,6 +314,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   return Container(margin:const EdgeInsets.fromLTRB(10,4,10,7),padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(12)),child:Column(children:[
    Row(children:[_cover(_playing!.artwork,size:35),const SizedBox(width:8),Expanded(child:Text(_playing!.title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_ink,fontSize:10,fontWeight:FontWeight.w700))),IconButton(onPressed:(){efirPlaybackRestoreGuard.markUserInteraction();_player.seek(_player.position-Duration(seconds:15));},icon:const Icon(Icons.replay_10,color:_muted,size:18)),IconButton(onPressed:(){efirPlaybackRestoreGuard.markUserInteraction();if(_player.playing){_player.pause();}else{_player.play();}},icon:Icon(_player.playing?Icons.pause:Icons.play_arrow,color:_teal)),IconButton(onPressed:(){efirPlaybackRestoreGuard.markUserInteraction();_player.seek(_player.position+Duration(seconds:30));},icon:const Icon(Icons.forward_30,color:_muted,size:18))]),
    StreamBuilder<Duration>(stream:_player.positionStream,builder:(c,s){final pos=s.data??Duration.zero;final dur=_player.duration??Duration.zero;final max=dur.inMilliseconds.toDouble().clamp(1,double.infinity).toDouble();return Row(children:[Text(_time(pos),style:const TextStyle(color:_muted,fontSize:8)),Expanded(child:Slider(value:pos.inMilliseconds.toDouble().clamp(0,max).toDouble(),max:max,onChanged:(v){efirPlaybackRestoreGuard.markUserInteraction();_player.seek(Duration(milliseconds:v.round()));},activeColor:_teal,inactiveColor:_tile)),Text(_time(dur),style:const TextStyle(color:_muted,fontSize:8))]);}),
+   Row(children:[const Icon(Icons.volume_down_rounded,color:_muted,size:14),Expanded(child:StreamBuilder<double>(stream:_player.volumeStream,builder:(c,s)=>Slider(value:(s.data??1.0).clamp(0.0,1.0).toDouble(),onChanged:(v){_player.setVolume(v);SharedPreferences.getInstance().then((prefs)=>prefs.setDouble('efir_player_volume_v1',v));},activeColor:_teal,inactiveColor:_tile))),const Icon(Icons.volume_up_rounded,color:_muted,size:14)]),
    Row(mainAxisAlignment:MainAxisAlignment.end,children:[TextButton(onPressed:_speedDialog,child:Text(_speed.toString()+'x')),TextButton(onPressed:_bookmark,child:const Text('Закладка')),TextButton(onPressed:_sleepDialog,child:Text('Сон: '+_sleepLabel))])
   ]));
  }
