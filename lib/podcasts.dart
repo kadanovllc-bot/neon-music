@@ -485,7 +485,20 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      }
     }catch(e){debugPrint('Podcast snapshot restore: $e');}
    }
-   _speed=((playbackSnapshot?['speed'] as num?)?.toDouble()??p.getDouble('efir_podcast_speed_v1')??1.0).clamp(0.5,3.0).toDouble();
+   // Playback speed is optional state. A malformed legacy preference
+   // must not prevent subscriptions and the last episode from restoring.
+   _speed=1.0;
+   try{
+    final snapshotSpeed=playbackSnapshot?['speed'];
+    final savedSpeed=snapshotSpeed is num
+     ?snapshotSpeed.toDouble()
+     :(p.getDouble('efir_podcast_speed_v1')??1.0);
+    if(savedSpeed.isFinite&&savedSpeed>=0.5&&savedSpeed<=3.0){
+     _speed=savedSpeed;
+    }else{
+     debugPrint('Podcast speed restore skipped: invalid saved value');
+    }
+   }catch(error){debugPrint('Podcast speed restore: $error');}
    final last=playbackSnapshot!=null?jsonEncode(playbackSnapshot['episode']):p.getString('efir_podcast_last_episode_v1');
    final savedAt=playbackSnapshot?['savedAtMs'] as int? ?? p.getInt('efir_podcast_saved_at_ms_v1');
    final now=DateTime.now().millisecondsSinceEpoch;
@@ -553,7 +566,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
       :nonNegativePosition;
      if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
      if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
-      await _player.setSpeed(_speed);
+      try{
+       await _player.setSpeed(_speed);
+      }catch(error){
+       // A platform speed error must not block episode restoration or resume.
+       debugPrint('Podcast player speed apply: $error');
+      }
       // Resume only when the last podcast session was actively playing.
       // A session that was paused before exit remains paused after restart.
       if(!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&_isPodcastSource&&_playing?.audioUrl==episode.audioUrl&&
