@@ -27,6 +27,7 @@ const FlutterSecureStorage efirSecureStorage = FlutterSecureStorage();
 final LocalAuthentication efirLocalAuth = LocalAuthentication();
 final ValueNotifier<bool> efirAppLockState = ValueNotifier<bool>(false);
 bool efirBiometricInProgress = false;
+StreamSubscription<void>? efirNoisyOutputSubscription;
 
 Color bg=Color(0xFFFFFFFF), surface=Color(0xFFF4F6F8), tile=Color(0xFFE9EEF2);
 Color ink=Color(0xFF17212B), muted=Color(0xFF707579), teal=Color(0xFF3390EC), line=Color(0xFFDDE3E8);
@@ -159,6 +160,11 @@ Future<void> main() async {
  await audioSession.configure(const AudioSessionConfiguration.music());
  efirEqualizer=AndroidEqualizer();
  efirAudioPlayer=AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
+ efirNoisyOutputSubscription=audioSession.becomingNoisyEventStream.listen((_) {
+  if(efirAudioPlayer.playing){
+   unawaited(efirAudioPlayer.pause().catchError((e){debugPrint('Pause after audio output disconnect: $e');}));
+  }
+ });
  try { final prefs=await SharedPreferences.getInstance(); final savedAvatar=prefs.getString('efir_profile_avatar_path'); efirProfileAvatar.value=(savedAvatar==null||savedAvatar.isEmpty||!File(savedAvatar).existsSync())?null:savedAvatar; applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; chatWallpaperPreset=prefs.getInt('efir_chat_wallpaper_preset')??0; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
  await ShorebirdUpdater.initialize(
   navigatorKey: efirNavigatorKey,
