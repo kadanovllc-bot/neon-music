@@ -27,13 +27,14 @@ class PodcastEpisode {
 }
 
 class PodcastsPage extends StatefulWidget {
- final VoidCallback onEpisode; final ValueChanged<int> onTabChanged; final Future<void> Function()? onBeforePlayback;
- const PodcastsPage({super.key,required this.onEpisode,required this.onTabChanged,this.onBeforePlayback});
+ final AudioPlayer player; final VoidCallback onEpisode; final ValueChanged<int> onTabChanged; final Future<void> Function()? onBeforePlayback;
+ const PodcastsPage({super.key,required this.player,required this.onEpisode,required this.onTabChanged,this.onBeforePlayback});
  @override State<PodcastsPage> createState()=>_PodcastsPageState();
 }
 class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver {
- final _search=TextEditingController(); final _player=AudioPlayer(handleInterruptions:true);
- StreamSubscription<void>? _noisyOutputSubscription;
+ final _search=TextEditingController();
+ AudioPlayer get _player=>widget.player;
+ bool get _isPodcastSource {final tag=_player.sequenceState.currentSource?.tag;return tag is MediaItem&&tag.album=='Подкасты';}
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
  Timer? _playbackSaveTimer;
@@ -46,9 +47,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  @override void initState(){
   super.initState();
   WidgetsBinding.instance.addObserver(this);
-  _positionSubscription=_player.positionStream.listen((_)=>_schedulePlaybackSave());
-  _playerStateSubscription=_player.playerStateStream.listen((_)=>_schedulePlaybackSave(delay:const Duration(milliseconds:250)));
-  unawaited(_bindNoisyOutput());
+  _positionSubscription=_player.positionStream.listen((_) {if(_isPodcastSource)_schedulePlaybackSave();});
+  _playerStateSubscription=_player.playerStateStream.listen((_) {if(_isPodcastSource){if(_player.playing){_schedulePlaybackSave(delay:const Duration(milliseconds:250));}else{unawaited(_persistPlaybackState());}}});
   _restore();
  }
  @override void didChangeAppLifecycleState(AppLifecycleState state){
@@ -63,7 +63,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  Future<void> _persistPlaybackState() async {
   final episode=_playing;
-  if(episode==null)return;
+  if(episode==null||!_isPodcastSource)return;
   final position=_player.position.inMilliseconds;
   final wasPlaying=_player.playing;
   try{
@@ -74,20 +74,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    await prefs.setDouble('efir_podcast_speed_v1',_speed);
   }catch(e){debugPrint('Podcast playback state save: $e');}
  }
- Future<void> _bindNoisyOutput() async {
-  try {
-   final session=await AudioSession.instance;
-   if(!mounted)return;
-   _noisyOutputSubscription=session.becomingNoisyEventStream.listen((_) {
-    if(_player.playing){unawaited(_player.pause().catchError((e){debugPrint('Podcast pause after audio output disconnect: $e');}));}
-   });
-  }catch(e){debugPrint('Podcast audio output listener: $e');}
- }
  @override void dispose(){
   WidgetsBinding.instance.removeObserver(this);
   _playbackSaveTimer?.cancel();
   unawaited(_persistPlaybackState());
-  _search.dispose();_sleepTimer?.cancel();_noisyOutputSubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();_player.dispose();super.dispose();
+  _search.dispose();_sleepTimer?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();super.dispose();
  }
 
  Future<void> _restore() async {
@@ -102,8 +93,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _speed=(p.getDouble('efir_podcast_speed_v1')??1.0).clamp(0.5,3.0).toDouble();
    final last=p.getString('efir_podcast_last_episode_v1');
    // Do not let an asynchronous restore overwrite playback started by the user.
-   if(last!=null&&mounted&&_playing==null&&!_player.playing){
+   if(last!=null){
     final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
+    _playing=episode;
+    if(p.getString('efir_last_audio_type_v1')=='podcast'&&mounted&&!_player.playing){
     final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork));
     final local=_downloads[episode.audioUrl];
     if(local!=null&&File(local).existsSync()){
@@ -113,8 +106,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
     final savedPosition=p.getInt('efir_podcast_position_ms_v1')??0;
     if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
-    _playing=episode;
     await _player.setSpeed(_speed);
+    }
    }
   }catch(e){debugPrint('Podcast restore: $e');}
   if(mounted)setState((){});
@@ -187,7 +180,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Future<void> _play(PodcastEpisode e) async {
   try{
    await widget.onBeforePlayback?.call();
-   final sameEpisode=_playing?.guid==e.guid&&_playing?.audioUrl==e.audioUrl;
+   final sameEpisode=_isPodcastSource&&_playing?.guid==e.guid&&_playing?.audioUrl==e.audioUrl;
    final media=MediaItem(
     id:e.guid.isEmpty?e.audioUrl:e.guid,
     title:e.title,
@@ -205,13 +198,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
    await _player.setSpeed(_speed);
    _playing=e;
+   await _persistPlaybackState();
    if(mounted)setState((){});
    unawaited(_player.play().catchError((err){_msg('Воспроизведение остановлено: '+err.toString());}));
    _schedulePlaybackSave();
   }catch(err){_msg('Не удалось воспроизвести: '+err.toString());}
  }
  Future<void> _bookmark() async {
-  if(_playing==null)return;final ms=_player.position.inMilliseconds;_bookmarks.add({'episode':_playing!.toJson(),'position':ms});await _save();_msg('Закладка сохранена');
+  if(_playing==null||!_isPodcastSource)return;final ms=_player.position.inMilliseconds;_bookmarks.add({'episode':_playing!.toJson(),'position':ms});await _save();_msg('Закладка сохранена');
  }
  Future<void> _speedDialog() async {
   final v=await showModalBottomSheet<double>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Скорость воспроизведения')),for(final n in [0.5,0.75,1.0,1.25,1.5,1.75,2.0,2.5,3.0])ListTile(title:Text(n.toString()+'x'),onTap:()=>Navigator.pop(c,n))])));
@@ -231,7 +225,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   return Container(margin:const EdgeInsets.symmetric(horizontal:14,vertical:4),decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(12)),child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:9,vertical:2),leading:_cover(e.artwork,size:43),title:Text(e.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text(e.showTitle+(done?' · Офлайн':'') ,maxLines:1,style:const TextStyle(color:_muted,fontSize:9)),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='play')_play(e);if(v=='download')_download(e);if(v=='queue')_addPlaylist(e);if(v=='bookmark'){_play(e).then((_)=>_bookmark());}},itemBuilder:(_)=>[const PopupMenuItem(value:'play',child:Text('Воспроизвести')),PopupMenuItem(value:'download',child:Text(done?'Скачать заново':'Скачать')),const PopupMenuItem(value:'queue',child:Text('В плейлист')),const PopupMenuItem(value:'bookmark',child:Text('Закладка'))],child:IconButton(onPressed:()=>_play(e),icon:const Icon(Icons.play_circle_fill,color:_teal,size:25)))));
  }
  Widget _playerBar(){
-  if(_playing==null)return const SizedBox.shrink();
+  if(_playing==null||!_isPodcastSource)return const SizedBox.shrink();
   return Container(margin:const EdgeInsets.fromLTRB(10,4,10,7),padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(12)),child:Column(children:[
    Row(children:[_cover(_playing!.artwork,size:35),const SizedBox(width:8),Expanded(child:Text(_playing!.title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_ink,fontSize:10,fontWeight:FontWeight.w700))),IconButton(onPressed:()=>_player.seek(_player.position-Duration(seconds:15)),icon:const Icon(Icons.replay_10,color:_muted,size:18)),IconButton(onPressed:()=>_player.playing?_player.pause():_player.play(),icon:Icon(_player.playing?Icons.pause:Icons.play_arrow,color:_teal)),IconButton(onPressed:()=>_player.seek(_player.position+Duration(seconds:30)),icon:const Icon(Icons.forward_30,color:_muted,size:18))]),
    StreamBuilder<Duration>(stream:_player.positionStream,builder:(c,s){final pos=s.data??Duration.zero;final dur=_player.duration??Duration.zero;final max=dur.inMilliseconds.toDouble().clamp(1,double.infinity).toDouble();return Row(children:[Text(_time(pos),style:const TextStyle(color:_muted,fontSize:8)),Expanded(child:Slider(value:pos.inMilliseconds.toDouble().clamp(0,max).toDouble(),max:max,onChanged:(v)=>_player.seek(Duration(milliseconds:v.round())),activeColor:_teal,inactiveColor:_tile)),Text(_time(dur),style:const TextStyle(color:_muted,fontSize:8))]);}),
