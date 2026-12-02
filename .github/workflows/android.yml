@@ -184,6 +184,9 @@ jobs:
             exit 1
           fi
           flutter test test/efir_access_test.dart --no-pub
+          # Compile Android in CI without publishing an installable release artifact.
+          # This validates the generated manifest, Activity base class and audio_service plugin wiring.
+          flutter build apk --debug --no-pub
 
   patch:
     needs: prepare
