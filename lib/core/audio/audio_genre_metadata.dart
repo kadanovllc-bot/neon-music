@@ -44,6 +44,52 @@ Future<String?> readAudioGenreMetadata(String path) async {
 
 
 
+
+Uint8List? _readId3Artwork(Uint8List bytes){
+  if(bytes.length<10||ascii.decode(bytes.sublist(0,3),allowInvalid:true)!='ID3')return null;
+  final version=bytes[3];if(version<3||version>4)return null;
+  final end=(10+_synchsafe(bytes,6)).clamp(10,bytes.length);var p=10;
+  while(p+10<=end){
+    final id=ascii.decode(bytes.sublist(p,p+4),allowInvalid:true);
+    if(id.trim().isEmpty)break;
+    final size=version==4?_synchsafe(bytes,p+4):(bytes[p+4]<<24)|(bytes[p+5]<<16)|(bytes[p+6]<<8)|bytes[p+7];
+    final start=p+10;if(size<=0||start+size>end)break;
+    if(id=='APIC'&&size>16){
+      final frame=bytes.sublist(start,start+size);var q=1;
+      while(q<frame.length&&frame[q]!=0)q++;q++;
+      if(q>=frame.length) return null;
+      q++; // picture type
+      final encoding=frame[0];var descEnd=q;
+      if(encoding==1||encoding==2){while(descEnd+1<frame.length&&(frame[descEnd]!=0||frame[descEnd+1]!=0))descEnd+=2;descEnd+=2;}
+      else{while(descEnd<frame.length&&frame[descEnd]!=0)descEnd++;}
+      final imageStart=descEnd.clamp(0,frame.length);
+      if(imageStart<frame.length){
+        final image=Uint8List.fromList(frame.sublist(imageStart));
+        if(image.length>=8&&image.length<=8*1024*1024)return image;
+      }
+    }
+    p=start+size;
+  }
+  return null;
+}
+Uint8List? _readMp4Artwork(Uint8List bytes){
+  final marker=ascii.encode('covr');
+  for(var i=4;i+12<=bytes.length;i++){
+    if(bytes[i]!=marker[0]||bytes[i+1]!=marker[1]||bytes[i+2]!=marker[2]||bytes[i+3]!=marker[3])continue;
+    final start=i-4,size=_uint32be(bytes,start);if(size<16||start+size>bytes.length)continue;
+    var p=i+4;final end=start+size;
+    while(p+8<=end){
+      final childSize=_uint32be(bytes,p);if(childSize<8||p+childSize>end)break;
+      if(ascii.decode(bytes.sublist(p+4,p+8),allowInvalid:true)=='data'&&childSize>16){
+        final image=Uint8List.fromList(bytes.sublist(p+16,p+childSize));
+        if(image.length<=8*1024*1024)return image;
+      }
+      p+=childSize;
+    }
+  }
+  return null;
+}
+
 /// Embedded descriptive tags used to enrich the local music library.
 class AudioFileMetadata {
   final String? title;
@@ -51,7 +97,8 @@ class AudioFileMetadata {
   final String? album;
   final String? year;
   final String? genre;
-  const AudioFileMetadata({this.title,this.artist,this.album,this.year,this.genre});
+  final Uint8List? artwork;
+  const AudioFileMetadata({this.title,this.artist,this.album,this.year,this.genre,this.artwork});
   bool get hasDisplayMetadata => title!=null||artist!=null||album!=null||year!=null||genre!=null;
 }
 
@@ -66,6 +113,7 @@ Future<AudioFileMetadata> readAudioFileMetadata(String path) async {
     final sampleLength=length<1024*1024?length:1024*1024;
     final head=await handle.read(sampleLength);
     final values=<String,String>{};
+    Uint8List? artwork=_readId3Artwork(head)??_readMp4Artwork(head);
     _readId3Fields(head,values);
     _readVorbisFields(head,values);
     _readMp4Fields(head,values);
@@ -74,9 +122,10 @@ Future<AudioFileMetadata> readAudioFileMetadata(String path) async {
       final tail=await handle.read(sampleLength);
       _readMp4Fields(tail,values);
       _readVorbisFields(tail,values);
+      artwork??=_readMp4Artwork(tail);
     }
     String? value(String key)=>values[key]?.trim().isNotEmpty==true?values[key]!.trim():null;
-    return AudioFileMetadata(title:value('TITLE'),artist:value('ARTIST'),album:value('ALBUM'),year:value('DATE')??value('YEAR'),genre:value('GENRE')==null?null:_normaliseGenre(value('GENRE')!));
+    return AudioFileMetadata(title:value('TITLE'),artist:value('ARTIST'),album:value('ALBUM'),year:value('DATE')??value('YEAR'),genre:value('GENRE')==null?null:_normaliseGenre(value('GENRE')!),artwork:artwork);
   }finally{await handle.close();}
 }
 

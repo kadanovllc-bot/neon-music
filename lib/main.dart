@@ -479,7 +479,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
   }
 }
 
-class Track { String title; final String path; String? artist,album,year; Track(this.title,this.path,{this.artist,this.album,this.year}); String get displayArtist=>artist??'Локальный файл'; }
+class Track { String title; final String path; String? artist,album,year,artworkPath; Track(this.title,this.path,{this.artist,this.album,this.year,this.artworkPath}); String get displayArtist=>artist??'Локальный файл'; }
 
 late final AndroidEqualizer efirEqualizer;
 late final AudioPlayer efirAudioPlayer;
@@ -704,6 +704,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     }
    }
    favorites.addAll(p.getStringList('efir_favorites')??[]);
+   final savedArtwork=p.getString('efir_track_artwork_v1');if(savedArtwork!=null){try{final map=Map<String,String>.from(jsonDecode(savedArtwork) as Map);for(final track in tracks){final path=map[track.path];if(path!=null&&File(path).existsSync())track.artworkPath=path;}}catch(e){debugPrint('Artwork restore: $e');}}
    final savedGenres=p.getString('efir_track_genres_v1');if(savedGenres!=null){try{trackGenres.addAll(Map<String,String>.from(jsonDecode(savedGenres) as Map));}catch(e){debugPrint('Track genres restore: $e');}}
    final savedPlaylists=p.getString('efir_playlists_v1');
    if(savedPlaylists!=null){final decoded=jsonDecode(savedPlaylists) as Map<String,dynamic>;playlists.addAll(decoded.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
@@ -717,7 +718,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     // Do not let a late disk restore replace playback started during startup.
     if(mounted&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&p.getString('efir_last_audio_type_v1')!='podcast'){
      final artworkUri=await _efirDefaultArtworkUri();
-     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:artworkUri))).toList();
+     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri))).toList();
      _restoreExpectedIndex=current;
      _restoreIndexTimer?.cancel();
      _restoreIndexTimer=Timer(const Duration(seconds:3),(){_restoreExpectedIndex=null;});
@@ -754,12 +755,13 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     if(metadata.album!=null&&metadata.album!.isNotEmpty&&track.album!=metadata.album){track.album=metadata.album;changed=true;}
     if(metadata.year!=null&&metadata.year!.isNotEmpty&&track.year!=metadata.year){track.year=metadata.year;changed=true;}
     if(metadata.genre!=null&&metadata.genre!.isNotEmpty&&!trackGenres.containsKey(track.path)){trackGenres[track.path]=metadata.genre!;changed=true;}
+    if(metadata.artwork!=null&&track.artworkPath==null){final dir=await getApplicationSupportDirectory();final artDir=Directory('${dir.path}/efir_album_artwork');if(!await artDir.exists())await artDir.create(recursive:true);final artFile=File('${artDir.path}/${track.path.hashCode.abs()}.img');await artFile.writeAsBytes(metadata.artwork!,flush:true);track.artworkPath=artFile.path;changed=true;}
    }catch(e){debugPrint('Audio metadata ${track.path}: $e');}
   }
   if(changed){await _persistLibrary();if(mounted)setState((){});}
  }
  Future<void> _persistLibrary() async {
-  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setString('efir_listening_stats_v1',jsonEncode(listeningStats));await p.setString('efir_track_genres_v1',jsonEncode(trackGenres));await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
+  try {final p=await SharedPreferences.getInstance();await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());await p.setString('efir_playlists_v1',jsonEncode(playlists));await p.setStringList('efir_recent_history',recentHistory);await p.setString('efir_listening_stats_v1',jsonEncode(listeningStats));await p.setString('efir_track_genres_v1',jsonEncode(trackGenres));await p.setString('efir_track_artwork_v1',jsonEncode({for(final t in tracks)if(t.artworkPath!=null)t.path:t.artworkPath}));await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);} catch(e){debugPrint('Library save: $e');}
  }
  void _schedulePlaybackSave(){
   _persistTimer?.cancel();
@@ -1029,7 +1031,8 @@ class Header extends StatelessWidget{
 class Cover extends StatelessWidget{
  final String asset;final double size;final double radius;
  Cover(this.asset,{super.key,this.size=50,this.radius=9});
- @override Widget build(BuildContext c)=>ClipRRect(borderRadius:BorderRadius.circular(radius),child:Image.asset(asset,width:size*1.1,height:size*1.1,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:size,height:size,color:tile,child:Center(child:Glyph('music',color:teal)))));
+ @override Widget build(BuildContext c){final file=asset.startsWith('/')?File(asset):null;final image=file!=null?Image.file(file,width:size*1.1,height:size*1.1,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_fallback()):Image.asset(asset,width:size*1.1,height:size*1.1,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_fallback());return ClipRRect(borderRadius:BorderRadius.circular(radius),child:image);}
+ Widget _fallback()=>Container(width:size,height:size,color:tile,child:Center(child:Glyph('music',color:teal)));
 }
 class CardSurface extends StatelessWidget{
  final Widget child;final EdgeInsets padding;
@@ -1075,7 +1078,7 @@ class CatalogPage extends StatelessWidget{
   ])),
   if(showCatalogLocalMusic) Section('Музыка с телефона'),
   if(showCatalogLocalMusic && tracks.isEmpty)Padding(padding:EdgeInsets.fromLTRB(17,0,17,12),child:CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Glyph('music',color:teal),title:Text('Музыка с телефона',style:TextStyle(fontSize:11,color:ink)),subtitle:Text('Файлы хранятся отдельно внутри приложения',style:TextStyle(fontSize:9,color:muted)),trailing:TextButton(onPressed:onAdd,child:Text('Добавить',style:TextStyle(fontSize:10,color:teal))))))
-  else if(showCatalogLocalMusic)Padding(padding:EdgeInsets.symmetric(horizontal:17),child:CardSurface(padding:EdgeInsets.symmetric(vertical:4),child:Column(children:tracks.asMap().entries.map((e)=>ListTile(dense:true,contentPadding:EdgeInsets.symmetric(horizontal:7),leading:Cover('assets/mountain_cover.jpg',size:39),title:Text(e.value.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,color:ink,fontWeight:FontWeight.w600)),subtitle:Text('Файл телефона · локальная библиотека',style:TextStyle(fontSize:9,color:muted)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:Glyph('play',color:teal,size:16)))).toList()))),
+  else if(showCatalogLocalMusic)Padding(padding:EdgeInsets.symmetric(horizontal:17),child:CardSurface(padding:EdgeInsets.symmetric(vertical:4),child:Column(children:tracks.asMap().entries.map((e)=>ListTile(dense:true,contentPadding:EdgeInsets.symmetric(horizontal:7),leading:Cover(e.value.artworkPath??'assets/mountain_cover.jpg',size:39),title:Text(e.value.title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,color:ink,fontWeight:FontWeight.w600)),subtitle:Text('Файл телефона · локальная библиотека',style:TextStyle(fontSize:9,color:muted)),trailing:GestureDetector(onTap:()=>onPlay(e.key),child:Glyph('play',color:teal,size:16)))).toList()))),
   SizedBox(height:10),
  ]);
  Widget _genre(String label,String glyph,double width)=>Container(width:(width-14)/3,height:54,decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(12),border:Border.all(color:line)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(glyph,color:teal,size:14),SizedBox(height:3),Text(label,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w500))]));
