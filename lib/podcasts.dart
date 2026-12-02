@@ -854,7 +854,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Future<void> _download(PodcastEpisode e,{bool silent=false,bool Function()? shouldCancel}) async {
   bool cancelled()=>shouldCancel?.call()??false;
   if(cancelled())return;
-  final old=_downloads[e.audioUrl];if(old!=null&&File(old).existsSync()){if(!silent)_msg('Уже скачано');return;}
+  final old=_downloads[e.audioUrl];
+  if(old!=null){
+   final oldFileExists=await File(old).exists();
+   if(cancelled())return;
+   if(oldFileExists){if(!silent)_msg('Уже скачано');return;}
+  }
   if(!_downloadingUrls.add(e.audioUrl))return;
   File? partial;File? completedFile;HttpClient? client;bool saved=false;
   try{
