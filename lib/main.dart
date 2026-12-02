@@ -842,6 +842,15 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   final restoreRevision=efirPlaybackRestoreGuard.beginRestore();
   try {
    final p=await SharedPreferences.getInstance();
+   List<String> readStringList(String key){
+    try{return p.getStringList(key)??[];}
+    catch(error){
+     // A preference with the wrong stored type must not abort restoration
+     // of the remaining library and playback state.
+     debugPrint('Library preference $key ignored: $error');
+     return [];
+    }
+   }
    // Prefer the single-key v3 snapshot: unlike a series of independent
    // preference writes, it cannot expose a half-updated playback state.
    Map<String,dynamic>? snapshot;
@@ -882,12 +891,12 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final playbackStateIsFresh=playbackSavedAt!=null&&playbackSavedAt>0&&
     playbackSavedAt<=restoreNowMs+const Duration(minutes:5).inMilliseconds&&
     restoreNowMs-playbackSavedAt<=const Duration(days:30).inMilliseconds;
-   final savedTrackPaths=(snapshot?['trackPaths'] as List?)?.whereType<String>().toList()??p.getStringList('efir_track_paths')??[];
+   final savedTrackPaths=(snapshot?['trackPaths'] as List?)?.whereType<String>().toList()??readStringList('efir_track_paths');
    final paths=savedTrackPaths.where((path)=>File(path).existsSync()).toList();
    tracks.addAll(paths.map((path)=>Track(path.split(Platform.pathSeparator).last,path)));
    // Restore the last saved queue order; retain any library files added later.
    if(p.getBool('efir_music_remember_queue')??true){
-    final savedQueue=(snapshot?['queuePaths'] as List?)?.whereType<String>().toList()??p.getStringList('efir_music_queue_paths')??[];
+    final savedQueue=(snapshot?['queuePaths'] as List?)?.whereType<String>().toList()??readStringList('efir_music_queue_paths');
     if(savedQueue.isNotEmpty){
      final byPath={for(final track in tracks)track.path:track};
      final restoredQueue=savedQueue.where(byPath.containsKey).map((path)=>byPath.remove(path)!).toList();
@@ -895,7 +904,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     }
    }
    final availableTrackPaths=tracks.map((track)=>track.path).toSet();
-   final restoredFavorites=p.getStringList('efir_favorites')??[];
+   final restoredFavorites=readStringList('efir_favorites');
    favorites.addAll(restoredFavorites.where(availableTrackPaths.contains).toSet());
    final savedArtwork=p.getString('efir_track_artwork_v1');if(savedArtwork!=null){try{final map=Map<String,String>.from(jsonDecode(savedArtwork) as Map);for(final track in tracks){final path=map[track.path];if(path!=null&&File(path).existsSync())track.artworkPath=path;}}catch(e){debugPrint('Artwork restore: $e');}}
    final savedGenres=p.getString('efir_track_genres_v1');if(savedGenres!=null){try{trackGenres.addAll(Map<String,String>.from(jsonDecode(savedGenres) as Map));}catch(e){debugPrint('Track genres restore: $e');}}
@@ -922,7 +931,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      }
     }catch(error){debugPrint('Playlists restore: $error');}
    }
-   final restoredHistory=p.getStringList('efir_recent_history')??[];
+   final restoredHistory=readStringList('efir_recent_history');
    recentHistory.addAll(restoredHistory.where(availableTrackPaths.contains).toSet().take(100));
    final statsRaw=p.getString('efir_listening_stats_v1');if(statsRaw!=null){try{final decoded=jsonDecode(statsRaw) as Map<String,dynamic>;for(final entry in decoded.entries){if(entry.value is Map)listeningStats[entry.key]=Map<String,dynamic>.from(entry.value as Map);}}catch(e){debugPrint('Listening stats restore: $e');}}
    shuffle=(snapshot?['shuffle'] as bool?)??p.getBool('efir_shuffle')??false;
