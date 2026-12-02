@@ -1025,6 +1025,22 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(!_downloadingUrls.add(e.audioUrl))return;
   File? partial;File? completedFile;HttpClient? client;bool saved=false;
   try{
+   // A previous download can finish after the initial existence check but
+   // before this URL is claimed. Re-check the current mapping under the
+   // per-URL download lock so we do not create a duplicate offline file.
+   final claimedPath=_downloads[e.audioUrl];
+   if(claimedPath!=null&&claimedPath!=old){
+    try{
+     if(await File(claimedPath).exists()){
+      if(!silent&&mounted)_msg('Уже скачано');
+      return;
+     }
+    }catch(error){
+     debugPrint('Podcast claimed download check: $error');
+     if(!silent&&mounted)_msg('Не удалось проверить сохранённый выпуск');
+     return;
+    }
+   }
    final uri=Uri.tryParse(e.audioUrl);
    if(!_isSafePodcastHttpUri(uri))throw Exception('Некорректная ссылка на аудио');
    final dir=await getApplicationDocumentsDirectory();
