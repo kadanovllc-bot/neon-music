@@ -479,7 +479,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
   }
 }
 
-class Track { final String title,path; Track(this.title,this.path); }
+class Track { String title; final String path; String? artist,album,year; Track(this.title,this.path,{this.artist,this.album,this.year}); String get displayArtist=>artist??'Локальный файл'; }
 
 late final AndroidEqualizer efirEqualizer;
 late final AudioPlayer efirAudioPlayer;
@@ -717,7 +717,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     // Do not let a late disk restore replace playback started during startup.
     if(mounted&&!_playbackTouched&&efirPlaybackRestoreGuard.canApply(restoreRevision)&&p.getString('efir_last_audio_type_v1')!='podcast'){
      final artworkUri=await _efirDefaultArtworkUri();
-     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир',artUri:artworkUri))).toList();
+     final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:artworkUri))).toList();
      _restoreExpectedIndex=current;
      _restoreIndexTimer?.cancel();
      _restoreIndexTimer=Timer(const Duration(seconds:3),(){_restoreExpectedIndex=null;});
@@ -744,11 +744,17 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   unawaited(_scanMissingTrackGenres());
  }
  Future<void> _scanMissingTrackGenres([List<Track>? candidates]) async {
-  final pending=(candidates??tracks).where((track)=>!trackGenres.containsKey(track.path)).toList();
+  final pending=(candidates??tracks).where((track)=>!trackGenres.containsKey(track.path)||track.artist==null||track.album==null||track.year==null).toList();
   var changed=false;
   for(final track in pending){
-   try{final genre=await readAudioGenreMetadata(track.path);if(genre!=null&&genre.isNotEmpty&&!trackGenres.containsKey(track.path)){trackGenres[track.path]=genre;changed=true;}}
-   catch(e){debugPrint('Genre metadata ${track.path}: $e');}
+   try{
+    final metadata=await readAudioFileMetadata(track.path);
+    if(metadata.title!=null&&metadata.title!.isNotEmpty&&track.title!=metadata.title){track.title=metadata.title!;changed=true;}
+    if(metadata.artist!=null&&metadata.artist!.isNotEmpty&&track.artist!=metadata.artist){track.artist=metadata.artist;changed=true;}
+    if(metadata.album!=null&&metadata.album!.isNotEmpty&&track.album!=metadata.album){track.album=metadata.album;changed=true;}
+    if(metadata.year!=null&&metadata.year!.isNotEmpty&&track.year!=metadata.year){track.year=metadata.year;changed=true;}
+    if(metadata.genre!=null&&metadata.genre!.isNotEmpty&&!trackGenres.containsKey(track.path)){trackGenres[track.path]=metadata.genre!;changed=true;}
+   }catch(e){debugPrint('Audio metadata ${track.path}: $e');}
   }
   if(changed){await _persistLibrary();if(mounted)setState((){});}
  }
