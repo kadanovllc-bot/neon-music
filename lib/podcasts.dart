@@ -1312,7 +1312,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   try{
    await _save();
   }catch(err){
-   _downloads[e.audioUrl]=path;
+   // A concurrent download may have installed a newer path while this
+   // removal was waiting for the serialized preference write.
+   if(!_downloads.containsKey(e.audioUrl))_downloads[e.audioUrl]=path;
    debugPrint('Podcast download state save: $err');
    if(mounted)setState((){});
    _msg('Не удалось сохранить удаление загрузки');
@@ -1321,7 +1323,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   // Playback may have switched to this local file while preferences
   // were being saved. Re-check immediately before deleting the media source.
   if(_isPodcastSource&&_playing?.audioUrl==e.audioUrl){
-   _downloads[e.audioUrl]=path;
+   if(!_downloads.containsKey(e.audioUrl))_downloads[e.audioUrl]=path;
    try{await _save();}catch(rollbackErr){debugPrint('Podcast active download restore: $rollbackErr');}
    if(mounted)setState((){});
    _msg('Нельзя удалить файл текущего выпуска во время воспроизведения');
@@ -1331,7 +1333,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final file=File(path);
    if(await file.exists())await file.delete();
   }catch(err){
-   _downloads[e.audioUrl]=path;
+   if(!_downloads.containsKey(e.audioUrl))_downloads[e.audioUrl]=path;
    try{await _save();}catch(rollbackErr){debugPrint('Podcast download rollback: $rollbackErr');}
    debugPrint('Podcast download delete: $err');
    if(mounted)setState((){});
