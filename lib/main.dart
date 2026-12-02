@@ -1002,17 +1002,28 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  }
  Future<void> replaceQueue(List<Track> next) async {
   if(next.isEmpty)return;
-  final wasPlaying=audio.playing, position=audio.position, activePath=active?.path;
+  // Keep the currently playing item and its position when it survives a queue
+  // edit. If it was removed, continue from the nearest valid item at 0:00.
+  final wasPlaying=audio.playing;
+  final previousPosition=audio.position;
+  final activePath=_isMusicSource?active?.path:null;
+  final previousIndex=current;
+  final retainedIndex=activePath==null?-1:next.indexWhere((t)=>t.path==activePath);
+  final nextIndex=retainedIndex>=0?retainedIndex:previousIndex.clamp(0,next.length-1).toInt();
+  final nextPosition=retainedIndex>=0?previousPosition:Duration.zero;
+  efirPlaybackRestoreGuard.markUserInteraction();
+  _playbackTouched=true;
   tracks..clear()..addAll(next);
-  final index=tracks.indexWhere((t)=>t.path==activePath);
-  current=index<0?0:index;
+  current=nextIndex;
   try{
    final artworkUri=await _efirDefaultArtworkUri();
    final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri))).toList();
-   await audio.setAudioSources(sources,initialIndex:current,initialPosition:position,preload:true);
-   await audio.setShuffleModeEnabled(shuffle);await audio.setLoopMode(loop);
-   await _persistLibrary();await _persistPlaybackState();
-   if(wasPlaying)unawaited(audio.play());
+   await audio.setAudioSources(sources,initialIndex:current,initialPosition:nextPosition,preload:true);
+   await audio.setShuffleModeEnabled(shuffle);
+   await audio.setLoopMode(loop);
+   await _persistLibrary();
+   await _persistPlaybackState();
+   if(wasPlaying)unawaited(audio.play().catchError((e){debugPrint('Queue resume error: $e');}));
   }catch(e){debugPrint('Queue update error: $e');}
   if(mounted)setState((){});
  }
