@@ -51,6 +51,18 @@ bool _isEfirPodcastMediaItem(Object? value) {
  return value.extras?['efir_source']=='podcast'||value.album=='Подкасты';
 }
 
+bool _looksLikeNonAudioPodcastPayload(List<int> bytes) {
+ if(bytes.isEmpty)return false;
+ final prefix=latin1.decode(bytes,allowInvalid:true)
+  .replaceFirst('\\uFEFF','').trimLeft().toLowerCase();
+ return prefix.startsWith('<!doctype html')||
+  prefix.startsWith('<html')||
+  prefix.startsWith('<?xml')||
+  prefix.startsWith('<rss')||
+  prefix.startsWith('{')||
+  prefix.startsWith('[');
+}
+
 class PodcastShow {
  final String title,author,feedUrl,artwork,genre;
  PodcastShow({required this.title,required this.author,required this.feedUrl,required this.artwork,required this.genre});
@@ -690,12 +702,22 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(res.contentLength>maxEpisodeBytes)throw Exception('Выпуск превышает допустимый размер 500 МБ');
    final sink=partial.openWrite();
    var receivedBytes=0;
+   final headerBytes=<int>[];
    try{
     await (() async {
      await for(final chunk in res.timeout(const Duration(minutes:2))){
       if(receivedBytes+chunk.length>maxEpisodeBytes)throw Exception('Выпуск превышает допустимый размер 500 МБ');
+      // Some podcast hosts omit Content-Type. Inspect the beginning of the
+      // payload as well, so an HTML/JSON error page is not saved as audio.
+      if(headerBytes.length<512){
+       final remaining=512-headerBytes.length;
+       headerBytes.addAll(chunk.take(remaining));
+      }
       sink.add(chunk);
       receivedBytes+=chunk.length;
+     }
+     if(_looksLikeNonAudioPodcastPayload(headerBytes)){
+      throw Exception('Сервер вернул страницу или данные вместо аудио');
      }
      await sink.flush();
     })().timeout(const Duration(minutes:30));
