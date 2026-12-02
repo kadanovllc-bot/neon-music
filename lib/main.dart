@@ -710,7 +710,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   if(mounted)setState((){});
  }
  Future<void> toggle() async {
-  if(!_isMusicSource){if(active!=null)await play(current);return;}
+  if(!_isMusicSource){if(active!=null){await play(current);}else{await add();}return;}
   _playbackTouched=true;
   if(active==null){await add();return;}
   try{
