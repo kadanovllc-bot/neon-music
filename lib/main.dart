@@ -1812,7 +1812,6 @@ class _ChatPageState2 extends State<ChatPage> {
   Color get _chatDialogSurface => nightChatTheme ? const Color(0xFF26313D) : dayChatTheme ? const Color(0xFFFFFFFF) : surface;
 
   Color get _chatNameTint => accentColors[chatNameColor.clamp(0, accentColors.length - 1).toInt()];
-  Color get _chatBubbleTint => accentColors[chatThemeColor.clamp(0, accentColors.length - 1).toInt()];
 
   String get _settingsKey => 'efir_chat_settings_' + widget.name.hashCode.toString();
 
@@ -2420,7 +2419,7 @@ class ProfilePage extends StatelessWidget{
    CardSurface(padding:const EdgeInsets.symmetric(horizontal:12,vertical:4),child:Column(children:children)),
   ]),
  );
- Widget _row(String icon,String title,String subtitle,VoidCallback action,{bool last=false,String? badge})=>InkWell(
+ Widget _row(String icon,String title,String subtitle,VoidCallback action,{String? badge})=>InkWell(
   onTap:action,
   child:Padding(padding:const EdgeInsets.symmetric(vertical:11),child:Row(children:[
    Container(width:36,height:36,decoration:BoxDecoration(color:teal.withOpacity(.10),borderRadius:BorderRadius.circular(10)),child:Center(child:Glyph(icon,color:teal,size:18))),
@@ -3117,12 +3116,6 @@ class _SettingsPageState extends State<SettingsPage>{
   Future<void> resetAppearance() async {
     applyPalette(0,0);wallpaperPath=null;wallpaperDim=.28;interfaceTextScale=1.0;cardCornerRadius=12;
     await savePalette();await saveAppearance();if(mounted)setState((){});
-  }
-  Widget _slider(String title,String value,double v,double min,double max,ValueChanged<double> onChanged){
-    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[Expanded(child:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w600))),Text(value,style:TextStyle(color:muted,fontSize:9))]),
-      Slider(value:v.clamp(min,max),min:min,max:max,onChanged:onChanged,activeColor:teal,inactiveColor:line),
-    ]);
   }
   @override
 Widget build(BuildContext c) => Scaffold(
