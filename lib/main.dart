@@ -586,12 +586,13 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
  bool _playbackTouched=false;
+ int? _restoreExpectedIndex;
  bool get _isMusicSource { final tag=audio.sequenceState.currentSource?.tag; return tag is MediaItem && tag.album=='Эфир'; }
  Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
  @override void initState(){
   super.initState();
   WidgetsBinding.instance.addObserver(this);
-  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;_playbackTouched=true;_schedulePlaybackSave();if(mounted)setState((){});}});
+  _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null&&_isMusicSource){current=i;if(_restoreExpectedIndex!=i)_playbackTouched=true;_schedulePlaybackSave();if(mounted)setState((){});}});
   _positionSubscription=audio.positionStream.listen((_) {if(_isMusicSource)_schedulePlaybackSave();});
   _playerStateSubscription=audio.playerStateStream.listen((_) {if(_isMusicSource){if(audio.playing){_schedulePlaybackSave();}else{unawaited(_persistPlaybackState());}}});
   unawaited(_restoreLibrary());
@@ -629,7 +630,12 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
     // Do not let a late disk restore replace playback started during startup.
     if(mounted&&!_playbackTouched&&p.getString('efir_last_audio_type_v1')!='podcast'){
      final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:'Локальный файл',album:'Эфир'))).toList();
-     await audio.setAudioSources(sources,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
+     _restoreExpectedIndex=current;
+     try {
+      await audio.setAudioSources(sources,initialIndex:current,initialPosition:Duration(milliseconds:p.getInt('efir_position_ms')??0));
+     } finally {
+      _restoreExpectedIndex=null;
+     }
      // A user can start another source while Android/just_audio is preparing
      // the restored playlist. Do not apply stale modes or resume over it.
      if(_playbackTouched||!_isMusicSource)return;
