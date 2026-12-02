@@ -364,9 +364,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    for(final entry in _downloads.entries){
     final candidate=File(entry.value);
     final absolutePath=candidate.absolute.path;
-    final entityType=FileSystemEntity.typeSync(
+    // Storage metadata can be slow on external or emulated volumes;
+    // keep the restore path off the UI thread while still refusing symlinks.
+    final entityType=await FileSystemEntity.type(
      absolutePath,followLinks:false,
     );
+    if(!mounted)return;
     if(!absolutePath.startsWith(allowedPrefix)||
        absolutePath.endsWith('.part')||
        entityType!=FileSystemEntityType.file){
