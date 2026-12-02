@@ -841,6 +841,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final n=await showModalBottomSheet<int>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Таймер сна')),for(final m in [15,30,45,60,90])ListTile(title:Text('$m минут'),onTap:()=>Navigator.pop(c,m)),ListTile(title:const Text('Отключить'),onTap:()=>Navigator.pop(c,0))])));
   if(n==null)return;
   final nextDeadline=n==0?null:DateTime.now().add(Duration(minutes:n)).millisecondsSinceEpoch;
+  // Invalidate the previous callback before awaiting storage. Otherwise an
+  // almost-expired timer could pause playback while its replacement is saved.
+  _sleepTimerRevision++;
+  _sleepTimer?.cancel();
+  _sleepTimer=null;
   try{
    final prefs=await SharedPreferences.getInstance();
    final saved=n==0
@@ -849,10 +854,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(!saved)throw StateError('Sleep timer preference was not saved');
   }catch(error){
    debugPrint('Podcast sleep timer save: $error');
-   if(mounted)_msg('Не удалось сохранить таймер сна');
+   // Keep the previous deadline active if the replacement could not be saved.
+   _armSleepTimer();
+   if(mounted){setState((){});_msg('Не удалось сохранить таймер сна');}
    return;
   }
-  _sleepTimer?.cancel();
   _sleepDeadlineMs=nextDeadline;
   _armSleepTimer();
   if(mounted)setState((){});
