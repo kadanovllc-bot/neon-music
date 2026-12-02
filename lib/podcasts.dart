@@ -1076,24 +1076,22 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }catch(err,stack){
    if(!saved){
     if(completedFile!=null){
-     // Delete the failed transfer only while this URL still points to its
-     // own file. A concurrent operation may already have adopted that path.
+     // Remove only this operation's mapping. If another operation has already
+     // installed a different path, this completed file is otherwise orphaned.
      if(_downloads[e.audioUrl]==completedFile!.path){
       _downloads.remove(e.audioUrl);
-      try{
-       final fileStillExists=await completedFile!.exists();
-       // File I/O yields to other downloads. Re-check ownership immediately
-       // before deletion in case a concurrent save adopted this same path.
-       if(fileStillExists&&_downloads[e.audioUrl]!=completedFile!.path){
-        await completedFile!.delete();
-       }else if(fileStillExists){
-        debugPrint('Podcast completed download cleanup skipped: file was adopted by another operation');
-       }
-      }catch(cleanupError){
-       debugPrint('Podcast completed download cleanup: $cleanupError');
+     }
+     try{
+      final fileStillExists=await completedFile!.exists();
+      // File I/O yields to other downloads. Re-check ownership immediately
+      // before deletion in case a concurrent save adopted this same path.
+      if(fileStillExists&&_downloads[e.audioUrl]!=completedFile!.path){
+       await completedFile!.delete();
+      }else if(fileStillExists){
+       debugPrint('Podcast completed download cleanup skipped: file was adopted by another operation');
       }
-     }else{
-      debugPrint('Podcast completed download cleanup skipped: newer file mapping exists');
+     }catch(cleanupError){
+      debugPrint('Podcast completed download cleanup: $cleanupError');
      }
     }
     if(partial!=null){
