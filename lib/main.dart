@@ -906,8 +906,39 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final availableTrackPaths=tracks.map((track)=>track.path).toSet();
    final restoredFavorites=readStringList('efir_favorites');
    favorites.addAll(restoredFavorites.where(availableTrackPaths.contains).toSet());
-   final savedArtwork=p.getString('efir_track_artwork_v1');if(savedArtwork!=null){try{final map=Map<String,String>.from(jsonDecode(savedArtwork) as Map);for(final track in tracks){final path=map[track.path];if(path!=null&&File(path).existsSync())track.artworkPath=path;}}catch(e){debugPrint('Artwork restore: $e');}}
-   final savedGenres=p.getString('efir_track_genres_v1');if(savedGenres!=null){try{trackGenres.addAll(Map<String,String>.from(jsonDecode(savedGenres) as Map));}catch(e){debugPrint('Track genres restore: $e');}}
+   final savedArtwork=p.getString('efir_track_artwork_v1');
+   if(savedArtwork!=null){
+    try{
+     final decoded=jsonDecode(savedArtwork);
+     if(decoded is! Map)throw const FormatException('Expected an artwork map');
+     for(final entry in decoded.entries){
+      try{
+       if(entry.key is! String||entry.value is! String||!availableTrackPaths.contains(entry.key)){
+        throw const FormatException('Invalid artwork record');
+       }
+       final artworkPath=entry.value as String;
+       if(artworkPath.isNotEmpty&&File(artworkPath).existsSync()){
+        tracks.firstWhere((track)=>track.path==entry.key).artworkPath=artworkPath;
+       }
+      }catch(error){debugPrint('Artwork record skipped: $error');}
+     }
+    }catch(error){debugPrint('Artwork restore: $error');}
+   }
+   final savedGenres=p.getString('efir_track_genres_v1');
+   if(savedGenres!=null){
+    try{
+     final decoded=jsonDecode(savedGenres);
+     if(decoded is! Map)throw const FormatException('Expected a genre map');
+     for(final entry in decoded.entries){
+      if(entry.key is String&&entry.value is String&&availableTrackPaths.contains(entry.key)){
+       final genre=(entry.value as String).trim();
+       if(genre.isNotEmpty)trackGenres[entry.key as String]=genre;
+      }else{
+       debugPrint('Track genre record skipped: invalid key or value');
+      }
+     }
+    }catch(error){debugPrint('Track genres restore: $error');}
+   }
    final savedPlaylists=p.getString('efir_playlists_v1');
    if(savedPlaylists!=null){
     try{
