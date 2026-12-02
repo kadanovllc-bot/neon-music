@@ -12,6 +12,17 @@ on:
       - 'EFIR_restored_source.zip'
       - '.github/workflows/android.yml'
       - '!**/*.md'
+  pull_request:
+    branches: [feature/efir-platform-foundation]
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'shorebird.yaml'
+      - 'EFIR_restored_source.zip'
+      - '.github/workflows/android.yml'
+      - '!**/*.md'
   workflow_dispatch:
     inputs:
       operation:
