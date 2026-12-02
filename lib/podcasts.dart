@@ -35,6 +35,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  final _search=TextEditingController(); final _player=AudioPlayer(handleInterruptions:true);
  StreamSubscription<void>? _noisyOutputSubscription;
  StreamSubscription<Duration>? _positionSubscription;
+ StreamSubscription<PlayerState>? _playerStateSubscription;
  Timer? _playbackSaveTimer;
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
  final Set<String> _subscribed={}; final List<PodcastShow> _shows=[];
@@ -46,6 +47,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   super.initState();
   WidgetsBinding.instance.addObserver(this);
   _positionSubscription=_player.positionStream.listen((_)=>_schedulePlaybackSave());
+   _playerStateSubscription=_player.playerStateStream.listen((_)=>_schedulePlaybackSave(delay:const Duration(milliseconds:250)));
   unawaited(_bindNoisyOutput());
   _restore();
  }
@@ -99,7 +101,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
    _speed=p.getDouble('efir_podcast_speed_v1')??1.0;
    final last=p.getString('efir_podcast_last_episode_v1');
-   if(last!=null){
+   // Do not let an asynchronous restore overwrite playback started by the user.
+    if(last!=null&&mounted&&_playing==null&&!_player.playing){
     final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(last)));
     final media=MediaItem(id:episode.guid.isEmpty?episode.audioUrl:episode.guid,title:episode.title,artist:episode.showTitle,album:'Подкасты',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork));
     final local=_downloads[episode.audioUrl];
