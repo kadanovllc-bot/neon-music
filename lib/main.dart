@@ -1053,6 +1053,10 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
    if(audio.playing)await audio.pause();
    await audio.setAudioSources(sources,initialIndex:current,preload:true);
+   // Podcasts share the process-wide AudioPlayer, so restore the music
+   // service's own speed whenever music takes ownership of the player.
+   final musicPrefs=await SharedPreferences.getInstance();
+   await audio.setSpeed((musicPrefs.getDouble('efir_playback_speed')??1.0).clamp(0.5,3.0).toDouble());
    await _persistPlaybackState();
    await audio.setShuffleModeEnabled(shuffle);
    await audio.setLoopMode(loop);
@@ -1144,6 +1148,10 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final artworkUri=await _efirDefaultArtworkUri();
    final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
    await audio.setAudioSources(sources,initialIndex:current,initialPosition:nextPosition,preload:true);
+   // Queue edits can happen after switching from podcasts; re-apply the
+   // persisted music speed instead of inheriting the podcast playback rate.
+   final musicPrefs=await SharedPreferences.getInstance();
+   await audio.setSpeed((musicPrefs.getDouble('efir_playback_speed')??1.0).clamp(0.5,3.0).toDouble());
    await audio.setShuffleModeEnabled(shuffle);
    await audio.setLoopMode(loop);
    await _persistLibrary();
