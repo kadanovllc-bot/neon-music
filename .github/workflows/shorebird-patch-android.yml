@@ -1,126 +1,13 @@
-name: Shorebird Patch Android — Эфир
+name: DEPRECATED — use android.yml for Shorebird patches
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "lib/**"
-      - "EFIR_restored_source.zip"
-    branches: [main]
-
-permissions:
-  contents: read
 
 jobs:
-  patch:
+  retired:
     runs-on: ubuntu-latest
-    env:
-      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Verify Shorebird configuration
-        run: |
-          set -e
-          test -s shorebird.yaml
-          grep -q '^app_id:' shorebird.yaml
-          if [ -z "$SHOREBIRD_TOKEN" ]; then
-            echo "::error::SHOREBIRD_TOKEN is missing from repository Actions secrets."
-            exit 1
-          fi
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Shorebird
-        uses: shorebirdtech/setup-shorebird@v1
-        with:
-          cache: true
-
-      - name: Setup Flutter for Android project generation
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-
-      - name: Restore approved Flutter source
-        run: |
-          set -e
-          test -f EFIR_restored_source.zip
-          unzip -q EFIR_restored_source.zip -d project
-          PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
-          test -n "$PROJECT_DIR"
-          cp lib/main.dart "$PROJECT_DIR/lib/main.dart"
-          cp lib/podcasts.dart "$PROJECT_DIR/lib/podcasts.dart"
-          cp pubspec.yaml "$PROJECT_DIR/pubspec.yaml"
-          cp shorebird.yaml "$PROJECT_DIR/shorebird.yaml"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          sha256sum "$PROJECT_DIR/lib/main.dart"
-
-      - name: Generate Android project and match release configuration
-        run: |
-          set -e
-          cd "$PROJECT_DIR"
-          flutter create --platforms=android --project-name neon_music .
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p = Path("android/app/build.gradle.kts")
-          if not p.exists():
-              p = Path("android/app/build.gradle")
-          if not p.exists():
-              raise SystemExit("Android Gradle file not found")
-          s = p.read_text()
-          lines = s.splitlines()
-          changed = False
-          for i, line in enumerate(lines):
-              if re.match(r'^\s*compileSdk\s*=', line):
-                  indent = line[:len(line) - len(line.lstrip())]
-                  lines[i] = indent + 'compileSdk = 36'
-                  changed = True
-                  break
-              if re.match(r'^\s*compileSdkVersion\s+', line):
-                  indent = line[:len(line) - len(line.lstrip())]
-                  lines[i] = indent + 'compileSdkVersion 36'
-                  changed = True
-                  break
-          if not changed:
-              raise SystemExit("compileSdk setting not found in " + str(p) + "; first lines: " + repr(lines[:80]))
-          s = "\n".join(lines) + "\n"
-          p.write_text(s)
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          m = manifest.read_text()
-          if 'android.permission.INTERNET' not in m:
-              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>', m, count=1)
-          m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
-          manifest.write_text(m)
-          PY
-
-      - name: Resolve dependencies and normalize plugin SDK
-        run: |
-          set -e
-          cd "$PROJECT_DIR"
-          flutter pub get
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          cache = Path.home() / ".pub-cache" / "hosted"
-          for p in cache.glob("**/android/build.gradle*"):
-              try:
-                  s = p.read_text()
-              except UnicodeDecodeError:
-                  continue
-              n = re.sub(r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)[^\s;]+', r'\g<1>36', s)
-              if n != s:
-                  p.write_text(n)
-          PY
-
-      - name: Publish Shorebird patch without reinstalling the app
-        run: |
-          set -e
-          cd "$PROJECT_DIR"
-          shorebird --version
-          shorebird patch android --release-version=1.2.4+7 --track=stable
+      - run: |
+          echo "This legacy workflow is disabled because it targeted obsolete release 1.2.4+7."
+          echo "Use the 'Build Эфир and publish Shorebird updates' workflow instead."
+          exit 1

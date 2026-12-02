@@ -1,32 +1,59 @@
-name: Build Эфир APK
+name: Build Эфир and publish Shorebird updates
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/telegram-stories-camera-avatars]
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'shorebird.yaml'
+      - 'EFIR_restored_source.zip'
+      - '.github/workflows/android.yml'
+      - '!**/*.md'
   workflow_dispatch:
+    inputs:
+      operation:
+        description: 'Shorebird operation'
+        required: true
+        type: choice
+        options:
+          - patch
+          - release
+        default: patch
+
+concurrency:
+  group: efir-android-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
+env:
+  SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+
 jobs:
-  build:
+  prepare:
     runs-on: ubuntu-latest
+    outputs:
+      project_dir: project
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-
+          java-version: '21'
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-
-      - name: Restore project assets and use the single source of truth
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+      - name: Restore project source and assets
         run: |
           set -e
           test -f EFIR_restored_source.zip
@@ -38,16 +65,11 @@ jobs:
           cp shorebird.yaml project/shorebird.yaml
           test -f project/lib/main.dart
           test -f project/assets/mountain_cover.jpg
-          test -f project/assets/deep_vibes.jpg
-          test -f project/assets/chill_morning.jpg
-          test -f project/assets/electronic.jpg
           echo "PROJECT_DIR=project" >> "$GITHUB_ENV"
-          echo "Using checked-in lib/main.dart as the only app source."
           sha256sum project/lib/main.dart
-
       - name: Generate Android project
         run: |
-          cd "$PROJECT_DIR"
+          cd project
           flutter create --platforms=android --project-name neon_music .
           python3 - <<'PY'
           from pathlib import Path
@@ -63,18 +85,32 @@ jobs:
               s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
           if n == 0:
               raise SystemExit("compileSdk setting not found")
+          s, n = re.subn(r'minSdk\s*=\s*[^\s]+', 'minSdk = 23', s, count=1)
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
-          if 'android.permission.INTERNET' not in m:
-              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>', m, count=1)
+          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO"):
+              value = f'android.permission.{permission}'
+              if value not in m:
+                  m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="' + value + '"/>', m, count=1)
           m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
           manifest.write_text(m)
+          # Enable Android biometric authentication and protect encrypted-key material from backup.
+          m = manifest.read_text()
+          if 'android.permission.USE_BIOMETRIC' not in m:
+              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
+          m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
+          manifest.write_text(m)
+          activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
+          if activity.exists():
+              a = activity.read_text()
+              a = a.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")
+              a = a.replace("FlutterActivity()", "FlutterFragmentActivity()")
+              activity.write_text(a)
           PY
-
       - name: Resolve dependencies and normalize plugin SDK
         run: |
-          cd "$PROJECT_DIR"
+          cd project
           flutter pub get
           python3 - <<'PY'
           from pathlib import Path
@@ -89,27 +125,287 @@ jobs:
               if n != s:
                   p.write_text(n)
           PY
-
       - name: Analyze Dart source
         run: |
-          cd "$PROJECT_DIR"
+          cd project
           set +e
           flutter analyze lib/main.dart --no-pub 2>&1 | tee "$RUNNER_TEMP/efir-analysis.log"
           set -e
           if grep -Eq ' error • | warning • ' "$RUNNER_TEMP/efir-analysis.log"; then
-            echo "Dart analyzer found errors or warnings."
+            cat "$RUNNER_TEMP/efir-analysis.log"
             exit 1
           fi
-          echo "No Dart errors or warnings. Informational lints do not block the build."
 
-      - name: Build release APK
+  patch:
+    needs: prepare
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'patch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+      - name: Restore patch source
         run: |
-          cd "$PROJECT_DIR"
-          flutter build apk --release
+          set -e
+          unzip -q EFIR_restored_source.zip -d project
+          cp lib/main.dart project/lib/main.dart
+          cp lib/podcasts.dart project/lib/podcasts.dart
+          cp lib/music_catalog.dart project/lib/music_catalog.dart
+          cp pubspec.yaml project/pubspec.yaml
+          cp shorebird.yaml project/shorebird.yaml
+          cd project
+          flutter create --platforms=android --project-name neon_music .
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle.kts")
+          if not p.exists():
+              p = Path("android/app/build.gradle")
+          s = p.read_text()
+          s, n = re.subn(r'compileSdk\s*=\s*[^\s]+', 'compileSdk = 36', s, count=1)
+          if n == 0:
+              s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
+          if n == 0:
+              raise SystemExit("compileSdk setting not found")
+          s, n = re.subn(r'minSdk\s*=\s*[^\s]+', 'minSdk = 23', s, count=1)
+          p.write_text(s)
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO"):
+              value = f'android.permission.{permission}'
+              if value not in m:
+                  m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="' + value + '"/>', m, count=1)
+          m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
+          manifest.write_text(m)
+          # Enable Android biometric authentication and protect encrypted-key material from backup.
+          m = manifest.read_text()
+          if 'android.permission.USE_BIOMETRIC' not in m:
+              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
+          m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
+          manifest.write_text(m)
+          activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
+          if activity.exists():
+              a = activity.read_text()
+              a = a.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")
+              a = a.replace("FlutterActivity()", "FlutterFragmentActivity()")
+              activity.write_text(a)
+          PY
+          flutter pub get
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          cache = Path.home() / ".pub-cache" / "hosted"
+          for p in cache.glob("**/android/build.gradle*"):
+              try:
+                  s = p.read_text()
+              except UnicodeDecodeError:
+                  continue
+              n = re.sub(r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)[^\s;]+', r'\g<1>36', s)
+              if n != s:
+                  p.write_text(n)
+          PY
+      - name: Publish patch to installed baseline 1.2.13+16
+        uses: shorebirdtech/shorebird-patch@v1
+        with:
+          platform: android
+          release-version: 1.2.13+16
+          track: stable
+          working-directory: project
+          args: ''
 
-      - name: Upload APK
+  release:
+    needs: prepare
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+      - name: Restore release source
+        run: |
+          unzip -q EFIR_restored_source.zip -d project
+          cp lib/main.dart project/lib/main.dart
+          cp lib/podcasts.dart project/lib/podcasts.dart
+          cp lib/music_catalog.dart project/lib/music_catalog.dart
+          cp pubspec.yaml project/pubspec.yaml
+          cp shorebird.yaml project/shorebird.yaml
+          cd project
+          flutter create --platforms=android --project-name neon_music .
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle.kts")
+          if not p.exists():
+              p = Path("android/app/build.gradle")
+          if not p.exists():
+              raise SystemExit("Android Gradle file not found")
+          s = p.read_text()
+          s, n = re.subn(r'compileSdk\s*=\s*[^\s]+', 'compileSdk = 36', s, count=1)
+          if n == 0:
+              s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
+          if n == 0:
+              raise SystemExit("compileSdk setting not found")
+          s, n = re.subn(r'minSdk\s*=\s*[^\s]+', 'minSdk = 23', s, count=1)
+          p.write_text(s)
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO"):
+              value = f'android.permission.{permission}'
+              if value not in m:
+                  m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="' + value + '"/>', m, count=1)
+          m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
+          manifest.write_text(m)
+          # Enable Android biometric authentication and protect encrypted-key material from backup.
+          m = manifest.read_text()
+          if 'android.permission.USE_BIOMETRIC' not in m:
+              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
+          m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
+          manifest.write_text(m)
+          activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
+          if activity.exists():
+              a = activity.read_text()
+              a = a.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")
+              a = a.replace("FlutterActivity()", "FlutterFragmentActivity()")
+              activity.write_text(a)
+          PY
+          flutter pub get
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          cache = Path.home() / ".pub-cache" / "hosted"
+          changed = []
+          for p in cache.glob("**/android/build.gradle*"):
+              try:
+                  s = p.read_text()
+              except UnicodeDecodeError:
+                  continue
+              n = re.sub(r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)[^\s;]+', r'\g<1>36', s)
+              if n != s:
+                  p.write_text(n)
+                  changed.append(str(p))
+          print("Normalized plugin compileSdk to 36:", changed)
+          PY
+      - name: Create a new Shorebird baseline release
+        uses: shorebirdtech/shorebird-release@v1
+        with:
+          flutter-version: latest
+          platform: android
+          working-directory: project
+          args: --artifact=apk
+      - name: Upload APK only for a new baseline
         uses: actions/upload-artifact@v4
         with:
-          name: Efir-Android-APK
-          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          name: Efir-Shorebird-Baseline-APK
+          path: project/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+
+  apk:
+    needs: prepare
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'release')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Restore project source
+        run: |
+          set -e
+          unzip -q EFIR_restored_source.zip -d project
+          cp lib/main.dart project/lib/main.dart
+          cp lib/podcasts.dart project/lib/podcasts.dart
+          cp lib/music_catalog.dart project/lib/music_catalog.dart
+          cp pubspec.yaml project/pubspec.yaml
+          cp shorebird.yaml project/shorebird.yaml
+          cd project
+          flutter create --platforms=android --project-name neon_music .
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle.kts")
+          if not p.exists():
+              p = Path("android/app/build.gradle")
+          s = p.read_text()
+          s, n = re.subn(r'compileSdk\s*=\s*[^\s]+', 'compileSdk = 36', s, count=1)
+          if n == 0:
+              s, n = re.subn(r'compileSdkVersion\s+[^\s]+', 'compileSdkVersion 36', s, count=1)
+          if n == 0:
+              raise SystemExit("compileSdk setting not found")
+          s, n = re.subn(r'minSdk\s*=\s*[^\s]+', 'minSdk = 23', s, count=1)
+          p.write_text(s)
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          for permission in ("INTERNET", "CAMERA", "RECORD_AUDIO"):
+              value = f'android.permission.{permission}'
+              if value not in m:
+                  m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="' + value + '"/>', m, count=1)
+          m = re.sub(r'android:label="[^"]+"', 'android:label="Эфир"', m, count=1)
+          manifest.write_text(m)
+          # Enable Android biometric authentication and protect encrypted-key material from backup.
+          m = manifest.read_text()
+          if 'android.permission.USE_BIOMETRIC' not in m:
+              m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
+          m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
+          manifest.write_text(m)
+          activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
+          if activity.exists():
+              a = activity.read_text()
+              a = a.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")
+              a = a.replace("FlutterActivity()", "FlutterFragmentActivity()")
+              activity.write_text(a)
+          PY
+          flutter pub get
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          cache = Path.home() / ".pub-cache" / "hosted"
+          for p in cache.glob("**/android/build.gradle*"):
+              try:
+                  s = p.read_text()
+              except UnicodeDecodeError:
+                  continue
+              n = re.sub(r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)[^\s;]+', r'\g<1>36', s)
+              if n != s:
+                  p.write_text(n)
+          PY
+      - name: Build installable release APK
+        working-directory: project
+        run: flutter build apk --release
+      - name: Upload Эфир APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Efir-fixed-release-APK
+          path: project/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
