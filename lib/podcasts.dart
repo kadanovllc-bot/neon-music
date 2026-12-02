@@ -54,13 +54,8 @@ bool _isEfirPodcastMediaItem(Object? value) {
 bool _looksLikeNonAudioPodcastPayload(List<int> bytes) {
  if(bytes.isEmpty)return false;
  final prefix=latin1.decode(bytes,allowInvalid:true)
-  .replaceFirst('\\uFEFF','').trimLeft().toLowerCase();
- return prefix.startsWith('<!doctype html')||
-  prefix.startsWith('<html')||
-  prefix.startsWith('<?xml')||
-  prefix.startsWith('<rss')||
-  prefix.startsWith('{')||
-  prefix.startsWith('[');
+  .replaceFirst(String.fromCharCode(0xFEFF),'').trimLeft().toLowerCase();
+ return prefix.startsWith('<')||prefix.startsWith('{')||prefix.startsWith('[');
 }
 
 class PodcastShow {
