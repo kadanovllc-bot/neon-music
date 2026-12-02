@@ -105,7 +105,30 @@ jobs:
           if 'android.permission.USE_BIOMETRIC' not in m:
               m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
           m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
+          # Register the audio_service foreground service and media-button receiver.
+          # These declarations are required in addition to the runtime JustAudioBackground.init().
+          if 'xmlns:tools=' not in m:
+              m = re.sub(r'<manifest\b', '<manifest xmlns:tools="http://schemas.android.com/tools"', m, count=1)
+          service = """    <service android:name="com.ryanheise.audioservice.AudioService"
+              android:foregroundServiceType="mediaPlayback"
+              android:exported="true" tools:ignore="Instantiatable">
+              <intent-filter>
+                  <action android:name="android.media.browse.MediaBrowserService" />
+              </intent-filter>
+          </service>"""
+          receiver = """    <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+              android:exported="true" tools:ignore="Instantiatable">
+              <intent-filter>
+                  <action android:name="android.intent.action.MEDIA_BUTTON" />
+              </intent-filter>
+          </receiver>"""
+          if 'com.ryanheise.audioservice.AudioService"' not in m:
+              m = re.sub(r'</application>', service + '\\n    </application>', m, count=1)
+          if 'com.ryanheise.audioservice.MediaButtonReceiver' not in m:
+              m = re.sub(r'</application>', receiver + '\\n    </application>', m, count=1)
           manifest.write_text(m)
+          assert 'com.ryanheise.audioservice.AudioService"' in m, 'AudioService missing from manifest'
+          assert 'com.ryanheise.audioservice.MediaButtonReceiver' in m, 'MediaButtonReceiver missing from manifest'
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
@@ -204,7 +227,30 @@ jobs:
           if 'android.permission.USE_BIOMETRIC' not in m:
               m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
           m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
+          # Register the audio_service foreground service and media-button receiver.
+          # These declarations are required in addition to the runtime JustAudioBackground.init().
+          if 'xmlns:tools=' not in m:
+              m = re.sub(r'<manifest\b', '<manifest xmlns:tools="http://schemas.android.com/tools"', m, count=1)
+          service = """    <service android:name="com.ryanheise.audioservice.AudioService"
+              android:foregroundServiceType="mediaPlayback"
+              android:exported="true" tools:ignore="Instantiatable">
+              <intent-filter>
+                  <action android:name="android.media.browse.MediaBrowserService" />
+              </intent-filter>
+          </service>"""
+          receiver = """    <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+              android:exported="true" tools:ignore="Instantiatable">
+              <intent-filter>
+                  <action android:name="android.intent.action.MEDIA_BUTTON" />
+              </intent-filter>
+          </receiver>"""
+          if 'com.ryanheise.audioservice.AudioService"' not in m:
+              m = re.sub(r'</application>', service + '\\n    </application>', m, count=1)
+          if 'com.ryanheise.audioservice.MediaButtonReceiver' not in m:
+              m = re.sub(r'</application>', receiver + '\\n    </application>', m, count=1)
           manifest.write_text(m)
+          assert 'com.ryanheise.audioservice.AudioService"' in m, 'AudioService missing from manifest'
+          assert 'com.ryanheise.audioservice.MediaButtonReceiver' in m, 'MediaButtonReceiver missing from manifest'
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
@@ -298,7 +344,30 @@ jobs:
           if 'android.permission.USE_BIOMETRIC' not in m:
               m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
           m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
+          # Register the audio_service foreground service and media-button receiver.
+          # These declarations are required in addition to the runtime JustAudioBackground.init().
+          if 'xmlns:tools=' not in m:
+              m = re.sub(r'<manifest\b', '<manifest xmlns:tools="http://schemas.android.com/tools"', m, count=1)
+          service = """    <service android:name="com.ryanheise.audioservice.AudioService"
+              android:foregroundServiceType="mediaPlayback"
+              android:exported="true" tools:ignore="Instantiatable">
+              <intent-filter>
+                  <action android:name="android.media.browse.MediaBrowserService" />
+              </intent-filter>
+          </service>"""
+          receiver = """    <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+              android:exported="true" tools:ignore="Instantiatable">
+              <intent-filter>
+                  <action android:name="android.intent.action.MEDIA_BUTTON" />
+              </intent-filter>
+          </receiver>"""
+          if 'com.ryanheise.audioservice.AudioService"' not in m:
+              m = re.sub(r'</application>', service + '\\n    </application>', m, count=1)
+          if 'com.ryanheise.audioservice.MediaButtonReceiver' not in m:
+              m = re.sub(r'</application>', receiver + '\\n    </application>', m, count=1)
           manifest.write_text(m)
+          assert 'com.ryanheise.audioservice.AudioService"' in m, 'AudioService missing from manifest'
+          assert 'com.ryanheise.audioservice.MediaButtonReceiver' in m, 'MediaButtonReceiver missing from manifest'
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
@@ -396,7 +465,30 @@ jobs:
           if 'android.permission.USE_BIOMETRIC' not in m:
               m = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>', m, count=1)
           m = re.sub(r'<application\b', '<application android:allowBackup="false"', m, count=1)
+          # Register the audio_service foreground service and media-button receiver.
+          # These declarations are required in addition to the runtime JustAudioBackground.init().
+          if 'xmlns:tools=' not in m:
+              m = re.sub(r'<manifest\b', '<manifest xmlns:tools="http://schemas.android.com/tools"', m, count=1)
+          service = """    <service android:name="com.ryanheise.audioservice.AudioService"
+              android:foregroundServiceType="mediaPlayback"
+              android:exported="true" tools:ignore="Instantiatable">
+              <intent-filter>
+                  <action android:name="android.media.browse.MediaBrowserService" />
+              </intent-filter>
+          </service>"""
+          receiver = """    <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+              android:exported="true" tools:ignore="Instantiatable">
+              <intent-filter>
+                  <action android:name="android.intent.action.MEDIA_BUTTON" />
+              </intent-filter>
+          </receiver>"""
+          if 'com.ryanheise.audioservice.AudioService"' not in m:
+              m = re.sub(r'</application>', service + '\\n    </application>', m, count=1)
+          if 'com.ryanheise.audioservice.MediaButtonReceiver' not in m:
+              m = re.sub(r'</application>', receiver + '\\n    </application>', m, count=1)
           manifest.write_text(m)
+          assert 'com.ryanheise.audioservice.AudioService"' in m, 'AudioService missing from manifest'
+          assert 'com.ryanheise.audioservice.MediaButtonReceiver' in m, 'MediaButtonReceiver missing from manifest'
           activity = Path("android/app/src/main/kotlin/com/example/neon_music/MainActivity.kt")
           if activity.exists():
               a = activity.read_text()
