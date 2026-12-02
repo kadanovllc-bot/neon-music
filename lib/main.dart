@@ -1098,7 +1098,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   final sequence=audio.sequenceState.sequence;
   final oldQueuePaths=sequence.map((source){
    final tag=source.tag;
-   return tag is MediaItem&&tag.album=='Эфир'?tag.id:null;
+   return tag is MediaItem?tag.id:null;
   }).whereType<String>().toList();
   final activePath=_isMusicSource?active?.path:null;
   final oldQueueIndex=audio.currentIndex??(activePath==null?-1:oldQueuePaths.indexOf(activePath));
