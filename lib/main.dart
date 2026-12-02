@@ -1234,7 +1234,19 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }));
  }
  void _recordListeningProgress(Duration position) {
-  final track=active;final now=DateTime.now();
+  // Attribute background progress to the MediaItem actually owned by the
+  // shared player, not a possibly lagging UI current index.
+  final tag=audio.sequenceState.currentSource?.tag;
+  final sourcePath=_isEfirMusicMediaItem(tag)?tag.id:null;
+  Track? track;
+  if(sourcePath==null){
+   track=active;
+  }else{
+   for(final candidate in tracks){
+    if(candidate.path==sourcePath){track=candidate;break;}
+   }
+  }
+  final now=DateTime.now();
   if(track==null||!audio.playing){_lastStatsPosition=position;_lastStatsWallClock=now;return;}
   final previous=_lastStatsPosition;final previousWall=_lastStatsWallClock;
   _lastStatsPosition=position;_lastStatsWallClock=now;
