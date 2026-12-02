@@ -692,6 +692,15 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final p=await SharedPreferences.getInstance();
    final paths=(p.getStringList('efir_track_paths')??[]).where((path)=>File(path).existsSync()).toList();
    tracks.addAll(paths.map((path)=>Track(path.split(Platform.pathSeparator).last,path)));
+   // Restore the last saved queue order; retain any library files added later.
+   if(p.getBool('efir_music_remember_queue')??true){
+    final savedQueue=p.getStringList('efir_music_queue_paths')??[];
+    if(savedQueue.isNotEmpty){
+     final byPath={for(final track in tracks)track.path:track};
+     final restoredQueue=savedQueue.where(byPath.containsKey).map((path)=>byPath.remove(path)!).toList();
+     tracks..clear()..addAll(restoredQueue)..addAll(byPath.values);
+    }
+   }
    favorites.addAll(p.getStringList('efir_favorites')??[]);
    final savedPlaylists=p.getString('efir_playlists_v1');
    if(savedPlaylists!=null){final decoded=jsonDecode(savedPlaylists) as Map<String,dynamic>;playlists.addAll(decoded.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
@@ -753,6 +762,14 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    final shuffleEnabled=shuffle;
    final loopMode=loop;
    final trackPaths=tracks.map((t)=>t.path).toList();
+   final rememberQueue=p.getBool('efir_music_remember_queue')??true;
+   final queuePaths=audio.sequenceState.sequence
+    .map((source)=>source.tag)
+    .whereType<MediaItem>()
+    .where((item)=>item.album=='Эфир')
+    .map((item)=>item.id)
+    .where((path)=>trackPaths.contains(path))
+    .toList();
    final savedFavorites=favorites.toList();
    await p.setInt('efir_current_index',index);
    await p.setInt('efir_position_ms',position);
@@ -761,6 +778,11 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    await p.setInt('efir_loop_mode',loopMode.index);
    await p.setBool('efir_loop_one',loopMode==LoopMode.one);
    await p.setStringList('efir_track_paths',trackPaths);
+   if(rememberQueue){
+    await p.setStringList('efir_music_queue_paths',queuePaths.isEmpty?trackPaths:queuePaths);
+   }else{
+    await p.remove('efir_music_queue_paths');
+   }
    await p.setStringList('efir_favorites',savedFavorites);
    // Mark music as the last owner only if a podcast/source switch did not
    // happen while the snapshot was being written.
