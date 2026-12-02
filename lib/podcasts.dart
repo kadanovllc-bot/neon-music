@@ -425,7 +425,23 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    }
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
    final savedSleepDeadline=p.getInt('efir_podcast_sleep_deadline_ms_v1');
-   if(savedSleepDeadline!=null){_sleepDeadlineMs=savedSleepDeadline;_armSleepTimer();}
+   if(savedSleepDeadline!=null){
+    final nowMs=DateTime.now().millisecondsSinceEpoch;
+    final latestAllowedDeadline=nowMs+const Duration(minutes:90).inMilliseconds;
+    if(savedSleepDeadline>0&&savedSleepDeadline<=latestAllowedDeadline){
+     // Positive past deadlines are retained so resume can expire them safely.
+     _sleepDeadlineMs=savedSleepDeadline;
+     _armSleepTimer();
+    }else{
+     // Ignore corrupt or implausibly distant deadlines rather than creating
+     // an effectively unbounded Timer after a clock change or bad preference.
+     try{
+      final removed=await p.remove('efir_podcast_sleep_deadline_ms_v1');
+      if(!removed)throw StateError('Invalid podcast sleep timer was not cleared');
+     }catch(error){debugPrint('Podcast invalid sleep timer cleanup: $error');}
+     if(!mounted)return;
+    }
+   }
    Map<String,dynamic>? playbackSnapshot;
    final snapshotRaw=p.getString('efir_podcast_playback_snapshot_v1');
    if(snapshotRaw!=null){
