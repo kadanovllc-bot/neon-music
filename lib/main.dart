@@ -661,7 +661,14 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   _persistTimer?.cancel();
   _persistTimer=Timer(const Duration(seconds:2),()=>unawaited(_persistPlaybackState()));
  }
- Future<void> _persistPlaybackState() async {
+ Future<void> _persistPlaybackState() {
+  if(!_isMusicSource)return Future<void>.value();
+  // Serialize writes so a delayed older snapshot cannot finish after a newer one.
+  final next=_playbackWriteQueue.then((_)=>_writePlaybackState());
+  _playbackWriteQueue=next.catchError((Object e,StackTrace st){debugPrint('Playback write queue: $e');});
+  return next;
+ }
+ Future<void> _writePlaybackState() async {
   if(!_isMusicSource)return;
   try {
    final p=await SharedPreferences.getInstance();

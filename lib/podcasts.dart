@@ -60,7 +60,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _playbackSaveTimer?.cancel();
   _playbackSaveTimer=Timer(delay,()=>unawaited(_persistPlaybackState()));
  }
- Future<void> _persistPlaybackState() async {
+ Future<void> _persistPlaybackState() {
+  if(_playing==null||!_isPodcastSource)return Future<void>.value();
+  // Serialize writes so a stale save cannot overwrite a more recent episode position.
+  final next=_playbackWriteQueue.then((_)=>_writePlaybackState());
+  _playbackWriteQueue=next.catchError((Object e,StackTrace st){debugPrint('Podcast write queue: $e');});
+  return next;
+ }
+ Future<void> _writePlaybackState() async {
   if(_playing==null||!_isPodcastSource)return;
   try{
    final prefs=await SharedPreferences.getInstance();
