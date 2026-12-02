@@ -85,7 +85,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   WidgetsBinding.instance.removeObserver(this);
   _playbackSaveTimer?.cancel();
   unawaited(_persistPlaybackState());
-  _search.dispose();_sleepTimer?.cancel();_noisyOutputSubscription?.cancel();_positionSubscription?.cancel();_player.dispose();super.dispose();
+  _search.dispose();_sleepTimer?.cancel();_noisyOutputSubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();_player.dispose();super.dispose();
  }
 
  Future<void> _restore() async {
