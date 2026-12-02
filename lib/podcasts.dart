@@ -1105,7 +1105,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    await _persistPlaybackState();
    if(!stillOwnsPlayIntent())return;
    if(mounted)setState((){});
-   unawaited(_player.play().catchError((err){_msg('Воспроизведение остановлено: '+err.toString());}));
+   unawaited(_player.play().catchError((err){
+    final message='Воспроизведение остановлено: '+err.toString();
+    if(mounted){_msg(message);}else{debugPrint('Podcast playback after screen disposal: $err');}
+   }));
    _schedulePlaybackSave();
   }catch(err){_msg('Не удалось воспроизвести: '+err.toString());}
  }
