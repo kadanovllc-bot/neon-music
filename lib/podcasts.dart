@@ -979,6 +979,9 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
       sink.add(chunk);
       receivedBytes+=chunk.length;
      }
+     if(res.contentLength>0&&receivedBytes!=res.contentLength){
+      throw Exception('Загрузка прервана: ожидалось ${res.contentLength} байт, получено $receivedBytes');
+     }
      if(_looksLikeNonAudioPodcastPayload(headerBytes)){
       throw Exception('Сервер вернул страницу или данные вместо аудио');
      }
