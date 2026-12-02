@@ -19,6 +19,12 @@ Future<String?> readAudioGenreMetadata(String path) async {
     if (mp4 != null) return mp4;
     final vorbis = _readVorbisGenre(head);
     if (vorbis != null) return vorbis;
+    if(length>headLength){
+      await handle.setPosition(length-headLength);
+      final tail=await handle.read(headLength);
+      final tailMp4=_readMp4Genre(tail);if(tailMp4!=null)return tailMp4;
+      final tailVorbis=_readVorbisGenre(tail);if(tailVorbis!=null)return tailVorbis;
+    }
     if (length >= 128) {
       await handle.setPosition(length - 128);
       final tail = await handle.read(128);
@@ -63,7 +69,7 @@ String? _readFlacGenre(Uint8List b) {
   return null;
 }
 String? _readVorbisGenre(Uint8List b) {
-  for(final marker in [ascii.encode('\\x03vorbis'),ascii.encode('OpusTags')]){
+  for(final marker in [ascii.encode('\x03vorbis'),ascii.encode('OpusTags')]){
     for(var i=0;i+marker.length+8<=b.length;i++){
       var match=true;for(var j=0;j<marker.length;j++){if(b[i+j]!=marker[j]){match=false;break;}}
       if(!match)continue;
