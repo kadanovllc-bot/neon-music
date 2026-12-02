@@ -31,6 +31,24 @@ class PodcastEpisode {
  factory PodcastEpisode.fromJson(Map<String,dynamic> j)=>PodcastEpisode(title:j['title']??'Эпизод',audioUrl:j['audioUrl']??'',date:j['date']??'',description:j['description']??'',guid:j['guid']??'',showTitle:j['showTitle']??'',artwork:j['artwork']??'');
 }
 
+List<T> _decodePodcastRecords<T>(
+ Iterable<String> records,
+ T Function(Map<String,dynamic>) decode,
+ String label,
+) {
+ final restored=<T>[];
+ for(final record in records){
+  try{
+   final value=jsonDecode(record);
+   if(value is! Map)throw const FormatException('Expected a JSON object');
+   restored.add(decode(Map<String,dynamic>.from(value)));
+  }catch(error){
+   debugPrint('Podcast $label record skipped: $error');
+  }
+ }
+ return restored;
+}
+
 class PodcastsPage extends StatefulWidget {
  final AudioPlayer player; final VoidCallback onEpisode; final ValueChanged<int> onTabChanged; final Future<void> Function()? onBeforePlayback;
  const PodcastsPage({super.key,required this.player,required this.onEpisode,required this.onTabChanged,this.onBeforePlayback});
@@ -206,12 +224,34 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final p=await SharedPreferences.getInstance();
    final sharedVolume=p.getDouble('efir_player_volume_v1');
    if(sharedVolume!=null)await _player.setVolume(sharedVolume.clamp(0.0,1.0).toDouble());
-   _shows.addAll((p.getStringList('efir_podcast_subscriptions_v1')??[]).map((s)=>PodcastShow.fromJson(jsonDecode(s))));
+   _shows.addAll(_decodePodcastRecords(
+    p.getStringList('efir_podcast_subscriptions_v1')??[],
+    PodcastShow.fromJson,'subscription',
+   ));
    _subscribed.addAll(_shows.map((s)=>s.feedUrl));
-   final raw=p.getString('efir_podcast_downloads_v1');if(raw!=null)_downloads.addAll(Map<String,dynamic>.from(jsonDecode(raw)).map((k,v)=>MapEntry(k,v.toString())));
-   final staleDownloads=_downloads.entries.where((entry)=>!File(entry.value).existsSync()).map((entry)=>entry.key).toList();for(final key in staleDownloads){_downloads.remove(key);}if(staleDownloads.isNotEmpty)await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
-   _playlist.addAll((p.getStringList('efir_podcast_playlist_v1')??[]).map((s)=>PodcastEpisode.fromJson(jsonDecode(s))));
-   _bookmarks.addAll((p.getStringList('efir_podcast_bookmarks_v1')??[]).map((s)=>Map<String,dynamic>.from(jsonDecode(s))));
+   final raw=p.getString('efir_podcast_downloads_v1');
+   if(raw!=null){
+    try{
+     final decoded=jsonDecode(raw);
+     if(decoded is! Map)throw const FormatException('Expected a download map');
+     for(final entry in decoded.entries){
+      if(entry.key is String&&entry.value is String&&(entry.value as String).isNotEmpty){
+       _downloads[entry.key as String]=entry.value as String;
+      }
+     }
+    }catch(error){debugPrint('Podcast downloads restore: $error');}
+   }
+   final staleDownloads=_downloads.entries.where((entry)=>!File(entry.value).existsSync()).map((entry)=>entry.key).toList();
+   for(final key in staleDownloads){_downloads.remove(key);}
+   if(staleDownloads.isNotEmpty)await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
+   _playlist.addAll(_decodePodcastRecords(
+    p.getStringList('efir_podcast_playlist_v1')??[],
+    PodcastEpisode.fromJson,'playlist',
+   ));
+   _bookmarks.addAll(_decodePodcastRecords(
+    p.getStringList('efir_podcast_bookmarks_v1')??[],
+    (value)=>value,'bookmark',
+   ));
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
    final savedSleepDeadline=p.getInt('efir_podcast_sleep_deadline_ms_v1');
    if(savedSleepDeadline!=null){_sleepDeadlineMs=savedSleepDeadline;_armSleepTimer();}
