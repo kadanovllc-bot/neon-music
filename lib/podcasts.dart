@@ -130,19 +130,29 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    await prefs.setString('efir_podcast_last_episode_v1',encodedEpisode);
    await prefs.setInt('efir_podcast_position_ms_v1',position);
    await prefs.setBool('efir_podcast_was_playing_v1',wasPlaying);
+   // Re-check the shared player after the awaited compatibility writes.
+   // A music selection or a newer user intent must not publish this snapshot.
    final latestCommitTag=_player.sequenceState.currentSource?.tag;
    final latestCommitId=latestCommitTag is MediaItem?latestCommitTag.id:null;
    if(!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl||
       latestCommitId!=writeMediaId||
       writeIntentRevision!=efirPlaybackRestoreGuard.revision)return;
    final savedAt=DateTime.now().millisecondsSinceEpoch;
-    await prefs.setInt('efir_podcast_saved_at_ms_v1',savedAt);
-    await prefs.setString('efir_podcast_playback_snapshot_v1',jsonEncode({
-     'version':1,'savedAtMs':savedAt,'episode':episode.toJson(),
-     'positionMs':position,'wasPlaying':wasPlaying,'speed':speed,
-    }));
+   await prefs.setInt('efir_podcast_saved_at_ms_v1',savedAt);
+   if(!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl||
+      writeIntentRevision!=efirPlaybackRestoreGuard.revision)return;
+   await prefs.setString('efir_podcast_playback_snapshot_v1',jsonEncode({
+    'version':1,'savedAtMs':savedAt,'episode':episode.toJson(),
+    'positionMs':position,'wasPlaying':wasPlaying,'speed':speed,
+   }));
+   if(!_isPodcastSource||_playing?.audioUrl!=episode.audioUrl||
+      writeIntentRevision!=efirPlaybackRestoreGuard.revision)return;
    await prefs.setDouble('efir_podcast_speed_v1',speed);
-   if(_isPodcastSource&&_playing?.audioUrl==episode.audioUrl){
+   final finalTag=_player.sequenceState.currentSource?.tag;
+   final finalId=finalTag is MediaItem?finalTag.id:null;
+   if(_isPodcastSource&&_playing?.audioUrl==episode.audioUrl&&
+      finalId==writeMediaId&&
+      writeIntentRevision==efirPlaybackRestoreGuard.revision){
     await prefs.setString('efir_last_audio_type_v1','podcast');
    }
   }catch(e){debugPrint('Podcast playback state save: $e');}
