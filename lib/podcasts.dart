@@ -368,7 +368,14 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _refreshing=true;
   try{
    for(final s in List<PodcastShow>.from(_shows)){
-    try{_feeds[s.feedUrl]=await _readFeed(s);if(_auto)await _autoDownload(s);}catch(e){debugPrint('RSS refresh: $e');}
+    if(!_subscribed.contains(s.feedUrl))continue;
+    try{
+     final episodes=await _readFeed(s);
+     // A subscription may be removed while its network request is in flight.
+     if(!_subscribed.contains(s.feedUrl))continue;
+     _feeds[s.feedUrl]=episodes;
+     if(_auto)await _autoDownload(s);
+    }catch(e){debugPrint('RSS refresh: $e');}
    }
   }finally{
    _refreshing=false;
@@ -376,9 +383,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
  }
  Future<void> _autoDownload(PodcastShow s) async {
-  if(!_auto)return;
+  if(!_auto||!_subscribed.contains(s.feedUrl))return;
   if(_wifi){try{if(!(await Connectivity().checkConnectivity()).contains(ConnectivityResult.wifi))return;}catch(_){return;}}
-  for(final e in (_feeds[s.feedUrl]??[]).take(3)){if(!_downloads.containsKey(e.audioUrl))await _download(e,silent:true);}
+  for(final e in (_feeds[s.feedUrl]??[]).take(3)){
+   if(!_auto||!_subscribed.contains(s.feedUrl))break;
+   if(!_downloads.containsKey(e.audioUrl))await _download(e,silent:true);
+  }
  }
  final Set<String> _downloadingUrls={};
  Future<void> _download(PodcastEpisode e,{bool silent=false}) async {
