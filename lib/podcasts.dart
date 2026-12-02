@@ -680,7 +680,21 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
   for(final e in (_feeds[s.feedUrl]??[]).take(3)){
    if(!mounted||!_auto||!_subscribed.contains(s.feedUrl))break;
-   if(!_downloads.containsKey(e.audioUrl))await _download(e,silent:true);
+   final savedPath=_downloads[e.audioUrl];
+   if(savedPath!=null){
+    if(await File(savedPath).exists())continue;
+    // A file can disappear after restore (for example, storage cleanup).
+    // Remove its stale index before attempting a fresh automatic download.
+    _downloads.remove(e.audioUrl);
+    try{
+     await _save();
+    }catch(error){
+     _downloads[e.audioUrl]=savedPath;
+     debugPrint('Podcast stale download cleanup: $error');
+     continue;
+    }
+   }
+   await _download(e,silent:true);
   }
  }
  final Set<String> _downloadingUrls={};
