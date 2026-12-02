@@ -186,6 +186,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   });
   _restore();
  }
+ void _cancelPodcastSubscription<T>(StreamSubscription<T>? subscription,String label){
+  if(subscription==null)return;
+  unawaited(subscription.cancel().catchError((Object error,StackTrace stack){
+   debugPrint('$label: $error');
+  }));
+ }
  @override void dispose(){
   // Keep the sleep deadline timer alive when this page is removed: playback
   // belongs to the shared player and may continue from another screen or in
@@ -195,10 +201,10 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   _searchRevision++;
   _searchClient?.close(force:true);
   _searchClient=null;
-  _connectivitySubscription?.cancel();
-  _positionSubscription?.cancel();
-  _playerStateSubscription?.cancel();
-  _indexSubscription?.cancel();
+  _cancelPodcastSubscription(_connectivitySubscription,'Podcast connectivity subscription cleanup');
+  _cancelPodcastSubscription(_positionSubscription,'Podcast position subscription cleanup');
+  _cancelPodcastSubscription(_playerStateSubscription,'Podcast player state subscription cleanup');
+  _cancelPodcastSubscription(_indexSubscription,'Podcast player index subscription cleanup');
   WidgetsBinding.instance.removeObserver(this);
   _search.dispose();
   _persistPlaybackStateInBackground();
