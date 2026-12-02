@@ -894,7 +894,9 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      tracks..clear()..addAll(restoredQueue)..addAll(byPath.values);
     }
    }
-   favorites.addAll(p.getStringList('efir_favorites')??[]);
+   final availableTrackPaths=tracks.map((track)=>track.path).toSet();
+   final restoredFavorites=p.getStringList('efir_favorites')??[];
+   favorites.addAll(restoredFavorites.where(availableTrackPaths.contains).toSet());
    final savedArtwork=p.getString('efir_track_artwork_v1');if(savedArtwork!=null){try{final map=Map<String,String>.from(jsonDecode(savedArtwork) as Map);for(final track in tracks){final path=map[track.path];if(path!=null&&File(path).existsSync())track.artworkPath=path;}}catch(e){debugPrint('Artwork restore: $e');}}
    final savedGenres=p.getString('efir_track_genres_v1');if(savedGenres!=null){try{trackGenres.addAll(Map<String,String>.from(jsonDecode(savedGenres) as Map));}catch(e){debugPrint('Track genres restore: $e');}}
    final savedPlaylists=p.getString('efir_playlists_v1');
@@ -920,8 +922,9 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      }
     }catch(error){debugPrint('Playlists restore: $error');}
    }
-   recentHistory.addAll(p.getStringList('efir_recent_history')??[]);
-    final statsRaw=p.getString('efir_listening_stats_v1');if(statsRaw!=null){try{final decoded=jsonDecode(statsRaw) as Map<String,dynamic>;for(final entry in decoded.entries){if(entry.value is Map)listeningStats[entry.key]=Map<String,dynamic>.from(entry.value as Map);}}catch(e){debugPrint('Listening stats restore: $e');}}
+   final restoredHistory=p.getStringList('efir_recent_history')??[];
+   recentHistory.addAll(restoredHistory.where(availableTrackPaths.contains).toSet().take(100));
+   final statsRaw=p.getString('efir_listening_stats_v1');if(statsRaw!=null){try{final decoded=jsonDecode(statsRaw) as Map<String,dynamic>;for(final entry in decoded.entries){if(entry.value is Map)listeningStats[entry.key]=Map<String,dynamic>.from(entry.value as Map);}}catch(e){debugPrint('Listening stats restore: $e');}}
    shuffle=(snapshot?['shuffle'] as bool?)??p.getBool('efir_shuffle')??false;
    final savedLoop=(snapshot?['loopMode'] as int?)??p.getInt('efir_loop_mode');
    loop=savedLoop!=null?LoopMode.values[savedLoop.clamp(0,LoopMode.values.length-1).toInt()]:((p.getBool('efir_loop_one')??false)?LoopMode.one:LoopMode.off);
