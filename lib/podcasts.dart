@@ -513,8 +513,28 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final path=_downloads[e.audioUrl];if(path==null)return;
   if(_isPodcastSource&&_playing?.audioUrl==e.audioUrl){_msg('Нельзя удалить файл текущего выпуска во время воспроизведения');return;}
   _downloads.remove(e.audioUrl);
-  try{final file=File(path);if(await file.exists())await file.delete();}catch(err){debugPrint('Podcast download delete: $err');}
-  await _save();if(mounted)setState((){});_msg('Загрузка удалена');
+  try{
+   await _save();
+  }catch(err){
+   _downloads[e.audioUrl]=path;
+   debugPrint('Podcast download state save: $err');
+   if(mounted)setState((){});
+   _msg('Не удалось сохранить удаление загрузки');
+   return;
+  }
+  try{
+   final file=File(path);
+   if(await file.exists())await file.delete();
+  }catch(err){
+   _downloads[e.audioUrl]=path;
+   try{await _save();}catch(rollbackErr){debugPrint('Podcast download rollback: $rollbackErr');}
+   debugPrint('Podcast download delete: $err');
+   if(mounted)setState((){});
+   _msg('Не удалось удалить файл; загрузка восстановлена в списке');
+   return;
+  }
+  if(mounted)setState((){});
+  _msg('Загрузка удалена');
  }
  Future<void> _addPlaylist(PodcastEpisode e) async {if(!_playlist.any((x)=>x.guid==e.guid)){_playlist.add(e);await _save();_msg('Добавлено в плейлист');}if(mounted)setState((){});}
  String _time(Duration d)=>d.inMinutes.toString().padLeft(2,'0')+':'+d.inSeconds.remainder(60).toString().padLeft(2,'0');
