@@ -1432,7 +1432,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   _lastStatsPosition=null;_lastStatsWallClock=DateTime.now();
  }
  Future<void> play(int i) async {
-  if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();final playIntentRevision=efirPlaybackRestoreGuard.revision;bool stillOwnsPlayIntent()=>playIntentRevision==efirPlaybackRestoreGuard.revision;_playbackTouched=true; current=(i+tracks.length)%tracks.length; final requestedIndex=current;final requestedTracks=List<Track>.from(tracks);final path=requestedTracks[requestedIndex].path;recentHistory.remove(path);recentHistory.insert(0,path);_recordTrackPlay(path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary().catchError((Object error,StackTrace stack){debugPrint('Music play history save: $error');}));setState((){});
+  if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();final playIntentRevision=efirPlaybackRestoreGuard.revision;bool stillOwnsPlayIntent()=>playIntentRevision==efirPlaybackRestoreGuard.revision;_playbackTouched=true; current=(i+tracks.length)%tracks.length; final requestedIndex=current;final requestedTracks=List<Track>.from(tracks);final path=requestedTracks[requestedIndex].path;setState((){});
   try {
    final artworkUri=await _efirDefaultArtworkUri();
    if(!stillOwnsPlayIntent())return;
@@ -1442,6 +1442,15 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
    if(!stillOwnsPlayIntent())return;
    await audio.setAudioSources(sources,initialIndex:requestedIndex,preload:true);
    if(!stillOwnsPlayIntent())return;
+   // Count a track only after the shared player has accepted this selection.
+   // A superseded or failed setup must not pollute listening history.
+   recentHistory.remove(path);
+   recentHistory.insert(0,path);
+   _recordTrackPlay(path);
+   if(recentHistory.length>100)recentHistory.removeLast();
+   unawaited(_persistLibrary().catchError((Object error,StackTrace stack){
+    debugPrint('Music play history save: $error');
+   }));
    // Podcasts share the process-wide AudioPlayer, so restore the music
    // service's own speed whenever music takes ownership of the player.
    // Queue edits can happen after switching from podcasts; restore a
