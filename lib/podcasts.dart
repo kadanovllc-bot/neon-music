@@ -43,6 +43,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  StreamSubscription<Duration>? _positionSubscription;
  StreamSubscription<PlayerState>? _playerStateSubscription;
  StreamSubscription<int?>? _indexSubscription;
+ StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+ bool _refreshing=false;
  List<PodcastEpisode> _activeQueue=[];
  Timer? _playbackSaveTimer;
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
@@ -54,6 +56,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  @override void initState(){
   super.initState();
   WidgetsBinding.instance.addObserver(this);
+  _connectivitySubscription=Connectivity().onConnectivityChanged.listen((results){
+   if(!_auto||!mounted)return;
+   final online=results.any((result)=>result!=ConnectivityResult.none);
+   if(online&&(!_wifi||results.contains(ConnectivityResult.wifi)))unawaited(_refresh());
+  });
   _positionSubscription=_player.positionStream.listen((_) {if(_isPodcastSource)_schedulePlaybackSave();});
   _playerStateSubscription=_player.playerStateStream.listen((_) {if(_isPodcastSource){if(_player.playing){_schedulePlaybackSave(delay:const Duration(milliseconds:250));}else{unawaited(_persistPlaybackState());}if(mounted)setState((){});}});
   // Sync the visible episode with Android notification and headset skip actions.
@@ -189,7 +196,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   WidgetsBinding.instance.removeObserver(this);
   _playbackSaveTimer?.cancel();
   unawaited(_persistPlaybackState());
-  _search.dispose();_sleepTimer?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();_indexSubscription?.cancel();super.dispose();
+  _search.dispose();_sleepTimer?.cancel();_connectivitySubscription?.cancel();_positionSubscription?.cancel();_playerStateSubscription?.cancel();_indexSubscription?.cancel();super.dispose();
  }
 
  Future<void> _restore() async {
@@ -324,10 +331,16 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   await _save();if(mounted)setState((){});if(_auto)unawaited(_refresh());
  }
  Future<void> _refresh() async {
-  for(final s in List<PodcastShow>.from(_shows)){
-   try{_feeds[s.feedUrl]=await _readFeed(s);if(_auto)await _autoDownload(s);}catch(e){debugPrint('RSS refresh: $e');}
+  if(_refreshing||_shows.isEmpty)return;
+  _refreshing=true;
+  try{
+   for(final s in List<PodcastShow>.from(_shows)){
+    try{_feeds[s.feedUrl]=await _readFeed(s);if(_auto)await _autoDownload(s);}catch(e){debugPrint('RSS refresh: $e');}
+   }
+  }finally{
+   _refreshing=false;
+   if(mounted)setState((){});
   }
-  if(mounted)setState((){});
  }
  Future<void> _autoDownload(PodcastShow s) async {
   if(!_auto)return;
