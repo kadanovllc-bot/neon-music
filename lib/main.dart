@@ -843,10 +843,18 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
      final currentIsMusic=_isEfirMusicMediaItem(currentTag);
      // Respect the music background policy without allowing a delayed
      // lifecycle callback to pause a newly selected track or newer intent.
+     bool allowBackgroundPlayback=true;
+     try{
+      allowBackgroundPlayback=prefs.getBool('efir_music_background_playback')??true;
+     }catch(error){
+      // A malformed preference must not trigger an unintended background
+      // pause; keep playback enabled until the setting can be repaired.
+      debugPrint('Music background-playback preference ignored: $error');
+     }
      if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused &&
         initialId!=null&&currentId==initialId&&initialIsMusic&&currentIsMusic&&
         intentRevision==efirPlaybackRestoreGuard.revision&&audio.playing&&
-        !(prefs.getBool('efir_music_background_playback')??true)){
+        !allowBackgroundPlayback){
       efirPlaybackRestoreGuard.markUserInteraction();
       await audio.pause();
       await _persistPlaybackState();
