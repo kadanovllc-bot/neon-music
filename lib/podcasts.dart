@@ -208,6 +208,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    _shows.addAll((p.getStringList('efir_podcast_subscriptions_v1')??[]).map((s)=>PodcastShow.fromJson(jsonDecode(s))));
    _subscribed.addAll(_shows.map((s)=>s.feedUrl));
    final raw=p.getString('efir_podcast_downloads_v1');if(raw!=null)_downloads.addAll(Map<String,dynamic>.from(jsonDecode(raw)).map((k,v)=>MapEntry(k,v.toString())));
+   final staleDownloads=_downloads.entries.where((entry)=>!File(entry.value).existsSync()).map((entry)=>entry.key).toList();for(final key in staleDownloads){_downloads.remove(key);}if(staleDownloads.isNotEmpty)await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
    _playlist.addAll((p.getStringList('efir_podcast_playlist_v1')??[]).map((s)=>PodcastEpisode.fromJson(jsonDecode(s))));
    _bookmarks.addAll((p.getStringList('efir_podcast_bookmarks_v1')??[]).map((s)=>Map<String,dynamic>.from(jsonDecode(s))));
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
@@ -463,6 +464,13 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   else{_sleepDeadlineMs=DateTime.now().add(Duration(minutes:n)).millisecondsSinceEpoch;await prefs.setInt('efir_podcast_sleep_deadline_ms_v1',_sleepDeadlineMs!);_armSleepTimer();}
   if(mounted)setState((){});
  }
+ Future<void> _removeDownload(PodcastEpisode e) async {
+  final path=_downloads[e.audioUrl];if(path==null)return;
+  if(_isPodcastSource&&_playing?.audioUrl==e.audioUrl){_msg('Нельзя удалить файл текущего выпуска во время воспроизведения');return;}
+  _downloads.remove(e.audioUrl);
+  try{final file=File(path);if(await file.exists())await file.delete();}catch(err){debugPrint('Podcast download delete: $err');}
+  await _save();if(mounted)setState((){});_msg('Загрузка удалена');
+ }
  Future<void> _addPlaylist(PodcastEpisode e) async {if(!_playlist.any((x)=>x.guid==e.guid)){_playlist.add(e);await _save();_msg('Добавлено в плейлист');}if(mounted)setState((){});}
  String _time(Duration d)=>d.inMinutes.toString().padLeft(2,'0')+':'+d.inSeconds.remainder(60).toString().padLeft(2,'0');
  Widget _cover(String url,{double size=54})=>ClipRRect(borderRadius:BorderRadius.circular(9),child:url.isEmpty?Container(width:size,height:size,color:_tile,child:Icon(Icons.podcasts,color:_teal,size:24)):Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:size,height:size,color:_tile,child:Icon(Icons.podcasts,color:_teal))));
@@ -470,7 +478,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  Widget _showTile(PodcastShow s)=>ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:2),leading:_cover(s.artwork),title:Text(s.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_ink,fontSize:12,fontWeight:FontWeight.w700)),subtitle:Text(s.author+' · '+s.genre,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:10)),trailing:Icon(_subscribed.contains(s.feedUrl)?Icons.check_circle:Icons.chevron_right,color:_teal),onTap:()=>_openShow(s));
  Widget _episodeTile(PodcastEpisode e){
   final local=_downloads[e.audioUrl];final done=local!=null&&File(local).existsSync();
-  return Container(margin:const EdgeInsets.symmetric(horizontal:14,vertical:4),decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(12)),child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:9,vertical:2),leading:_cover(e.artwork,size:43),title:Text(e.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text(e.showTitle+(done?' · Офлайн':'') ,maxLines:1,style:const TextStyle(color:_muted,fontSize:9)),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='play')_play(e);if(v=='download')_download(e);if(v=='queue')_addPlaylist(e);if(v=='bookmark'){_play(e).then((_)=>_bookmark());}},itemBuilder:(_)=>[const PopupMenuItem(value:'play',child:Text('Воспроизвести')),PopupMenuItem(value:'download',child:Text(done?'Скачать заново':'Скачать')),const PopupMenuItem(value:'queue',child:Text('В плейлист')),const PopupMenuItem(value:'bookmark',child:Text('Закладка'))],child:IconButton(onPressed:()=>_play(e),icon:const Icon(Icons.play_circle_fill,color:_teal,size:25)))));
+  return Container(margin:const EdgeInsets.symmetric(horizontal:14,vertical:4),decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(12)),child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:9,vertical:2),leading:_cover(e.artwork,size:43),title:Text(e.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text(e.showTitle+(done?' · Офлайн':'') ,maxLines:1,style:const TextStyle(color:_muted,fontSize:9)),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='play')_play(e);if(v=='download')_download(e);if(v=='remove')_removeDownload(e);if(v=='queue')_addPlaylist(e);if(v=='bookmark'){_play(e).then((_)=>_bookmark());}},itemBuilder:(_)=>[const PopupMenuItem(value:'play',child:Text('Воспроизвести')),PopupMenuItem(value:'download',child:Text(done?'Скачать заново':'Скачать')),if(done)const PopupMenuItem(value:'remove',child:Text('Удалить загрузку')),const PopupMenuItem(value:'queue',child:Text('В плейлист')),const PopupMenuItem(value:'bookmark',child:Text('Закладка'))],child:IconButton(onPressed:()=>_play(e),icon:const Icon(Icons.play_circle_fill,color:_teal,size:25)))));
  }
  Widget _playerBar(){
   if(_playing==null||!_isPodcastSource)return const SizedBox.shrink();
