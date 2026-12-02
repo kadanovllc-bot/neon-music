@@ -527,7 +527,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    })().timeout(const Duration(seconds:30));
    final body=utf8.decode(bytes);
    final doc=XmlDocument.parse(body);
-   final channel=doc.findAllElements('channel').firstOrNull;final items=channel?.findElements('item').toList()??doc.findAllElements('item').toList();final out=<PodcastEpisode>[];
+   final channel=doc.findAllElements('channel').firstOrNull;
+   final items=channel?.findElements('item').toList()??doc.findAllElements('item').toList();
+   if(channel==null&&items.isEmpty){
+    throw const FormatException('Документ не содержит RSS-канал или выпусков');
+   }
+   final out=<PodcastEpisode>[];
    for(final item in items){
     final enc=item.findElements('enclosure').firstOrNull;final url=enc?.getAttribute('url')??'';
     final mediaUri=Uri.tryParse(url);
