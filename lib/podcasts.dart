@@ -277,6 +277,21 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      await p.setString('efir_podcast_downloads_v1',jsonEncode(_downloads));
     }catch(error){debugPrint('Podcast stale download cleanup save: $error');}
    }
+   // A process kill can leave a partial or completed file before its
+   // download mapping is committed. Remove only unreferenced regular files
+   // inside the dedicated podcast directory; never follow directory links.
+   try{
+    final retainedPaths=_downloads.values.map((path)=>File(path).absolute.path).toSet();
+    if(await podcastDirectory.exists()){
+     await for(final entity in podcastDirectory.list(followLinks:false)){
+      if(entity is! File)continue;
+      final path=entity.absolute.path;
+      if(path.endsWith('.part')||!retainedPaths.contains(path)){
+       try{await entity.delete();}catch(error){debugPrint('Podcast orphan file cleanup: $error');}
+      }
+     }
+    }
+   }catch(error){debugPrint('Podcast download directory cleanup: $error');}
    final restoredPlaylist=_decodePodcastRecords(
     p.getStringList('efir_podcast_playlist_v1')??[],
     PodcastEpisode.fromJson,'playlist',
