@@ -657,9 +657,13 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
     }
    })().timeout(const Duration(seconds:30));
    final body=utf8.decode(bytes);
-   final data=jsonDecode(body) as Map<String,dynamic>;final list=data['results'] as List? ?? [];
+   final decoded=jsonDecode(body);
+   if(decoded is! Map)throw const FormatException('Каталог вернул ответ неверного формата');
+   final data=Map<String,dynamic>.from(decoded);
+   final rawResults=data['results'];
+   if(rawResults is! List)throw const FormatException('В ответе каталога отсутствует список результатов');
    if(!mounted||requestId!=_searchRevision)return;
-   _results=list.whereType<Map>().map((raw){final j=Map<String,dynamic>.from(raw);return PodcastShow(title:j['collectionName']?.toString()??'Без названия',author:j['artistName']?.toString()??'Автор неизвестен',feedUrl:j['feedUrl']?.toString()??'',artwork:j['artworkUrl600']?.toString()??j['artworkUrl100']?.toString()??'',genre:j['primaryGenreName']?.toString()??'Подкасты');}).where((s){final feed=Uri.tryParse(s.feedUrl);return _isSafePodcastHttpUri(feed);}).toList();
+   _results=rawResults.whereType<Map>().map((raw){final j=Map<String,dynamic>.from(raw);return PodcastShow(title:j['collectionName']?.toString()??'Без названия',author:j['artistName']?.toString()??'Автор неизвестен',feedUrl:j['feedUrl']?.toString()??'',artwork:j['artworkUrl600']?.toString()??j['artworkUrl100']?.toString()??'',genre:j['primaryGenreName']?.toString()??'Подкасты');}).where((s){final feed=Uri.tryParse(s.feedUrl);return _isSafePodcastHttpUri(feed);}).toList();
    _tab=0;
   }catch(e){if(mounted&&requestId==_searchRevision)_msg('Ошибка поиска: '+e.toString());}
   finally{
