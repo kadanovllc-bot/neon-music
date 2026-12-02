@@ -1353,7 +1353,17 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }),
   SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Только по Wi-Fi',style:TextStyle(color:_ink,fontSize:11)),value:_wifi,activeColor:_teal,onChanged:(v)async{
    final previous=_wifi;setState(()=>_wifi=v);
-   try{await _save();}catch(error){_wifi=previous;debugPrint('Podcast Wi-Fi preference: $error');if(mounted){setState((){});_msg('Не удалось сохранить настройку Wi-Fi');}}
+   try{await _save();}catch(error){_wifi=previous;debugPrint('Podcast Wi-Fi preference: $error');if(mounted){setState((){});_msg('Не удалось сохранить настройку Wi-Fi');}return;}
+   // Enabling Wi-Fi-only must also stop transfers already running on mobile
+   // data; the connectivity listener alone only reacts to network changes.
+   if(v){
+    bool wifiAvailable=false;
+    try{wifiAvailable=(await Connectivity().checkConnectivity()).contains(ConnectivityResult.wifi);}
+    catch(error){debugPrint('Podcast Wi-Fi policy check: $error');}
+    if(!wifiAvailable){
+     for(final client in _autoDownloadClients.toList()){client.close(force:true);}
+    }
+   }
   }),
   const Divider(),const Text('Воспроизведение',style:TextStyle(color:_ink,fontWeight:FontWeight.w700,fontSize:14)),
   ListTile(contentPadding:EdgeInsets.zero,title:const Text('Скорость воспроизведения',style:TextStyle(color:_ink,fontSize:11)),subtitle:Text(_speed.toString()+'x',style:const TextStyle(color:_muted,fontSize:9)),onTap:_speedDialog),
