@@ -109,7 +109,14 @@ String? _normaliseGenre(String raw) {
   }
   value = value.replaceAll(RegExp(r'^\([0-9]+\)'), '').trim();
   if (value.isEmpty) return null;
-  return value.length > 40 ? value.substring(0, 40).trim() : value;
+  final key=value.toLowerCase();
+  const aliases=<String,String>{
+    'pop':'Поп','top 40':'Поп','pop/funk':'Поп','rock':'Рок','classic rock':'Рок','hard rock':'Рок','alternrock':'Рок',
+    'hip-hop':'Хип-хоп','hip hop':'Хип-хоп','rap':'Хип-хоп','gangsta':'Хип-хоп',
+    'electronic':'Электроника','techno':'Электроника','trance':'Электроника','house':'Электроника','ambient':'Электроника','dance':'Электроника','disco':'Электроника','industrial':'Электроника','jungle':'Электроника','rave':'Электроника','euro-techno':'Электроника',
+    'jazz':'Джаз','acid jazz':'Джаз','fusion':'Джаз','classical':'Классика','new age':'Relax','meditative':'Relax','downtempo':'Relax','chillout':'Relax'
+  };
+  return aliases[key]??(value.length > 40 ? value.substring(0, 40).trim() : value);
 }
 
 const _id3v1Genres = <String>[
