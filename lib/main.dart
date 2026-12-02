@@ -1284,7 +1284,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   _lastStatsPosition=null;_lastStatsWallClock=DateTime.now();
  }
  Future<void> play(int i) async {
-  if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();_playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);_recordTrackPlay(path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary());setState((){});
+  if(tracks.isEmpty)return; efirPlaybackRestoreGuard.markUserInteraction();_playbackTouched=true; current=(i+tracks.length)%tracks.length; final path=tracks[current].path;recentHistory.remove(path);recentHistory.insert(0,path);_recordTrackPlay(path);if(recentHistory.length>100)recentHistory.removeLast();unawaited(_persistLibrary().catchError((Object error,StackTrace stack){debugPrint('Music play history save: $error');}));setState((){});
   try {
    final artworkUri=await _efirDefaultArtworkUri();
    final sources=tracks.map((t)=>AudioSource.uri(Uri.file(t.path),tag:MediaItem(id:t.path,title:t.title,artist:t.artist??'Локальный файл',album:t.album??'Эфир',artUri:t.artworkPath!=null&&File(t.artworkPath!).existsSync()?Uri.file(t.artworkPath!):artworkUri,extras:const {'efir_source':'music'}))).toList();
@@ -1406,7 +1406,7 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
   }catch(e){debugPrint('Queue update error: $e');}
   if(mounted)setState((){});
  }
- void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));efirFavoritesRevision.value++;unawaited(_persistLibrary());}
+ void favorite(){final t=active;if(t==null)return;setState(()=>favorites.contains(t.path)?favorites.remove(t.path):favorites.add(t.path));efirFavoritesRevision.value++;unawaited(_persistLibrary().catchError((Object error,StackTrace stack){debugPrint('Music favorites background save: $error');}));}
  Future<void> setTrackGenre(String path,String? genre) async {
   if(genre==null||genre.isEmpty){trackGenres.remove(path);}else{trackGenres[path]=genre;}
   await _persistLibrary();
