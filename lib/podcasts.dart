@@ -24,8 +24,10 @@ Future<HttpClientResponse> _openPodcastResponse(
  Duration responseTimeout=const Duration(seconds:30),
 }) async {
  var uri=initialUri;
+ final visitedUris=<Uri>{};
  for(var redirect=0;redirect<=5;redirect++){
   if(!_isSafePodcastHttpUri(uri))throw Exception('Некорректный адрес перенаправления');
+  if(!visitedUris.add(uri))throw Exception('Обнаружен цикл перенаправлений');
   final request=await client.getUrl(uri).timeout(requestTimeout);
   request.followRedirects=false;
   final response=await request.close().timeout(responseTimeout);
