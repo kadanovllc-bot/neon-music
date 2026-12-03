@@ -3109,7 +3109,20 @@ class _ChatPageState2 extends State<ChatPage> {
     );
     if (!mounted || choice == null) return;
     if (choice == 'search') { await _searchMessages(); return; }
-    if (choice == 'export') { await Share.share(widget.messages.join('\\n'), subject: 'Переписка: ${widget.name}'); return; }
+    if (choice == 'export') {
+      final conversationSnapshot = List<String>.unmodifiable(widget.messages);
+      if (conversationSnapshot.isEmpty) {
+        if (mounted) _comingSoon('Экспорт переписки', 'В этой переписке пока нет сообщений для экспорта.');
+        return;
+      }
+      try {
+        await Share.share(conversationSnapshot.join('\\n'), subject: 'Переписка: ${widget.name}');
+      } catch (error) {
+        debugPrint('Эфир chat export failed: $error');
+        if (mounted) _comingSoon('Не удалось экспортировать', 'Не получилось открыть системное меню отправки. Попробуйте ещё раз.');
+      }
+      return;
+    }
     if (choice == 'media') { await _showSharedMedia(); return; }
     if (choice == 'archive') { widget.onArchive?.call(); return; }
     const descriptions = {
@@ -7209,7 +7222,20 @@ class _ChatPageState2 extends State<ChatPage> {
     );
     if (!mounted || choice == null) return;
     if (choice == 'search') { await _searchMessages(); return; }
-    if (choice == 'export') { await Share.share(widget.messages.join('\\n'), subject: 'Переписка: ${widget.name}'); return; }
+    if (choice == 'export') {
+      final conversationSnapshot = List<String>.unmodifiable(widget.messages);
+      if (conversationSnapshot.isEmpty) {
+        if (mounted) _comingSoon('Экспорт переписки', 'В этой переписке пока нет сообщений для экспорта.');
+        return;
+      }
+      try {
+        await Share.share(conversationSnapshot.join('\\n'), subject: 'Переписка: ${widget.name}');
+      } catch (error) {
+        debugPrint('Эфир chat export failed: $error');
+        if (mounted) _comingSoon('Не удалось экспортировать', 'Не получилось открыть системное меню отправки. Попробуйте ещё раз.');
+      }
+      return;
+    }
     if (choice == 'media') { await _showSharedMedia(); return; }
     if (choice == 'archive') { widget.onArchive?.call(); return; }
     const descriptions = {
