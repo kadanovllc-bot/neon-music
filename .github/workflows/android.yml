@@ -2,7 +2,7 @@ name: Build Эфир and publish Shorebird updates
 
 on:
   push:
-    branches: [main, feature/telegram-stories-camera-avatars, feature/efir-platform-foundation]
+    branches: [main, feature/telegram-stories-camera-avatars, feature/efir-platform-foundation, recovery/efir-platform-dedupe]
     paths:
       - 'lib/**'
       - 'test/**'
@@ -284,6 +284,13 @@ jobs:
 
           print(f"Validated {checked} merged debug manifest(s): media service, receiver and permissions are intact.")
           PY
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: efir-debug-apk
+          path: project/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
 
   patch:
     needs: prepare
