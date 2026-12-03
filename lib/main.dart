@@ -2996,6 +2996,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _applyAutomaticTheme() async {
+    try{
     final prefs = await SharedPreferences.getInstance();
     if (!mounted || !(prefs.getBool('efir_chat_global_night_theme') ?? false)) return;
     final hour = DateTime.now().hour;
@@ -7343,6 +7344,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _applyAutomaticTheme() async {
+    try{
     final prefs = await SharedPreferences.getInstance();
     if (!mounted || !(prefs.getBool('efir_chat_global_night_theme') ?? false)) return;
     final hour = DateTime.now().hour;
