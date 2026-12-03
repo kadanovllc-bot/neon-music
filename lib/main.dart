@@ -3938,16 +3938,27 @@ class EfirServiceSettingsHubPage extends StatelessWidget{
    ]))),
   ),
  );
+ Widget _section(String title)=>Padding(
+  padding:const EdgeInsets.only(top:15,bottom:9,left:2),
+  child:Section(title),
+ );
  @override Widget build(BuildContext c)=>Scaffold(
   appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Настройки сервисов',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
-  body:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,24),children:[
-   Text('У каждого направления «Эфира» — собственные параметры и управление.',style:TextStyle(color:muted,fontSize:10,height:1.45)),
-   const SizedBox(height:16),Section('МЕДИА И КОНТЕНТ'),
-   _item(c,'music','Музыка','Воспроизведение, управление библиотекой и загрузками',const EfirMediaPreferencesPage(service:'music')),
-   _item(c,'mic','Подкасты','Выпуски, подписки и параметры прослушивания',const EfirMediaPreferencesPage(service:'podcasts')),
-   _item(c,'shorts','Shorts','Лента, автозапуск, трафик и публикации',const ShortsSettingsPage()),
-   const SizedBox(height:7),Section('ОБЩЕНИЕ'),
-   _item(c,'chat','Чаты','Оформление, уведомления, медиа и поведение',const EfirChatSettingsPage()),
+  body:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,28),children:[
+   Text('Настройки сгруппированы по направлениям. Параметры каждого сервиса хранятся отдельно.',style:TextStyle(color:muted,fontSize:10,height:1.45)),
+   _section('МЕДИА И КОНТЕНТ'),
+   _item(c,'music','Музыка','Плеер, фоновое воспроизведение и очередь',const EfirMediaPreferencesPage(service:'music')),
+   _item(c,'mic','Подкасты','Прослушивание, подписки и загрузки',const EfirMediaPreferencesPage(service:'podcasts')),
+   _item(c,'shorts','Shorts','Видеолента, экономия трафика и публикации',const ShortsSettingsPage()),
+   _section('ОБЩЕНИЕ'),
+   _item(c,'chat','Чаты и мессенджер','Оформление переписки, сообщения и медиа',const EfirChatSettingsPage()),
+   _section('АККАУНТ И БЕЗОПАСНОСТЬ'),
+   _item(c,'user','Личные данные','Имя и информация профиля',const EfirAccountSettingsPage()),
+   _item(c,'lock','Конфиденциальность и безопасность','Защита приложения и параметры приватности',const EfirSecuritySettingsPage()),
+   _item(c,'bell','Уведомления','Сообщения, группы, релизы и системные сигналы',const EfirNotificationSettingsPage()),
+   _section('ПРИЛОЖЕНИЕ И УСТРОЙСТВО'),
+   _item(c,'palette','Внешний вид','Тема, цветовой акцент и оформление',const EfirAppearanceSettingsPage()),
+   _item(c,'download','Данные и хранилище','Использование памяти и очистка временного кэша',const EfirStorageSettingsPage()),
   ]),
  );
 }
