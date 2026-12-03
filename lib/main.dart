@@ -2010,22 +2010,29 @@ class _ShortsPageState extends State<ShortsPage>{
  String get _caption=>_isVideo?'Моё видео':captions[index];
  @override void initState(){super.initState();_restoreVideos();}
  Future<void> _restoreVideos() async{
-  final prefs=await SharedPreferences.getInstance();
-  final paths=prefs.getStringList('efir_shorts_local_videos_v1')??[];
-  final rawComments=prefs.getString('efir_shorts_comments_v2');
-  if(rawComments!=null){
-   try{
-    final decoded=jsonDecode(rawComments) as Map<String,dynamic>;
-    for(final entry in decoded.entries){
-     final key=int.tryParse(entry.key);
-     if(key!=null&&entry.value is List){
-      comments[key]=List<Map<String,dynamic>>.from((entry.value as List).map((v)=>Map<String,dynamic>.from(v as Map)));
+  try {
+   final prefs=await SharedPreferences.getInstance();
+   final paths=prefs.getStringList('efir_shorts_local_videos_v1')??[];
+   final rawComments=prefs.getString('efir_shorts_comments_v2');
+   if(rawComments!=null){
+    try{
+     final decoded=jsonDecode(rawComments) as Map<String,dynamic>;
+     for(final entry in decoded.entries){
+      final key=int.tryParse(entry.key);
+      if(key!=null&&entry.value is List){
+       comments[key]=List<Map<String,dynamic>>.from((entry.value as List).map((v)=>Map<String,dynamic>.from(v as Map)));
+      }
      }
-    }
-   }catch(e){debugPrint('Shorts comments restore: $e');}
+    }catch(error){debugPrint('Эфир Shorts comments restore failed: $error');}
+   }
+   if(!mounted)return;
+   setState(()=>videoPaths.addAll(paths.where((path)=>File(path).existsSync())));
+  } catch(error) {
+   debugPrint('Эфир Shorts videos restore failed: $error');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content:Text('Не удалось восстановить локальные видео Shorts.')),
+   );
   }
-  if(!mounted)return;
-  setState(()=>videoPaths.addAll(paths.where((p)=>File(p).existsSync())));
  }
  Future<void> _saveComments() async{
   try{
