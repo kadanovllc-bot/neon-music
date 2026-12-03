@@ -3213,10 +3213,13 @@ class _ChatPageState2 extends State<ChatPage> {
       )),
     );
     if (selected != null && mounted) {
-      final selection = input.selection;
       final text = input.text;
-      final start = selection.start < 0 ? text.length : selection.start;
-      final end = selection.end < 0 ? text.length : selection.end;
+      final selection = input.selection;
+      final textLength = text.length;
+      final rawStart = selection.start < 0 ? textLength : selection.start;
+      final rawEnd = selection.end < 0 ? textLength : selection.end;
+      final start = rawStart.clamp(0, textLength).toInt();
+      final end = rawEnd.clamp(start, textLength).toInt();
       input.value = TextEditingValue(
         text: text.replaceRange(start, end, selected),
         selection: TextSelection.collapsed(offset: start + selected.length),
@@ -7346,10 +7349,13 @@ class _ChatPageState2 extends State<ChatPage> {
       )),
     );
     if (selected != null && mounted) {
-      final selection = input.selection;
       final text = input.text;
-      final start = selection.start < 0 ? text.length : selection.start;
-      final end = selection.end < 0 ? text.length : selection.end;
+      final selection = input.selection;
+      final textLength = text.length;
+      final rawStart = selection.start < 0 ? textLength : selection.start;
+      final rawEnd = selection.end < 0 ? textLength : selection.end;
+      final start = rawStart.clamp(0, textLength).toInt();
+      final end = rawEnd.clamp(start, textLength).toInt();
       input.value = TextEditingValue(
         text: text.replaceRange(start, end, selected),
         selection: TextSelection.collapsed(offset: start + selected.length),
