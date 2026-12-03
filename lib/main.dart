@@ -3008,6 +3008,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _loadSettings() async {
+    try{
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     final legacy=_legacySettingsKey;
@@ -7357,6 +7358,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _loadSettings() async {
+    try{
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
