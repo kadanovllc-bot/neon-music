@@ -3286,7 +3286,7 @@ class _ChatPageState2 extends State<ChatPage> {
       await mediaDir.create(recursive: true);
       if (!mounted) return;
       var safeName = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9А-Яа-яЁё._ -]'), '_').trim();
-      safeName = safeName.replaceAll(RegExp(r'^\\.+'), '').replaceAll(RegExp(r'[. ]+$'), '');
+      safeName = safeName.replaceAll(RegExp(r'^\.+'), '').replaceAll(RegExp(r'[. ]+$'), '');
       if (safeName.isEmpty) safeName = 'attachment';
       final storedName = '${DateTime.now().microsecondsSinceEpoch}_$safeName';
       final target = File('${mediaDir.path}${Platform.pathSeparator}$storedName');
@@ -7461,7 +7461,7 @@ class _ChatPageState2 extends State<ChatPage> {
       await mediaDir.create(recursive: true);
       if (!mounted) return;
       var safeName = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9А-Яа-яЁё._ -]'), '_').trim();
-      safeName = safeName.replaceAll(RegExp(r'^\\.+'), '').replaceAll(RegExp(r'[. ]+$'), '');
+      safeName = safeName.replaceAll(RegExp(r'^\.+'), '').replaceAll(RegExp(r'[. ]+$'), '');
       if (safeName.isEmpty) safeName = 'attachment';
       final storedName = '${DateTime.now().microsecondsSinceEpoch}_$safeName';
       final target = File('${mediaDir.path}${Platform.pathSeparator}$storedName');
