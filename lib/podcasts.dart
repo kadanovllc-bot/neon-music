@@ -957,7 +957,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
      final connectivity=await Connectivity().checkConnectivity();
      if(!mounted||!_auto||!_subscribed.contains(s.feedUrl)||
         !connectivity.contains(ConnectivityResult.wifi))return;
-    }catch(error,stack){
+    }catch(error){
      // A connectivity plugin failure must stop Wi-Fi-only downloads, but
      // retain a diagnostic so background auto-download failures are traceable.
      debugPrint('Podcast auto-download connectivity check: $error');
@@ -1070,7 +1070,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    final stem=DateTime.now().microsecondsSinceEpoch.toString();final file=File(folder.path+Platform.pathSeparator+stem+ext);partial=File(file.path+'.part');
    client=HttpClient()..connectionTimeout=const Duration(seconds:15);
    if(shouldCancel!=null)_autoDownloadClients.add(client);
-   final res=await _openPodcastResponse(client!,uri!,requestTimeout:const Duration(seconds:20),responseTimeout:const Duration(seconds:30));
+   final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:20),responseTimeout:const Duration(seconds:30));
    if(cancelled()){await res.listen((_) {},cancelOnError:true).cancel();return;}
    if(res.statusCode<200||res.statusCode>299)throw Exception('Ошибка загрузки (HTTP ${res.statusCode})');
    final mimeType=res.headers.contentType?.mimeType.toLowerCase();
@@ -1119,7 +1119,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(cancelled())throw StateError('Automatic podcast download cancelled');
    completedFile=await partial.rename(file.path);
    if(cancelled())throw StateError('Automatic podcast download cancelled');
-   _downloads[e.audioUrl]=completedFile!.path;
+   _downloads[e.audioUrl]=completedFile.path;
    await _save();
    saved=true;
    if(!silent&&mounted)_msg('Эпизод скачан для офлайн-прослушивания');if(mounted)setState((){});
@@ -1132,11 +1132,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
       _downloads.remove(e.audioUrl);
      }
      try{
-      final fileStillExists=await completedFile!.exists();
+      final fileStillExists=await completedFile.exists();
       // File I/O yields to other downloads. Re-check ownership immediately
       // before deletion in case a concurrent save adopted this same path.
       if(fileStillExists&&_downloads[e.audioUrl]!=completedFile!.path){
-       await completedFile!.delete();
+       await completedFile.delete();
       }else if(fileStillExists){
        debugPrint('Podcast completed download cleanup skipped: file was adopted by another operation');
       }
@@ -1596,7 +1596,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   Expanded(child:_loading?const Center(child:CircularProgressIndicator(color:_teal)):ListView(children:[if(_results.isNotEmpty)_head('Результаты поиска'),..._results.map(_showTile),if(_results.isEmpty)...[_head('Ваши подписки'),..._shows.map(_showTile),const Padding(padding:EdgeInsets.all(18),child:Text('Ищите подкасты по названию, автору или теме. Каталог подключён к Apple Podcasts Search.',style:TextStyle(color:_muted,fontSize:10)))]]))
  ]);
  Widget _subsPage()=>RefreshIndicator(color:_teal,onRefresh:_refresh,child:ListView(children:[Padding(padding:const EdgeInsets.fromLTRB(16,8,10,4),child:Row(children:[const Expanded(child:Text('Мои подписки',style:TextStyle(color:_ink,fontSize:15,fontWeight:FontWeight.w700))),IconButton(onPressed:_refresh,icon:const Icon(Icons.refresh,color:_teal))])),if(_shows.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('Найдите шоу в поиске и подпишитесь — новые выпуски появятся здесь.',style:TextStyle(color:_muted,fontSize:11))),..._shows.map(_showTile),_head('Последние выпуски'),..._shows.expand((s)=>(_feeds[s.feedUrl]??[]).take(4)).map(_episodeTile)]));
- Widget _downloadsPage()=>ListView(children:[_head('Скачанные выпуски'),..._downloads.entries.map((entry){PodcastEpisode? ep;for(final list in _feeds.values){for(final e in list){if(e.audioUrl==entry.key)ep=e;}}ep??=PodcastEpisode(title:Uri.parse(entry.key).pathSegments.last,audioUrl:entry.key,date:'',description:'',guid:entry.key,showTitle:'Подкаст',artwork:'');return _episodeTile(ep!);}),if(_downloads.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Text('Скачанных эпизодов пока нет.',style:TextStyle(color:_muted,fontSize:11)))]);
+ Widget _downloadsPage()=>ListView(children:[_head('Скачанные выпуски'),..._downloads.entries.map((entry){PodcastEpisode? ep;for(final list in _feeds.values){for(final e in list){if(e.audioUrl==entry.key)ep=e;}}ep??=PodcastEpisode(title:Uri.parse(entry.key).pathSegments.last,audioUrl:entry.key,date:'',description:'',guid:entry.key,showTitle:'Подкаст',artwork:'');return _episodeTile(ep);}),if(_downloads.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Text('Скачанных эпизодов пока нет.',style:TextStyle(color:_muted,fontSize:11)))]);
  Widget _savedPage()=>ListView(children:[_head('Плейлист'),..._playlist.map(_episodeTile),if(_playlist.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('Добавляйте выпуски в плейлист через меню эпизода.',style:TextStyle(color:_muted,fontSize:10))),_head('Закладки'),..._bookmarks.map((b){final ep=PodcastEpisode.fromJson(Map<String,dynamic>.from(b['episode']));return ListTile(leading:_cover(ep.artwork,size:40),title:Text(ep.title,style:const TextStyle(color:_ink,fontSize:10)),subtitle:Text('Момент '+_time(Duration(milliseconds:b['position']??0)),style:const TextStyle(color:_muted,fontSize:9)),onTap:()=>_play(ep));})]);
  Widget _settingsPage()=>ListView(padding:const EdgeInsets.all(15),children:[
   const Text('Автозагрузка',style:TextStyle(color:_ink,fontWeight:FontWeight.w700,fontSize:14)),
