@@ -3049,6 +3049,7 @@ class _ChatPageState2 extends State<ChatPage> {
     });
     // Persist migrated values under a stable key, then remove legacy hash-based keys.
     await _saveSettings();
+    }catch(error){debugPrint('Эфир chat settings restore: $error');}
   }
 
   Future<void> _saveSettings() {
