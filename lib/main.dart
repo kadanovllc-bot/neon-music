@@ -3439,10 +3439,8 @@ class _ChatPageState2 extends State<ChatPage> {
                 TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Отмена', style: TextStyle(color: muted))),
                 TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Очистить', style: TextStyle(color: Colors.redAccent))),
               ]));
-            if (ok == true) {
+            if (ok == true && mounted) {
               final previousMessages=List<String>.from(widget.messages);
-              await Future.wait(previousMessages.map(_cleanupMessageAttachment));
-              if(!mounted)return;
               setState(() {
                 widget.messages.clear();
                 pinnedIndex=null;
@@ -3450,9 +3448,12 @@ class _ChatPageState2 extends State<ChatPage> {
                 selectedMessages.clear();
                 replyTo=null;
               });
+              // Clear the visible conversation immediately; remove files independently.
+              unawaited(Future.wait(previousMessages.map(_cleanupMessageAttachment)));
               await _saveSettings();
+              if(!mounted)return;
               _changed();
-              if(mounted)Navigator.pop(sheet);
+              Navigator.pop(sheet);
             }
           }),
           const Divider(height: 18),
@@ -7506,10 +7507,8 @@ class _ChatPageState2 extends State<ChatPage> {
                 TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Отмена', style: TextStyle(color: muted))),
                 TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Очистить', style: TextStyle(color: Colors.redAccent))),
               ]));
-            if (ok == true) {
+            if (ok == true && mounted) {
               final previousMessages=List<String>.from(widget.messages);
-              await Future.wait(previousMessages.map(_cleanupMessageAttachment));
-              if(!mounted)return;
               setState(() {
                 widget.messages.clear();
                 pinnedIndex=null;
@@ -7517,9 +7516,12 @@ class _ChatPageState2 extends State<ChatPage> {
                 selectedMessages.clear();
                 replyTo=null;
               });
+              // Clear the visible conversation immediately; remove files independently.
+              unawaited(Future.wait(previousMessages.map(_cleanupMessageAttachment)));
               await _saveSettings();
+              if(!mounted)return;
               _changed();
-              if(mounted)Navigator.pop(sheet);
+              Navigator.pop(sheet);
             }
           }),
           const Divider(height: 18),
