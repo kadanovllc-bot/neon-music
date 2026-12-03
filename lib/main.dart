@@ -4950,19 +4950,29 @@ class EpisodePage extends StatelessWidget{
   }
   Future<void> _deleteSelectedMessages() async {
     if(selectedMessages.isEmpty)return;
-    final count=selectedMessages.length;
+    final snapshot=<int,String>{
+      for(final index in selectedMessages)
+        if(index>=0&&index<widget.messages.length) index:widget.messages[index],
+    };
+    if(snapshot.isEmpty)return;
+    final count=snapshot.length;
     final ok=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
       backgroundColor:surface,title:Text('Удалить '+count.toString()+' сообщений?',style:TextStyle(color:ink,fontSize:14)),
       content:Text('Сообщения будут удалены из этой переписки на этом устройстве.',style:TextStyle(color:muted,fontSize:11)),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))],
     ));
-    if(ok==true){
-      final indices=selectedMessages.toList()..sort((a,b)=>b.compareTo(a));
+    if(ok==true&&mounted){
+      final indices=snapshot.keys.where((index)=>
+        index>=0&&index<widget.messages.length&&widget.messages[index]==snapshot[index]
+      ).toList()..sort((a,b)=>b.compareTo(a));
       setState((){
-        for(final i in indices){_removeMessageAt(i);}
+        for(final index in indices){_removeMessageAt(index);}
         selectedMessages.clear();
       });
-      await _saveSettings();_changed();
+      if(indices.length!=snapshot.length){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Некоторые сообщения уже изменились и не были удалены.')));
+      }
+      if(indices.isNotEmpty){await _saveSettings();_changed();}
     }
   }
 
@@ -7385,19 +7395,29 @@ class _ChatPageState2 extends State<ChatPage> {
   }
   Future<void> _deleteSelectedMessages() async {
     if(selectedMessages.isEmpty)return;
-    final count=selectedMessages.length;
+    final snapshot=<int,String>{
+      for(final index in selectedMessages)
+        if(index>=0&&index<widget.messages.length) index:widget.messages[index],
+    };
+    if(snapshot.isEmpty)return;
+    final count=snapshot.length;
     final ok=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
       backgroundColor:surface,title:Text('Удалить '+count.toString()+' сообщений?',style:TextStyle(color:ink,fontSize:14)),
       content:Text('Сообщения будут удалены из этой переписки на этом устройстве.',style:TextStyle(color:muted,fontSize:11)),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))],
     ));
-    if(ok==true){
-      final indices=selectedMessages.toList()..sort((a,b)=>b.compareTo(a));
+    if(ok==true&&mounted){
+      final indices=snapshot.keys.where((index)=>
+        index>=0&&index<widget.messages.length&&widget.messages[index]==snapshot[index]
+      ).toList()..sort((a,b)=>b.compareTo(a));
       setState((){
-        for(final i in indices){_removeMessageAt(i);}
+        for(final index in indices){_removeMessageAt(index);}
         selectedMessages.clear();
       });
-      await _saveSettings();_changed();
+      if(indices.length!=snapshot.length){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Некоторые сообщения уже изменились и не были удалены.')));
+      }
+      if(indices.isNotEmpty){await _saveSettings();_changed();}
     }
   }
 
@@ -9001,19 +9021,29 @@ class EpisodePage extends StatelessWidget{
   }
   Future<void> _deleteSelectedMessages() async {
     if(selectedMessages.isEmpty)return;
-    final count=selectedMessages.length;
+    final snapshot=<int,String>{
+      for(final index in selectedMessages)
+        if(index>=0&&index<widget.messages.length) index:widget.messages[index],
+    };
+    if(snapshot.isEmpty)return;
+    final count=snapshot.length;
     final ok=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
       backgroundColor:surface,title:Text('Удалить '+count.toString()+' сообщений?',style:TextStyle(color:ink,fontSize:14)),
       content:Text('Сообщения будут удалены из этой переписки на этом устройстве.',style:TextStyle(color:muted,fontSize:11)),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))],
     ));
-    if(ok==true){
-      final indices=selectedMessages.toList()..sort((a,b)=>b.compareTo(a));
+    if(ok==true&&mounted){
+      final indices=snapshot.keys.where((index)=>
+        index>=0&&index<widget.messages.length&&widget.messages[index]==snapshot[index]
+      ).toList()..sort((a,b)=>b.compareTo(a));
       setState((){
-        for(final i in indices){_removeMessageAt(i);}
+        for(final index in indices){_removeMessageAt(index);}
         selectedMessages.clear();
       });
-      await _saveSettings();_changed();
+      if(indices.length!=snapshot.length){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Некоторые сообщения уже изменились и не были удалены.')));
+      }
+      if(indices.isNotEmpty){await _saveSettings();_changed();}
     }
   }
 
