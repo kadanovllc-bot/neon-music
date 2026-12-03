@@ -2180,13 +2180,16 @@ class _ShortsPageState extends State<ShortsPage>{
   _seekTimer?.cancel();
   _seekTimer=Timer.periodic(const Duration(milliseconds:250),(_){
    final c=_video;
-   if(c==null||!c.value.isInitialized)return;
+   if(!mounted||c==null||!identical(c,controller)||!c.value.isInitialized)return;
    final current=c.value.position;
    final duration=c.value.duration;
    final delta=Duration(milliseconds:forward?1500:-1500);
    final target=current+delta;
    final bounded=target<Duration.zero?Duration.zero:(target>duration?duration:target);
-   c.seekTo(bounded);
+   c.seekTo(bounded).catchError((Object error){
+    debugPrint('Эфир Shorts seek failed: $error');
+    _stopSeeking();
+   });
   });
  }
  void _stopSeeking(){
