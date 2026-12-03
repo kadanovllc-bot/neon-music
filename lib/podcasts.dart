@@ -1525,6 +1525,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    return;
   }
   if(mounted){setState((){});_msg('Добавлено в плейлист');}
+  }finally{_playlistWrites.remove(e.audioUrl);}
  }
  String _time(Duration d)=>d.inMinutes.toString().padLeft(2,'0')+':'+d.inSeconds.remainder(60).toString().padLeft(2,'0');
  Widget _cover(String url,{double size=54})=>ClipRRect(borderRadius:BorderRadius.circular(9),child:url.isEmpty?Container(width:size,height:size,color:_tile,child:Icon(Icons.podcasts,color:_teal,size:24)):Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:size,height:size,color:_tile,child:Icon(Icons.podcasts,color:_teal))));
