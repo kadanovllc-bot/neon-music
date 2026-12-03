@@ -3073,9 +3073,11 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _showSharedMedia() async {
-    final files = widget.messages.asMap().entries.where((e) =>
-      e.value.contains('📎') || RegExp(r'\.(jpg|jpeg|png|gif|webp|mp4|mov|pdf|docx?|xlsx?)', caseSensitive: false).hasMatch(e.value)
-    ).toList().reversed.toList();
+    final files = List<MapEntry<int, String>>.unmodifiable(
+      widget.messages.asMap().entries.where((e) =>
+        e.value.contains('📎') || RegExp(r'\.(jpg|jpeg|png|gif|webp|mp4|mov|pdf|docx?|xlsx?)', caseSensitive: false).hasMatch(e.value)
+      ).toList().reversed,
+    );
     if (!mounted) return;
     await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
       backgroundColor: _chatDialogSurface,
@@ -3086,7 +3088,25 @@ class _ChatPageState2 extends State<ChatPage> {
           dense:true,leading:Icon(Icons.insert_drive_file_outlined,color:teal,size:18),
           title:Text(files[i].value,maxLines:3,overflow:TextOverflow.ellipsis,style:TextStyle(color:_chatTextColor,fontSize:10)),
           subtitle:Text('Сообщение ${files[i].key+1}',style:TextStyle(color:_chatMutedColor,fontSize:9)),
-          onTap:()=>Clipboard.setData(ClipboardData(text:files[i].value)),
+          onTap:() async {
+            final item = files[i];
+            if (!mounted) return;
+            if (item.key < 0 || item.key >= widget.messages.length ||
+                widget.messages[item.key] != item.value) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Сообщение с вложением изменилось или удалено. Обновите список.')),
+              );
+              return;
+            }
+            try {
+              await Clipboard.setData(ClipboardData(text:item.value));
+            } catch (error) {
+              debugPrint('Эфир shared media copy failed: $error');
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Не удалось скопировать сведения о вложении.')),
+              );
+            }
+          },
         )),
       ),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:Text('Закрыть',style:TextStyle(color:teal)))],
@@ -7187,9 +7207,11 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _showSharedMedia() async {
-    final files = widget.messages.asMap().entries.where((e) =>
-      e.value.contains('📎') || RegExp(r'\.(jpg|jpeg|png|gif|webp|mp4|mov|pdf|docx?|xlsx?)', caseSensitive: false).hasMatch(e.value)
-    ).toList().reversed.toList();
+    final files = List<MapEntry<int, String>>.unmodifiable(
+      widget.messages.asMap().entries.where((e) =>
+        e.value.contains('📎') || RegExp(r'\.(jpg|jpeg|png|gif|webp|mp4|mov|pdf|docx?|xlsx?)', caseSensitive: false).hasMatch(e.value)
+      ).toList().reversed,
+    );
     await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
       backgroundColor: _chatDialogSurface,
       title: Text('Общие файлы и медиа', style: TextStyle(color: _chatTextColor, fontSize: 14, fontWeight: FontWeight.w700)),
@@ -7199,7 +7221,25 @@ class _ChatPageState2 extends State<ChatPage> {
           dense:true,leading:Icon(Icons.insert_drive_file_outlined,color:teal,size:18),
           title:Text(files[i].value,maxLines:3,overflow:TextOverflow.ellipsis,style:TextStyle(color:_chatTextColor,fontSize:10)),
           subtitle:Text('Сообщение ${files[i].key+1}',style:TextStyle(color:_chatMutedColor,fontSize:9)),
-          onTap:()=>Clipboard.setData(ClipboardData(text:files[i].value)),
+          onTap:() async {
+            final item = files[i];
+            if (!mounted) return;
+            if (item.key < 0 || item.key >= widget.messages.length ||
+                widget.messages[item.key] != item.value) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Сообщение с вложением изменилось или удалено. Обновите список.')),
+              );
+              return;
+            }
+            try {
+              await Clipboard.setData(ClipboardData(text:item.value));
+            } catch (error) {
+              debugPrint('Эфир shared media copy failed: $error');
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Не удалось скопировать сведения о вложении.')),
+              );
+            }
+          },
         )),
       ),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:Text('Закрыть',style:TextStyle(color:teal)))],
