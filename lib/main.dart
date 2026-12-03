@@ -3045,9 +3045,22 @@ class _ChatPageState2 extends State<ChatPage> {
                         title: Text(item.value, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: _chatTextColor, fontSize: 11)),
                         subtitle: Text('Сообщение ${item.key + 1}', style: TextStyle(color: _chatMutedColor, fontSize: 9)),
                         onTap: () async {
+                          if (!mounted) return;
+                          if (item.key < 0 ||
+                              item.key >= widget.messages.length ||
+                              widget.messages[item.key] != item.value) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Сообщение изменилось или уже удалено. Обновите поиск.')),
+                            );
+                            refresh(() {});
+                            return;
+                          }
                           await Clipboard.setData(ClipboardData(text: item.value));
-                          if (mounted) Navigator.pop(dialog);
-                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сообщение скопировано')));
+                          if (!mounted) return;
+                          Navigator.pop(dialog);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Сообщение скопировано')),
+                          );
                         },
                       );
                     },
@@ -3063,6 +3076,7 @@ class _ChatPageState2 extends State<ChatPage> {
     final files = widget.messages.asMap().entries.where((e) =>
       e.value.contains('📎') || RegExp(r'\.(jpg|jpeg|png|gif|webp|mp4|mov|pdf|docx?|xlsx?)', caseSensitive: false).hasMatch(e.value)
     ).toList().reversed.toList();
+    if (!mounted) return;
     await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
       backgroundColor: _chatDialogSurface,
       title: Text('Общие файлы и медиа', style: TextStyle(color: _chatTextColor, fontSize: 14, fontWeight: FontWeight.w700)),
