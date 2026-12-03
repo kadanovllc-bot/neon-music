@@ -7413,9 +7413,10 @@ class _ChatPageState2 extends State<ChatPage> {
     File? createdTarget;
     try {
       final result = await FilePicker.platform.pickFiles(type: type, withData: true);
-      if (result == null || result.files.isEmpty) return;
+      if (!mounted || result == null || result.files.isEmpty) return;
       final picked = result.files.single;
       final appDir = await getApplicationDocumentsDirectory();
+      if (!mounted) return;
       final mediaDir = Directory('${appDir.path}${Platform.pathSeparator}efir_chat_media');
       await mediaDir.create(recursive: true);
       if (!mounted) return;
