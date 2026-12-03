@@ -3963,6 +3963,7 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
  bool loading=true;
  bool get isMusic=>widget.service=='music';
  String get prefix=>'efir_${widget.service}_';
+ String _storageKey(String key)=>!isMusic&&key=='download_wifi_only'?'efir_podcast_wifi_v1':prefix+key;
  @override void initState(){
   super.initState();
   values=isMusic
@@ -3975,13 +3976,27 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
  }
  Future<void> _load()async{
   final prefs=await SharedPreferences.getInstance();
-  for(final k in values.keys){values[k]=prefs.getBool(prefix+k)??values[k]!;}
+  for(final k in values.keys){
+   final saved=prefs.getBool(_storageKey(k));
+   // Older profile settings wrote this toggle under efir_podcasts_*. The
+   // podcast player itself reads efir_podcast_wifi_v1, so migrate the legacy
+   // value once and keep both screens on the same effective preference.
+   final legacy=(!isMusic&&k=='download_wifi_only')?prefs.getBool(prefix+k):null;
+   values[k]=saved??legacy??values[k]!;
+   if(saved==null&&legacy!=null)await prefs.setBool(_storageKey(k),legacy);
+  }
   if(mounted)setState(()=>loading=false);
  }
  Future<void> _set(String key,bool value)async{
+  final previous=values[key]!;
   setState(()=>values[key]=value);
-  final prefs=await SharedPreferences.getInstance();
-  await prefs.setBool(prefix+key,value);
+  try{
+   final prefs=await SharedPreferences.getInstance();
+   await prefs.setBool(_storageKey(key),value);
+  }catch(error){
+   if(mounted)setState(()=>values[key]=previous);
+   rethrow;
+  }
  }
  @override Widget build(BuildContext c)=>Scaffold(
   appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text(isMusic?'Настройки музыки':'Настройки подкастов',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
