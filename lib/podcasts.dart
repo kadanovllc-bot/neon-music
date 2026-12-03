@@ -1549,6 +1549,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
  }
  Future<void> _setPodcastVolume(double value) async {
+  if(!value.isFinite)return;
+  value=value.clamp(0.0,1.0).toDouble();
   final revision=++_volumeRevision;
   final previous=_player.volume;
   try{
