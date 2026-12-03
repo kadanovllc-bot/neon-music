@@ -3004,6 +3004,7 @@ class _ChatPageState2 extends State<ChatPage> {
     if (nightChatTheme != isNight || dayChatTheme) {
       setState(() { nightChatTheme = isNight; dayChatTheme = false; });
     }
+    }catch(error){debugPrint('Эфир automatic chat theme: $error');}
   }
 
   Future<void> _loadSettings() async {
@@ -7352,6 +7353,7 @@ class _ChatPageState2 extends State<ChatPage> {
     if (nightChatTheme != isNight || dayChatTheme) {
       setState(() { nightChatTheme = isNight; dayChatTheme = false; });
     }
+    }catch(error){debugPrint('Эфир automatic chat theme: $error');}
   }
 
   Future<void> _loadSettings() async {
