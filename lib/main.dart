@@ -2700,7 +2700,7 @@ class _ChatsPageState extends State<ChatsPage> {
                         children: [
                           Row(children:[Expanded(child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w600))),if(_pinnedChats.contains(name))Padding(padding:const EdgeInsets.only(left:4),child:Icon(Icons.push_pin,color:teal,size:11)),if(_mutedChats.contains(name))Padding(padding:const EdgeInsets.only(left:4),child:Icon(Icons.notifications_off_outlined,color:muted,size:11))]),
                           const SizedBox(height: 4),
-                          Text(_showMessagePreview?(chats[name]!.isEmpty?'':(!_showAdultContent&&RegExp(r'(\[18\+\]|\[NSFW\])',caseSensitive:false).hasMatch(chats[name]!.last)?'🔞 Контент 18+ скрыт':chats[name]!.last.replaceAll(RegExp(r'\[(18\+|NSFW)\]\s*',caseSensitive:false),''))):'Предпросмотр отключён',maxLines:_chatRows=='Трёхстрочный'?2:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:muted,fontSize:12)),
+                          Text(_showMessagePreview?(chats[name]!.isEmpty?'':(!_showAdultContent&&RegExp(r'(\[18\+\]|\[NSFW\])',caseSensitive:false).hasMatch(chats[name]!.last)?'🔞 Контент 18+ скрыт':chats[name]!.last.replaceAll(RegExp(r'\[(18\+|NSFW)\]\s*',caseSensitive:false),''))):'Предпросмотр отключён',maxLines:_chatRows=='Трёхстрочный'?3:_chatRows=='Однострочный'?1:2,overflow:TextOverflow.ellipsis,style:TextStyle(color:muted,fontSize:12)),
                         ],
                       )),
                       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
