@@ -2209,8 +2209,13 @@ class _ShortsPageState extends State<ShortsPage>{
   input.dispose();
  }
  Future<void> _share() async {
-  await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: ${_caption.replaceAll('\n',' ')}'));
-  if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Текст публикации скопирован')));
+  try {
+   await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: ${_caption.replaceAll('\\n',' ')}'));
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Текст публикации скопирован')));
+  } catch(error) {
+   debugPrint('Эфир Shorts share copy failed: $error');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось скопировать текст публикации.')));
+  }
  }
  void _save(){
   setState(()=>saved.contains(index)?saved.remove(index):saved.add(index));
