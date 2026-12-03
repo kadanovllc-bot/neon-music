@@ -2272,29 +2272,87 @@ class _ChatsPageState extends State<ChatsPage> {
   }
 
   Future<void> _loadChats() async {
-    final prefs = await SharedPreferences.getInstance();
-    _chatRows=prefs.getString('efir_chat_global_rows')??'Двухстрочный';
-    _swipeAction=prefs.getString('efir_chat_global_swipe')??'Архивировать';
-    _showMessagePreview=prefs.getBool('efir_chat_global_message_preview')??true;
-    _showAdultContent=prefs.getBool('efir_chat_global_adult_content')??false;
-    _archivedChats.addAll(prefs.getStringList('efir_archived_chats_v1')??const <String>[]);
-    _pinnedChats.addAll(prefs.getStringList('efir_pinned_chats_v1')??const <String>[]);
-    _mutedChats.addAll(prefs.getStringList('efir_muted_chats_v1')??const <String>[]);
-    final raw = prefs.getString('efir_local_chats_v1');
-    if (raw == null) { if(mounted)setState((){}); return; }
     try {
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      if (!mounted) return;
-      final unreadRaw=prefs.getString('efir_chat_unread_v1');
-      final groupsRaw=prefs.getString('efir_group_members_v1');
+      final prefs = await SharedPreferences.getInstance();
+      String readString(String key,String fallback) {
+        try { return prefs.getString(key)??fallback; }
+        catch(e) { debugPrint('Эфир chat preference $key: $e'); return fallback; }
+      }
+      bool readBool(String key,bool fallback) {
+        try { return prefs.getBool(key)??fallback; }
+        catch(e) { debugPrint('Эфир chat preference $key: $e'); return fallback; }
+      }
+      List<String> readStringList(String key) {
+        try { return (prefs.getStringList(key)??const <String>[]).where((v)=>v.trim().isNotEmpty).toList(); }
+        catch(e) { debugPrint('Эфир chat preference $key: $e'); return <String>[]; }
+      }
+      Map<String,dynamic>? readJsonMap(String key) {
+        try {
+          final raw=prefs.getString(key);
+          if(raw==null||raw.isEmpty)return null;
+          final value=jsonDecode(raw);
+          return value is Map<String,dynamic>?value:null;
+        } catch(e) {
+          debugPrint('Эфир chat data $key: $e');
+          return null;
+        }
+      }
+
+      final rows=readString('efir_chat_global_rows','Двухстрочный');
+      final swipe=readString('efir_chat_global_swipe','Архивировать');
+      final messagePreview=readBool('efir_chat_global_message_preview',true);
+      final adultContent=readBool('efir_chat_global_adult_content',false);
+      final archived=readStringList('efir_archived_chats_v1').toSet();
+      final pinned=readStringList('efir_pinned_chats_v1').toSet();
+      final muted=readStringList('efir_muted_chats_v1').toSet();
+
+      final decoded=readJsonMap('efir_local_chats_v1');
+      final restoredChats=<String,List<String>>{};
+      if(decoded!=null) {
+        for(final entry in decoded.entries) {
+          if(entry.key.trim().isEmpty||entry.value is! List)continue;
+          final messages=(entry.value as List).whereType<String>().toList();
+          restoredChats[entry.key]=messages;
+        }
+      }
+      final restoredUnread=<String,int>{};
+      final unreadData=readJsonMap('efir_chat_unread_v1');
+      if(unreadData!=null) {
+        for(final entry in unreadData.entries) {
+          final count=entry.value;
+          if(restoredChats.containsKey(entry.key)&&count is num&&count.isFinite&&count>=0) {
+            restoredUnread[entry.key]=count.toInt();
+          }
+        }
+      }
+      for(final entry in restoredChats.entries) {
+        restoredUnread.putIfAbsent(entry.key,()=>entry.value.where((m)=>!m.startsWith('Вы: ')).length);
+      }
+      final restoredGroups=<String,List<String>>{};
+      final groupsData=readJsonMap('efir_group_members_v1');
+      if(groupsData!=null) {
+        for(final entry in groupsData.entries) {
+          if(restoredChats.containsKey(entry.key)&&entry.value is List) {
+            restoredGroups[entry.key]=(entry.value as List).whereType<String>().where((name)=>name.trim().isNotEmpty).toSet().toList();
+          }
+        }
+      }
+      if(!mounted)return;
       setState(() {
-        chats..clear()..addAll(decoded.map((key, value) => MapEntry(key, List<String>.from(value as List))));
-        if(unreadRaw!=null){final data=jsonDecode(unreadRaw) as Map<String,dynamic>;unreadCounts..clear()..addAll(data.map((k,v)=>MapEntry(k,(v as num).toInt())));}
-        else{for(final entry in chats.entries){unreadCounts[entry.key]=entry.value.where((m)=>!m.startsWith('Вы: ')).length;}}
-        if(groupsRaw!=null){final data=jsonDecode(groupsRaw) as Map<String,dynamic>;groupMembers..clear()..addAll(data.map((k,v)=>MapEntry(k,List<String>.from(v as List))));}
+        _chatRows=['Однострочный','Двухстрочный','Трёхстрочный'].contains(rows)?rows:'Двухстрочный';
+        _swipeAction=['Архивировать','Удалить','Закрепить','Отключить уведомления'].contains(swipe)?swipe:'Архивировать';
+        _showMessagePreview=messagePreview;
+        _showAdultContent=adultContent;
+        _archivedChats..clear()..addAll(archived.where(restoredChats.containsKey));
+        _pinnedChats..clear()..addAll(pinned.where(restoredChats.containsKey));
+        _mutedChats..clear()..addAll(muted.where(restoredChats.containsKey));
+        if(decoded!=null)chats..clear()..addAll(restoredChats);
+        unreadCounts..clear()..addAll(restoredUnread);
+        groupMembers..clear()..addAll(restoredGroups);
       });
-    } catch (e) {
-      debugPrint('Эфир chat history read: $e');
+    } catch(e) {
+      debugPrint('Эфир chat preferences restore: $e');
+      if(mounted)setState((){});
     }
   }
 
