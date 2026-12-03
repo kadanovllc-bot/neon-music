@@ -3433,8 +3433,15 @@ class _ChatPageState2 extends State<ChatPage> {
         break;
       case 'copy':
         if(!isOriginalMessage()){showStaleMessageNotice();break;}
-        await Clipboard.setData(ClipboardData(text: message));
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
+        try {
+          await Clipboard.setData(ClipboardData(text: message));
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
+        } catch (error) {
+          debugPrint('Эфир chat message copy failed: $error');
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Не удалось скопировать текст.')),
+          );
+        }
         break;
       case 'edit':
         final controller = TextEditingController(
@@ -5066,8 +5073,15 @@ class EpisodePage extends StatelessWidget{
       case 'reply': setState(() => replyTo = message.split('\n').last); break;
       case 'copy':
         if(!isOriginalMessage()){showStaleMessageNotice();break;}
-        await Clipboard.setData(ClipboardData(text: message));
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
+        try {
+          await Clipboard.setData(ClipboardData(text: message));
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
+        } catch (error) {
+          debugPrint('Эфир chat message copy failed: $error');
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Не удалось скопировать текст.')),
+          );
+        }
         break;
       case 'edit':
         final controller = TextEditingController(
@@ -7608,8 +7622,15 @@ class _ChatPageState2 extends State<ChatPage> {
       case 'reply': setState(() => replyTo = message.split('\n').last); break;
       case 'copy':
         if(!isOriginalMessage()){showStaleMessageNotice();break;}
-        await Clipboard.setData(ClipboardData(text: message));
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
+        try {
+          await Clipboard.setData(ClipboardData(text: message));
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
+        } catch (error) {
+          debugPrint('Эфир chat message copy failed: $error');
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Не удалось скопировать текст.')),
+          );
+        }
         break;
       case 'edit':
         final controller = TextEditingController(
@@ -9247,8 +9268,15 @@ class EpisodePage extends StatelessWidget{
       case 'reply': setState(() => replyTo = message.split('\n').last); break;
       case 'copy':
         if(!isOriginalMessage()){showStaleMessageNotice();break;}
-        await Clipboard.setData(ClipboardData(text: message));
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
+        try {
+          await Clipboard.setData(ClipboardData(text: message));
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
+        } catch (error) {
+          debugPrint('Эфир chat message copy failed: $error');
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Не удалось скопировать текст.')),
+          );
+        }
         break;
       case 'edit':
         final controller = TextEditingController(
