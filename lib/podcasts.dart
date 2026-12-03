@@ -1271,7 +1271,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  Future<void> _bookmark() async {
   final episode=_playing;
-  if(episode==null||!_isPodcastSource)return;
+  if(episode==null||!_isPodcastSource||!_bookmarkWrites.add(episode.audioUrl))return;
+  try{
   final position=_player.position.inMilliseconds;
   final duplicate=_bookmarks.any((saved){
    final savedEpisode=saved['episode'];
