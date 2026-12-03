@@ -2606,10 +2606,19 @@ class _ChatsPageState extends State<ChatsPage> {
   Future<void> _shareStory() async {
     final path=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const CameraStoryPage()));
     if(path==null||!mounted)return;
-    final prefs=await SharedPreferences.getInstance();
-    setState(()=>_stories=[..._stories,path]);
-    await prefs.setStringList('efir_story_paths_v1',_stories);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('История сохранена на устройстве. Для публикации другим пользователям потребуется сервер.')));
+    final nextStories=List<String>.unmodifiable([..._stories,path]);
+    try{
+      final prefs=await SharedPreferences.getInstance();
+      if(!mounted)return;
+      final saved=await prefs.setStringList('efir_story_paths_v1',nextStories);
+      if(!saved)throw StateError('История не сохранена в настройках устройства');
+      if(!mounted)return;
+      setState(()=>_stories=nextStories);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('История сохранена на устройстве. Для публикации другим пользователям потребуется сервер.')));
+    }catch(error){
+      debugPrint('Эфир story save: $error');
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось сохранить историю.')));
+    }
   }
 
   Future<void> _inviteFriend() async {
@@ -6945,10 +6954,19 @@ class EpisodePage extends StatelessWidget{
   Future<void> _shareStory() async {
     final path=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const CameraStoryPage()));
     if(path==null||!mounted)return;
-    final prefs=await SharedPreferences.getInstance();
-    setState(()=>_stories=[..._stories,path]);
-    await prefs.setStringList('efir_story_paths_v1',_stories);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('История сохранена на устройстве. Для публикации другим пользователям потребуется сервер.')));
+    final nextStories=List<String>.unmodifiable([..._stories,path]);
+    try{
+      final prefs=await SharedPreferences.getInstance();
+      if(!mounted)return;
+      final saved=await prefs.setStringList('efir_story_paths_v1',nextStories);
+      if(!saved)throw StateError('История не сохранена в настройках устройства');
+      if(!mounted)return;
+      setState(()=>_stories=nextStories);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('История сохранена на устройстве. Для публикации другим пользователям потребуется сервер.')));
+    }catch(error){
+      debugPrint('Эфир story save: $error');
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось сохранить историю.')));
+    }
   }
 
   Future<void> _inviteFriend() async {
