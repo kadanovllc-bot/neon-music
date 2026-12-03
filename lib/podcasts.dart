@@ -1296,6 +1296,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    return;
   }
   if(mounted){setState((){});_msg('Закладка сохранена');}
+  }finally{_bookmarkWrites.remove(episode.audioUrl);}
  }
  Future<void> _speedDialog() async {
   final v=await showModalBottomSheet<double>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Скорость воспроизведения')),for(final n in [0.5,0.75,1.0,1.25,1.5,1.75,2.0,2.5,3.0])ListTile(title:Text(n.toString()+'x'),onTap:()=>Navigator.pop(c,n))])));
