@@ -3297,7 +3297,9 @@ class _ChatPageState2 extends State<ChatPage> {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
         break;
       case 'edit':
-        final controller = TextEditingController(text: message);
+        final controller = TextEditingController(
+          text: message.startsWith('Вы: ') ? message.substring(4) : message,
+        );
         final edited = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
           backgroundColor: surface, title: Text('Изменить сообщение', style: TextStyle(color: ink, fontSize: 14)),
           content: TextField(controller: controller, autofocus: true, maxLines: 4, style: TextStyle(color: ink, fontSize: 12)),
@@ -3307,7 +3309,14 @@ class _ChatPageState2 extends State<ChatPage> {
           ],
         ));
         controller.dispose();
-        if (edited != null && edited.isNotEmpty) { setState(() => widget.messages[index] = edited); _changed(); }
+        if (edited != null && edited.isNotEmpty && mounted) {
+          if(index>=widget.messages.length||widget.messages[index]!=message) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Сообщение изменилось. Повторите действие.')));
+            break;
+          }
+          setState(() => widget.messages[index] = message.startsWith('Вы: ') ? 'Вы: $edited' : edited);
+          _changed();
+        }
         break;
       case 'forward': await Share.share(message, subject: 'Сообщение из Эфира'); break;
       case 'react':
@@ -3325,7 +3334,11 @@ class _ChatPageState2 extends State<ChatPage> {
             TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Удалить', style: TextStyle(color: Colors.redAccent))),
           ],
         ));
-        if (ok == true) {
+        if (ok == true && mounted) {
+          if(index>=widget.messages.length||widget.messages[index]!=message) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Сообщение уже изменилось или удалено.')));
+            break;
+          }
           setState(() => _removeMessageAt(index));
           await _saveSettings(); _changed();
         }
