@@ -1536,8 +1536,12 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   return Container(margin:const EdgeInsets.symmetric(horizontal:14,vertical:4),decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(12)),child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:9,vertical:2),leading:_cover(e.artwork,size:43),title:Text(e.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_ink,fontSize:10,fontWeight:FontWeight.w700)),subtitle:Text(e.showTitle+(done?' · Офлайн':'') ,maxLines:1,style:const TextStyle(color:_muted,fontSize:9)),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='play')_play(e);if(v=='download')_download(e);if(v=='remove')_removeDownload(e);if(v=='queue')_addPlaylist(e);if(v=='bookmark'){_play(e).then((_)=>_bookmark());}},itemBuilder:(_)=>[const PopupMenuItem(value:'play',child:Text('Воспроизвести')),PopupMenuItem(value:'download',child:Text(done?'Скачать заново':'Скачать')),if(done)const PopupMenuItem(value:'remove',child:Text('Удалить загрузку')),const PopupMenuItem(value:'queue',child:Text('В плейлист')),const PopupMenuItem(value:'bookmark',child:Text('Закладка'))],child:IconButton(onPressed:()=>_play(e),icon:const Icon(Icons.play_circle_fill,color:_teal,size:25)))));
  }
  Future<void> _seekPodcast(Duration position) async {
+  if(!_isPodcastSource)return;
   try{
-   final target=position<Duration.zero?Duration.zero:position;
+   final duration=_player.duration;
+   var target=position<Duration.zero?Duration.zero:position;
+   if(duration!=null&&duration>Duration.zero&&target>duration)target=duration;
+   if(!_isPodcastSource)return;
    await _player.seek(target);
   }catch(error){
    debugPrint('Podcast seek: $error');
