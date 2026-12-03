@@ -3363,6 +3363,7 @@ class _ChatPageState2 extends State<ChatPage> {
         setState(() => replyTo = message.split('\n').last);
         break;
       case 'copy':
+        if(!isOriginalMessage()){showStaleMessageNotice();break;}
         await Clipboard.setData(ClipboardData(text: message));
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
         break;
@@ -3380,15 +3381,15 @@ class _ChatPageState2 extends State<ChatPage> {
         ));
         controller.dispose();
         if (edited != null && edited.isNotEmpty && mounted) {
-          if(index>=widget.messages.length||widget.messages[index]!=message) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Сообщение изменилось. Повторите действие.')));
-            break;
-          }
+          if(!isOriginalMessage()){showStaleMessageNotice();break;}
           setState(() => widget.messages[index] = message.startsWith('Вы: ') ? 'Вы: $edited' : edited);
           _changed();
         }
         break;
-      case 'forward': await Share.share(message, subject: 'Сообщение из Эфира'); break;
+      case 'forward':
+        if(!isOriginalMessage()){showStaleMessageNotice();break;}
+        await Share.share(message, subject: 'Сообщение из Эфира');
+        break;
       case 'react':
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
           child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList())),
@@ -3413,10 +3414,7 @@ class _ChatPageState2 extends State<ChatPage> {
           ],
         ));
         if (ok == true && mounted) {
-          if(index>=widget.messages.length||widget.messages[index]!=message) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Сообщение уже изменилось или удалено.')));
-            break;
-          }
+          if(!isOriginalMessage()){showStaleMessageNotice();break;}
           setState(() => _removeMessageAt(index));
           await _saveSettings(); _changed();
         }
@@ -4997,6 +4995,7 @@ class EpisodePage extends StatelessWidget{
     switch (action) {
       case 'reply': setState(() => replyTo = message.split('\n').last); break;
       case 'copy':
+        if(!isOriginalMessage()){showStaleMessageNotice();break;}
         await Clipboard.setData(ClipboardData(text: message));
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
         break;
@@ -5014,15 +5013,15 @@ class EpisodePage extends StatelessWidget{
         ));
         controller.dispose();
         if (edited != null && edited.isNotEmpty && mounted) {
-          if(index>=widget.messages.length||widget.messages[index]!=message) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Сообщение изменилось. Повторите действие.')));
-            break;
-          }
+          if(!isOriginalMessage()){showStaleMessageNotice();break;}
           setState(() => widget.messages[index] = message.startsWith('Вы: ') ? 'Вы: $edited' : edited);
           _changed();
         }
         break;
-      case 'forward': await Share.share(message, subject: 'Сообщение из Эфира'); break;
+      case 'forward':
+        if(!isOriginalMessage()){showStaleMessageNotice();break;}
+        await Share.share(message, subject: 'Сообщение из Эфира');
+        break;
       case 'react':
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
           child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList())),
@@ -5039,10 +5038,7 @@ class EpisodePage extends StatelessWidget{
           ],
         ));
         if (ok == true && mounted) {
-          if(index>=widget.messages.length||widget.messages[index]!=message) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Сообщение уже изменилось или удалено.')));
-            break;
-          }
+          if(!isOriginalMessage()){showStaleMessageNotice();break;}
           setState(() => _removeMessageAt(index));
           await _saveSettings(); _changed();
         }
@@ -7442,6 +7438,7 @@ class _ChatPageState2 extends State<ChatPage> {
     switch (action) {
       case 'reply': setState(() => replyTo = message.split('\n').last); break;
       case 'copy':
+        if(!isOriginalMessage()){showStaleMessageNotice();break;}
         await Clipboard.setData(ClipboardData(text: message));
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
         break;
@@ -7459,15 +7456,15 @@ class _ChatPageState2 extends State<ChatPage> {
         ));
         controller.dispose();
         if (edited != null && edited.isNotEmpty && mounted) {
-          if(index>=widget.messages.length||widget.messages[index]!=message) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Сообщение изменилось. Повторите действие.')));
-            break;
-          }
+          if(!isOriginalMessage()){showStaleMessageNotice();break;}
           setState(() => widget.messages[index] = message.startsWith('Вы: ') ? 'Вы: $edited' : edited);
           _changed();
         }
         break;
-      case 'forward': await Share.share(message, subject: 'Сообщение из Эфира'); break;
+      case 'forward':
+        if(!isOriginalMessage()){showStaleMessageNotice();break;}
+        await Share.share(message, subject: 'Сообщение из Эфира');
+        break;
       case 'react':
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
           child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList())),
@@ -7484,10 +7481,7 @@ class _ChatPageState2 extends State<ChatPage> {
           ],
         ));
         if (ok == true && mounted) {
-          if(index>=widget.messages.length||widget.messages[index]!=message) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Сообщение уже изменилось или удалено.')));
-            break;
-          }
+          if(!isOriginalMessage()){showStaleMessageNotice();break;}
           setState(() => _removeMessageAt(index));
           await _saveSettings(); _changed();
         }
@@ -9068,6 +9062,7 @@ class EpisodePage extends StatelessWidget{
     switch (action) {
       case 'reply': setState(() => replyTo = message.split('\n').last); break;
       case 'copy':
+        if(!isOriginalMessage()){showStaleMessageNotice();break;}
         await Clipboard.setData(ClipboardData(text: message));
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
         break;
@@ -9085,15 +9080,15 @@ class EpisodePage extends StatelessWidget{
         ));
         controller.dispose();
         if (edited != null && edited.isNotEmpty && mounted) {
-          if(index>=widget.messages.length||widget.messages[index]!=message) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Сообщение изменилось. Повторите действие.')));
-            break;
-          }
+          if(!isOriginalMessage()){showStaleMessageNotice();break;}
           setState(() => widget.messages[index] = message.startsWith('Вы: ') ? 'Вы: $edited' : edited);
           _changed();
         }
         break;
-      case 'forward': await Share.share(message, subject: 'Сообщение из Эфира'); break;
+      case 'forward':
+        if(!isOriginalMessage()){showStaleMessageNotice();break;}
+        await Share.share(message, subject: 'Сообщение из Эфира');
+        break;
       case 'react':
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
           child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList())),
@@ -9110,10 +9105,7 @@ class EpisodePage extends StatelessWidget{
           ],
         ));
         if (ok == true && mounted) {
-          if(index>=widget.messages.length||widget.messages[index]!=message) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Сообщение уже изменилось или удалено.')));
-            break;
-          }
+          if(!isOriginalMessage()){showStaleMessageNotice();break;}
           setState(() => _removeMessageAt(index));
           await _saveSettings(); _changed();
         }
