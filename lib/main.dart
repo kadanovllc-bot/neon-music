@@ -5104,174 +5104,43 @@ class _SearchPageState extends State<SearchPage>{
  ]
  ]),bottomNavigationBar:BottomBar(index:0,onChange:widget.onTabChanged));}
 }
-class EpisodePage extends StatelessWidget{
+class EpisodePage extends StatelessWidget {
  final ValueChanged<int> onTabChanged;
- EpisodePage({super.key,required this.onTabChanged});
- @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Выпуск',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
- body:ListView(padding:EdgeInsets.fromLTRB(20,6,20,20),children:[
-  Center(child:Cover('assets/electronic.jpg',size:205,radius:12)),SizedBox(height:13),
-  Center(child:Text('Технологии будущего',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),Center(child:Text('Выпуск 15',style:TextStyle(color:muted,fontSize:10))),SizedBox(height:15),
-  Row(children:[Text('12:34',style:TextStyle(color:ink,fontSize:9)),Expanded(child:Padding(padding:EdgeInsets.symmetric(horizontal:9),child:LinearProgressIndicator(value:.36,minHeight:2,backgroundColor:line,color:teal))),Text('34:21',style:TextStyle(color:ink,fontSize:9))]),
-  SizedBox(height:15),Center(child:Glyph('pause',color:teal,size:34)),SizedBox(height:16),
-  Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Glyph('heart',color:muted,size:17),Glyph('download',color:muted,size:17),Glyph('settings',color:muted,size:17),Glyph('share',color:muted,size:17),Glyph('list',color:muted,size:17)]),
-  Section('Описание'),Text('Как технологии меняют нашу жизнь? Разбираемся в главных трендах будущего вместе с экспертами.',style:TextStyle(color:muted,fontSize:10,height:1.55)),
- ]),bottomNavigationBar:BottomBar(index:1,onChange:onTabChanged));
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-Widget _settingsLink(BuildContext context,String icon,String title,String subtitle,Widget page)=>Padding(
- padding:const EdgeInsets.only(bottom:7),
- child:CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:2),
-  leading:Glyph(icon,color:teal,size:19),title:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
-  subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),
-  onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page)))),
-);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-class EpisodePage extends StatelessWidget{
- final ValueChanged<int> onTabChanged;
- EpisodePage({super.key,required this.onTabChanged});
- @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Выпуск',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
- body:ListView(padding:EdgeInsets.fromLTRB(20,6,20,20),children:[
-  Center(child:Cover('assets/electronic.jpg',size:205,radius:12)),SizedBox(height:13),
-  Center(child:Text('Технологии будущего',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),Center(child:Text('Выпуск 15',style:TextStyle(color:muted,fontSize:10))),SizedBox(height:15),
-  Row(children:[Text('12:34',style:TextStyle(color:ink,fontSize:9)),Expanded(child:Padding(padding:EdgeInsets.symmetric(horizontal:9),child:LinearProgressIndicator(value:.36,minHeight:2,backgroundColor:line,color:teal))),Text('34:21',style:TextStyle(color:ink,fontSize:9))]),
-  SizedBox(height:15),Center(child:Glyph('pause',color:teal,size:34)),SizedBox(height:16),
-  Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Glyph('heart',color:muted,size:17),Glyph('download',color:muted,size:17),Glyph('settings',color:muted,size:17),Glyph('share',color:muted,size:17),Glyph('list',color:muted,size:17)]),
-  Section('Описание'),Text('Как технологии меняют нашу жизнь? Разбираемся в главных трендах будущего вместе с экспертами.',style:TextStyle(color:muted,fontSize:10,height:1.55)),
- ]),bottomNavigationBar:BottomBar(index:1,onChange:onTabChanged));
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-Widget _settingsLink(BuildContext context,String icon,String title,String subtitle,Widget page)=>Padding(
- padding:const EdgeInsets.only(bottom:7),
- child:CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:2),
-  leading:Glyph(icon,color:teal,size:19),title:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
-  subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),
-  onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page)))),
-);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-class EpisodePage extends StatelessWidget{
- final ValueChanged<int> onTabChanged;
- EpisodePage({super.key,required this.onTabChanged});
- @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Выпуск',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
- body:ListView(padding:EdgeInsets.fromLTRB(20,6,20,20),children:[
-  Center(child:Cover('assets/electronic.jpg',size:205,radius:12)),SizedBox(height:13),
-  Center(child:Text('Технологии будущего',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),Center(child:Text('Выпуск 15',style:TextStyle(color:muted,fontSize:10))),SizedBox(height:15),
-  Row(children:[Text('12:34',style:TextStyle(color:ink,fontSize:9)),Expanded(child:Padding(padding:EdgeInsets.symmetric(horizontal:9),child:LinearProgressIndicator(value:.36,minHeight:2,backgroundColor:line,color:teal))),Text('34:21',style:TextStyle(color:ink,fontSize:9))]),
-  SizedBox(height:15),Center(child:Glyph('pause',color:teal,size:34)),SizedBox(height:16),
-  Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Glyph('heart',color:muted,size:17),Glyph('download',color:muted,size:17),Glyph('settings',color:muted,size:17),Glyph('share',color:muted,size:17),Glyph('list',color:muted,size:17)]),
-  Section('Описание'),Text('Как технологии меняют нашу жизнь? Разбираемся в главных трендах будущего вместе с экспертами.',style:TextStyle(color:muted,fontSize:10,height:1.55)),
- ]),bottomNavigationBar:BottomBar(index:1,onChange:onTabChanged));
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-Widget _settingsLink(BuildContext context,String icon,String title,String subtitle,Widget page)=>Padding(
- padding:const EdgeInsets.only(bottom:7),
- child:CardSurface(child:ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:2),
-  leading:Glyph(icon,color:teal,size:19),title:Text(title,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
-  subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),
-  onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page)))),
-);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-class EpisodePage extends StatelessWidget{
- final ValueChanged<int> onTabChanged;
- EpisodePage({super.key,required this.onTabChanged});
- @override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.transparent,appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Выпуск',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
- body:ListView(padding:EdgeInsets.fromLTRB(20,6,20,20),children:[
-  Center(child:Cover('assets/electronic.jpg',size:205,radius:12)),SizedBox(height:13),
-  Center(child:Text('Технологии будущего',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),Center(child:Text('Выпуск 15',style:TextStyle(color:muted,fontSize:10))),SizedBox(height:15),
-  Row(children:[Text('12:34',style:TextStyle(color:ink,fontSize:9)),Expanded(child:Padding(padding:EdgeInsets.symmetric(horizontal:9),child:LinearProgressIndicator(value:.36,minHeight:2,backgroundColor:line,color:teal))),Text('34:21',style:TextStyle(color:ink,fontSize:9))]),
-  SizedBox(height:15),Center(child:Glyph('pause',color:teal,size:34)),SizedBox(height:16),
-  Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Glyph('heart',color:muted,size:17),Glyph('download',color:muted,size:17),Glyph('settings',color:muted,size:17),Glyph('share',color:muted,size:17),Glyph('list',color:muted,size:17)]),
-  Section('Описание'),Text('Как технологии меняют нашу жизнь? Разбираемся в главных трендах будущего вместе с экспертами.',style:TextStyle(color:muted,fontSize:10,height:1.55)),
- ]),bottomNavigationBar:BottomBar(index:1,onChange:onTabChanged));
+ const EpisodePage({super.key, required this.onTabChanged});
+ @override
+ Widget build(BuildContext context) => Scaffold(
+  backgroundColor: Colors.transparent,
+  appBar: AppBar(
+   backgroundColor: Colors.transparent,
+   elevation: 0,
+   leading: IconButton(onPressed: () => Navigator.pop(context), icon: Glyph('back', size: 18)),
+   title: Text('Выпуск', style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w700)),
+  ),
+  body: ListView(
+   padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
+   children: [
+    Center(child: Cover('assets/electronic.jpg', size: 205, radius: 12)),
+    const SizedBox(height: 13),
+    Center(child: Text('Технологии будущего', style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w700))),
+    Center(child: Text('Выпуск 15', style: TextStyle(color: muted, fontSize: 10))),
+    const SizedBox(height: 15),
+    Row(children: [
+     Text('12:34', style: TextStyle(color: ink, fontSize: 9)),
+     Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: LinearProgressIndicator(value: .36, minHeight: 2, backgroundColor: line, color: teal))),
+     Text('34:21', style: TextStyle(color: ink, fontSize: 9)),
+    ]),
+    const SizedBox(height: 15),
+    Center(child: Glyph('pause', color: teal, size: 34)),
+    const SizedBox(height: 16),
+    Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+     Glyph('heart', color: muted, size: 17), Glyph('download', color: muted, size: 17),
+     Glyph('settings', color: muted, size: 17), Glyph('share', color: muted, size: 17),
+     Glyph('list', color: muted, size: 17),
+    ]),
+    Section('Описание'),
+    Text('Как технологии меняют нашу жизнь? Разбираемся в главных трендах будущего вместе с экспертами.', style: TextStyle(color: muted, fontSize: 10, height: 1.55)),
+   ],
+  ),
+  bottomNavigationBar: BottomBar(index: 1, onChange: onTabChanged),
+ );
 }
