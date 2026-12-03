@@ -2080,8 +2080,13 @@ class _ShortsPageState extends State<ShortsPage>{
    if(!mounted){await copied.delete();return;}
    final prefs=await SharedPreferences.getInstance();
    if(!mounted){await copied.delete();return;}
-   setState(()=>videoPaths.add(copied!.path));
-   await prefs.setStringList('efir_shorts_local_videos_v1',List<String>.unmodifiable(videoPaths));
+   final copiedPath=copied!.path;
+   if(!await copied.exists()||await copied.length()==0){
+    throw StateError('Выбранный видеофайл пуст или недоступен');
+   }
+   setState(()=>videoPaths.add(copiedPath));
+   final saved=await prefs.setStringList('efir_shorts_local_videos_v1',List<String>.unmodifiable(videoPaths));
+   if(!saved)throw StateError('Не удалось сохранить список видео');
    if(!mounted)return;
    await _changeIndex(_count-1);
   }catch(e){
