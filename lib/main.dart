@@ -4366,14 +4366,26 @@ class _ShortsSettingsPageState extends State<ShortsSettingsPage>{
  final Map<String,bool> values={'shorts_autoplay':true,'shorts_wifi_only':false,'shorts_data_saver':false,'shorts_recommendations':true,'shorts_comments':true,'shorts_notifications':true};
  @override void initState(){super.initState();_load();}
  Future<void> _load() async {
-  final p=await SharedPreferences.getInstance();
-  for(final k in values.keys){values[k]=p.getBool('efir_'+k)??values[k]!;}
+  try {
+   final p=await SharedPreferences.getInstance();
+   for(final k in values.keys){values[k]=p.getBool('efir_'+k)??values[k]!;}
+  } catch(error) {
+   debugPrint('Эфир module settings load failed: $error');
+  }
   if(mounted)setState((){});
  }
  Future<void> _set(String key,bool v) async {
+  final previous=values[key]!;
   setState(()=>values[key]=v);
-  final p=await SharedPreferences.getInstance();
-  await p.setBool('efir_'+key,v);
+  try {
+   final p=await SharedPreferences.getInstance();
+   final saved=await p.setBool('efir_'+key,v);
+   if(!saved)throw StateError('Module preference was not saved');
+  } catch(error) {
+   debugPrint('Эфир module setting save failed: $error');
+   if(mounted)setState(()=>values[key]=previous);
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось сохранить настройку.')));
+  }
  }
  Widget _toggle(String key,String title,String subtitle)=>SwitchListTile(contentPadding:EdgeInsets.symmetric(horizontal:10),activeColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(title,style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600)),subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:8.5)));
  @override Widget build(BuildContext c)=>Scaffold(
@@ -6038,14 +6050,26 @@ class _ShortsSettingsPageState extends State<ShortsSettingsPage>{
  final Map<String,bool> values={'shorts_autoplay':true,'shorts_wifi_only':false,'shorts_data_saver':false,'shorts_recommendations':true,'shorts_comments':true,'shorts_notifications':true};
  @override void initState(){super.initState();_load();}
  Future<void> _load() async {
-  final p=await SharedPreferences.getInstance();
-  for(final k in values.keys){values[k]=p.getBool('efir_'+k)??values[k]!;}
+  try {
+   final p=await SharedPreferences.getInstance();
+   for(final k in values.keys){values[k]=p.getBool('efir_'+k)??values[k]!;}
+  } catch(error) {
+   debugPrint('Эфир module settings load failed: $error');
+  }
   if(mounted)setState((){});
  }
  Future<void> _set(String key,bool v) async {
+  final previous=values[key]!;
   setState(()=>values[key]=v);
-  final p=await SharedPreferences.getInstance();
-  await p.setBool('efir_'+key,v);
+  try {
+   final p=await SharedPreferences.getInstance();
+   final saved=await p.setBool('efir_'+key,v);
+   if(!saved)throw StateError('Module preference was not saved');
+  } catch(error) {
+   debugPrint('Эфир module setting save failed: $error');
+   if(mounted)setState(()=>values[key]=previous);
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось сохранить настройку.')));
+  }
  }
  Widget _toggle(String key,String title,String subtitle)=>SwitchListTile(contentPadding:EdgeInsets.symmetric(horizontal:10),activeColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(title,style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600)),subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:8.5)));
  @override Widget build(BuildContext c)=>Scaffold(
@@ -8626,14 +8650,26 @@ class _ShortsSettingsPageState extends State<ShortsSettingsPage>{
  final Map<String,bool> values={'shorts_autoplay':true,'shorts_wifi_only':false,'shorts_data_saver':false,'shorts_recommendations':true,'shorts_comments':true,'shorts_notifications':true};
  @override void initState(){super.initState();_load();}
  Future<void> _load() async {
-  final p=await SharedPreferences.getInstance();
-  for(final k in values.keys){values[k]=p.getBool('efir_'+k)??values[k]!;}
+  try {
+   final p=await SharedPreferences.getInstance();
+   for(final k in values.keys){values[k]=p.getBool('efir_'+k)??values[k]!;}
+  } catch(error) {
+   debugPrint('Эфир module settings load failed: $error');
+  }
   if(mounted)setState((){});
  }
  Future<void> _set(String key,bool v) async {
+  final previous=values[key]!;
   setState(()=>values[key]=v);
-  final p=await SharedPreferences.getInstance();
-  await p.setBool('efir_'+key,v);
+  try {
+   final p=await SharedPreferences.getInstance();
+   final saved=await p.setBool('efir_'+key,v);
+   if(!saved)throw StateError('Module preference was not saved');
+  } catch(error) {
+   debugPrint('Эфир module setting save failed: $error');
+   if(mounted)setState(()=>values[key]=previous);
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось сохранить настройку.')));
+  }
  }
  Widget _toggle(String key,String title,String subtitle)=>SwitchListTile(contentPadding:EdgeInsets.symmetric(horizontal:10),activeColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(title,style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600)),subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:8.5)));
  @override Widget build(BuildContext c)=>Scaffold(
@@ -10298,14 +10334,26 @@ class _ShortsSettingsPageState extends State<ShortsSettingsPage>{
  final Map<String,bool> values={'shorts_autoplay':true,'shorts_wifi_only':false,'shorts_data_saver':false,'shorts_recommendations':true,'shorts_comments':true,'shorts_notifications':true};
  @override void initState(){super.initState();_load();}
  Future<void> _load() async {
-  final p=await SharedPreferences.getInstance();
-  for(final k in values.keys){values[k]=p.getBool('efir_'+k)??values[k]!;}
+  try {
+   final p=await SharedPreferences.getInstance();
+   for(final k in values.keys){values[k]=p.getBool('efir_'+k)??values[k]!;}
+  } catch(error) {
+   debugPrint('Эфир module settings load failed: $error');
+  }
   if(mounted)setState((){});
  }
  Future<void> _set(String key,bool v) async {
+  final previous=values[key]!;
   setState(()=>values[key]=v);
-  final p=await SharedPreferences.getInstance();
-  await p.setBool('efir_'+key,v);
+  try {
+   final p=await SharedPreferences.getInstance();
+   final saved=await p.setBool('efir_'+key,v);
+   if(!saved)throw StateError('Module preference was not saved');
+  } catch(error) {
+   debugPrint('Эфир module setting save failed: $error');
+   if(mounted)setState(()=>values[key]=previous);
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось сохранить настройку.')));
+  }
  }
  Widget _toggle(String key,String title,String subtitle)=>SwitchListTile(contentPadding:EdgeInsets.symmetric(horizontal:10),activeColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(title,style:TextStyle(color:ink,fontSize:10,fontWeight:FontWeight.w600)),subtitle:Text(subtitle,style:TextStyle(color:muted,fontSize:8.5)));
  @override Widget build(BuildContext c)=>Scaffold(
