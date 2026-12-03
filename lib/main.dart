@@ -3205,16 +3205,19 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _attachFile({FileType type = FileType.any, String label = 'Документ'}) async {
+    File? createdTarget;
     try {
       final result = await FilePicker.platform.pickFiles(type: type, withData: true);
-      if (result == null || result.files.isEmpty) return;
+      if (!mounted || result == null || result.files.isEmpty) return;
       final picked = result.files.single;
       final appDir = await getApplicationDocumentsDirectory();
+      if (!mounted) return;
       final mediaDir = Directory('${appDir.path}${Platform.pathSeparator}efir_chat_media');
       await mediaDir.create(recursive: true);
       final safeName = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9А-Яа-яЁё._ -]'), '_');
       final storedName = '${DateTime.now().microsecondsSinceEpoch}_$safeName';
       final target = File('${mediaDir.path}${Platform.pathSeparator}$storedName');
+      createdTarget = target;
       if (picked.bytes != null && picked.bytes!.isNotEmpty) {
         await target.writeAsBytes(picked.bytes!, flush: true);
       } else if (picked.path != null) {
@@ -3226,6 +3229,10 @@ class _ChatPageState2 extends State<ChatPage> {
         throw StateError('Файл пуст или не был сохранён');
       }
       final bytes = await target.length();
+      if (!mounted) {
+        await target.delete();
+        return;
+      }
       final size = bytes >= 1024 * 1024
           ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} МБ'
           : '${(bytes / 1024).toStringAsFixed(0)} КБ';
@@ -3235,6 +3242,13 @@ class _ChatPageState2 extends State<ChatPage> {
         SnackBar(content: Text('Файл сохранён в Эфире: ${picked.name}')),
       );
     } catch (e) {
+      if (createdTarget != null) {
+        try {
+          if (await createdTarget.exists()) await createdTarget.delete();
+        } catch (cleanupError) {
+          debugPrint('Эфир chat attachment cleanup failed: $cleanupError');
+        }
+      }
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Не удалось сохранить вложение. Попробуйте выбрать файл ещё раз.')),
       );
