@@ -1418,7 +1418,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  }
  Future<void> _sleepDialog() async {
   final n=await showModalBottomSheet<int>(context:context,backgroundColor:_surface,builder:(c)=>SafeArea(child:Wrap(children:[const ListTile(title:Text('Таймер сна')),for(final m in [15,30,45,60,90])ListTile(title:Text('$m минут'),onTap:()=>Navigator.pop(c,m)),ListTile(title:const Text('Отключить'),onTap:()=>Navigator.pop(c,0))])));
-  if(n==null)return;
+  if(!mounted||n==null)return;
   final nextDeadline=n==0?null:DateTime.now().add(Duration(minutes:n)).millisecondsSinceEpoch;
   // Invalidate the previous callback before awaiting storage. Otherwise an
   // almost-expired timer could pause playback while its replacement is saved.
