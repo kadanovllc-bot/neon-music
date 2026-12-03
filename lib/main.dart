@@ -3308,7 +3308,9 @@ class _ChatPageState2 extends State<ChatPage> {
       }
       final size = bytes >= 1024 * 1024
           ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} МБ'
-          : '${(bytes / 1024).toStringAsFixed(0)} КБ';
+          : bytes >= 1024
+              ? '${(bytes / 1024).toStringAsFixed(1)} КБ'
+              : '$bytes Б';
       widget.onSend('Вы: 📎 $label: ${picked.name} · $size\nЛокальный файл: ${target.path}');
       _changed();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -7483,7 +7485,9 @@ class _ChatPageState2 extends State<ChatPage> {
       }
       final size = bytes >= 1024 * 1024
           ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} МБ'
-          : '${(bytes / 1024).toStringAsFixed(0)} КБ';
+          : bytes >= 1024
+              ? '${(bytes / 1024).toStringAsFixed(1)} КБ'
+              : '$bytes Б';
       widget.onSend('Вы: 📎 $label: ${picked.name} · $size\nЛокальный файл: ${target.path}');
       _changed();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
