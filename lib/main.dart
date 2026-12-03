@@ -2065,20 +2065,30 @@ class _ShortsPageState extends State<ShortsPage>{
   refresh((){});
  }
  Future<void> _pickVideo() async{
+  File? copied;
   try{
    final result=await FilePicker.platform.pickFiles(type:FileType.video,allowMultiple:false);
-   if(result==null||result.files.single.path==null)return;
+   if(!mounted||result==null||result.files.isEmpty||result.files.single.path==null)return;
    final source=File(result.files.single.path!);
    final dir=await getApplicationDocumentsDirectory();
+   if(!mounted)return;
    final targetDir=Directory('${dir.path}/efir_shorts');
    if(!await targetDir.exists())await targetDir.create(recursive:true);
+   if(!mounted)return;
    final safeName='short_${DateTime.now().millisecondsSinceEpoch}_${result.files.single.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_')}';
-   final copied=await source.copy('${targetDir.path}/$safeName');
+   copied=await source.copy('${targetDir.path}/$safeName');
+   if(!mounted){await copied.delete();return;}
    final prefs=await SharedPreferences.getInstance();
-   setState(()=>videoPaths.add(copied.path));
-   await prefs.setStringList('efir_shorts_local_videos_v1',videoPaths);
+   if(!mounted){await copied.delete();return;}
+   setState(()=>videoPaths.add(copied!.path));
+   await prefs.setStringList('efir_shorts_local_videos_v1',List<String>.unmodifiable(videoPaths));
+   if(!mounted)return;
    await _changeIndex(_count-1);
   }catch(e){
+   if(copied!=null){
+    try{if(await copied.exists())await copied.delete();}catch(cleanupError){debugPrint('Эфир Shorts video cleanup failed: $cleanupError');}
+    if(mounted)setState(()=>videoPaths.remove(copied!.path));
+   }
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось добавить видео: $e')));
   }
  }
