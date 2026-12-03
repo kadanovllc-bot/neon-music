@@ -7313,6 +7313,7 @@ class _ChatPageState2 extends State<ChatPage> {
         e.value.contains('📎') || RegExp(r'\.(jpg|jpeg|png|gif|webp|mp4|mov|pdf|docx?|xlsx?)', caseSensitive: false).hasMatch(e.value)
       ).toList().reversed,
     );
+    if (!mounted) return;
     await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
       backgroundColor: _chatDialogSurface,
       title: Text('Общие файлы и медиа', style: TextStyle(color: _chatTextColor, fontSize: 14, fontWeight: FontWeight.w700)),
