@@ -2154,9 +2154,21 @@ class _ShortsPageState extends State<ShortsPage>{
   }
  }
  Future<void> _toggleSound() async{
-  setState(()=>shortsMuted=!shortsMuted);
+  final previous=shortsMuted;
+  final next=!previous;
+  setState(()=>shortsMuted=next);
   final controller=_video;
-  if(controller!=null&&controller.value.isInitialized)await controller.setVolume(shortsMuted?0:1);
+  if(controller!=null&&controller.value.isInitialized){
+   try {
+    await controller.setVolume(next?0:1);
+   } catch(error) {
+    debugPrint('Эфир Shorts volume change failed: $error');
+    if(mounted&&identical(_video,controller))setState(()=>shortsMuted=previous);
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+     const SnackBar(content:Text('Не удалось изменить звук видео.')),
+    );
+   }
+  }
  }
  void _startSeeking(LongPressStartDetails details,Size areaSize){
   final controller=_video;
