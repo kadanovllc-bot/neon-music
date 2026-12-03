@@ -1449,6 +1449,8 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   if(mounted)setState((){});
  }
  Future<void> _removeDownload(PodcastEpisode e) async {
+  if(!_downloadRemovalUrls.add(e.audioUrl))return;
+  try{
   final path=_downloads[e.audioUrl];if(path==null)return;
   if(_isPodcastSource&&_playing?.audioUrl==e.audioUrl){_msg('Нельзя удалить файл текущего выпуска во время воспроизведения');return;}
   _downloads.remove(e.audioUrl);
@@ -1500,6 +1502,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   }
   if(mounted)setState((){});
   _msg('Загрузка удалена');
+  }finally{_downloadRemovalUrls.remove(e.audioUrl);}
  }
  Future<void> _addPlaylist(PodcastEpisode e) async {
   if(!_isSafePodcastHttpUri(Uri.tryParse(e.audioUrl))||!_playlistWrites.add(e.audioUrl))return;
