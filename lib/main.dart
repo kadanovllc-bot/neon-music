@@ -2437,12 +2437,16 @@ class _ChatsPageState extends State<ChatsPage> {
 
     _chatSaveQueue=_chatSaveQueue.then((_) async {
       final prefs=await SharedPreferences.getInstance();
-      await prefs.setString('efir_local_chats_v1',jsonEncode(chatsSnapshot));
-      await prefs.setString('efir_chat_unread_v1',jsonEncode(unreadSnapshot));
-      await prefs.setString('efir_group_members_v1',jsonEncode(groupsSnapshot));
-      await prefs.setStringList('efir_archived_chats_v1',archivedSnapshot);
-      await prefs.setStringList('efir_pinned_chats_v1',pinnedSnapshot);
-      await prefs.setStringList('efir_muted_chats_v1',mutedSnapshot);
+      Future<void> write(Future<bool> operation,String key) async {
+        final saved=await operation;
+        if(!saved)throw StateError('Preference $key was not saved');
+      }
+      await write(prefs.setString('efir_local_chats_v1',jsonEncode(chatsSnapshot)),'efir_local_chats_v1');
+      await write(prefs.setString('efir_chat_unread_v1',jsonEncode(unreadSnapshot)),'efir_chat_unread_v1');
+      await write(prefs.setString('efir_group_members_v1',jsonEncode(groupsSnapshot)),'efir_group_members_v1');
+      await write(prefs.setStringList('efir_archived_chats_v1',archivedSnapshot),'efir_archived_chats_v1');
+      await write(prefs.setStringList('efir_pinned_chats_v1',pinnedSnapshot),'efir_pinned_chats_v1');
+      await write(prefs.setStringList('efir_muted_chats_v1',mutedSnapshot),'efir_muted_chats_v1');
     }).catchError((Object error,StackTrace stackTrace) {
       debugPrint('Эфир chat save failed: $error');
     });
