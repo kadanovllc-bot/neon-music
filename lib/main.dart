@@ -1914,7 +1914,6 @@ class PlayerPage extends StatelessWidget{
   ])));
   }
  );
- }
 }
 
 class EqualizerPage extends StatefulWidget {
