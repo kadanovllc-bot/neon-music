@@ -3967,11 +3967,11 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
  @override void initState(){
   super.initState();
   values=isMusic
-   ?{'background_playback':true,'pause_on_disconnect':true,'resume_after_calls':true,'auto_next':true,'download_wifi_only':false,'normalize_volume':false,'remember_queue':true}
-   :{'background_playback':true,'pause_on_disconnect':true,'resume_after_calls':true,'auto_next_episode':false,'download_wifi_only':true,'new_episode_alerts':true,'remember_position':true,'auto_remove_finished':false};
+   ?{'background_playback':true,'pause_on_disconnect':true,'resume_after_calls':true,'remember_queue':true}
+   :{'background_playback':true,'pause_on_disconnect':true,'resume_after_calls':true,'auto_next_episode':false,'download_wifi_only':true,'remember_position':true};
   labels=isMusic
-   ?{'background_playback':'Фоновое воспроизведение','pause_on_disconnect':'Ставить на паузу при отключении гарнитуры','resume_after_calls':'Возобновлять после звонка','auto_next':'Автоматически включать следующий трек','download_wifi_only':'Загружать только по Wi-Fi','normalize_volume':'Выравнивание громкости','remember_queue':'Запоминать очередь'}
-   :{'background_playback':'Фоновое воспроизведение','pause_on_disconnect':'Ставить на паузу при отключении гарнитуры','resume_after_calls':'Возобновлять после звонка','auto_next_episode':'Автоматически включать следующий выпуск','download_wifi_only':'Загружать только по Wi-Fi','new_episode_alerts':'Уведомлять о новых выпусках','remember_position':'Запоминать позицию прослушивания','auto_remove_finished':'Удалять прослушанные выпуски'};
+   ?{'background_playback':'Фоновое воспроизведение','pause_on_disconnect':'Ставить на паузу при отключении гарнитуры','resume_after_calls':'Возобновлять после звонка','remember_queue':'Запоминать очередь'}
+   :{'background_playback':'Фоновое воспроизведение','pause_on_disconnect':'Ставить на паузу при отключении гарнитуры','resume_after_calls':'Возобновлять после звонка','auto_next_episode':'Автоматически включать следующий выпуск','download_wifi_only':'Загружать только по Wi-Fi','remember_position':'Запоминать позицию прослушивания'};
   _load();
  }
  Future<void> _load()async{
@@ -3994,8 +3994,13 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
    final prefs=await SharedPreferences.getInstance();
    await prefs.setBool(_storageKey(key),value);
   }catch(error){
-   if(mounted)setState(()=>values[key]=previous);
-   rethrow;
+   if(mounted){
+    setState(()=>values[key]=previous);
+    ScaffoldMessenger.of(context).showSnackBar(
+     const SnackBar(content:Text('Не удалось сохранить настройку. Попробуйте ещё раз.')),
+    );
+   }
+   debugPrint('Efir media preference save ($key): $error');
   }
  }
  @override Widget build(BuildContext c)=>Scaffold(
@@ -4030,7 +4035,7 @@ class _EfirMediaPreferencesPageState extends State<EfirMediaPreferencesPage>{
    CardSurface(child:Column(children:[
     for(final key in values.keys.skip(3))SwitchListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),activeThumbColor:teal,value:values[key]!,onChanged:(v)=>_set(key,v),title:Text(labels[key]!,style:TextStyle(color:ink,fontSize:10))),
    ])),
-   const SizedBox(height:12),Text('Фоновое воспроизведение уже управляет поведением плеера при сворачивании приложения. Остальные параметры будут подключаться к соответствующим функциям по мере реализации.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
+   const SizedBox(height:12),Text('Настройки сохраняются отдельно для музыки и подкастов и применяются к соответствующему режиму воспроизведения.',style:TextStyle(color:muted,fontSize:9,height:1.4)),
   ]),
  );
 }
