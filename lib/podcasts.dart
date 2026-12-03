@@ -56,7 +56,7 @@ bool _looksLikeNonAudioPodcastPayload(List<int> bytes) {
  // UTF-8 BOM is three bytes; latin1 decoding would turn it into "ï»¿",
  // preventing the leading HTML/JSON marker from being recognized.
  final hasUtf8Bom=bytes.length>=3&&bytes[0]==0xEF&&bytes[1]==0xBB&&bytes[2]==0xBF;
- final payload=hasUtf8Bom?bytes.skip(3):bytes;
+ final payload=hasUtf8Bom?bytes.skip(3).toList():bytes;
  final prefix=latin1.decode(payload,allowInvalid:true)
   .replaceFirst(String.fromCharCode(0xFEFF),'').trimLeft().toLowerCase();
  return prefix.startsWith('<')||prefix.startsWith('{')||prefix.startsWith('[');
@@ -749,7 +749,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    ++_searchRevision;
    _searchClient?.close(force:true);
    _searchClient=null;
-   if(mounted)setState(()=>{
+   if(mounted)setState(() {
     _loading=false;
     _results=[];
     _tab=0;
@@ -806,7 +806,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final client=HttpClient()..connectionTimeout=const Duration(seconds:10);
   _feedClients.add(client);
   try{
-   final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:15),responseTimeout:const Duration(seconds:20));
+   final res=await _openPodcastResponse(client,uri!,requestTimeout:const Duration(seconds:15),responseTimeout:const Duration(seconds:20));
    if(res.statusCode<200||res.statusCode>299)throw Exception('RSS недоступен (HTTP ${res.statusCode})');
    final mimeType=res.headers.contentType?.mimeType.toLowerCase();
    if(mimeType!=null&&(
@@ -1066,11 +1066,11 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
    if(cancelled())return;
    final folder=Directory(dir.path+Platform.pathSeparator+'efir_podcasts');await folder.create(recursive:true);
    if(cancelled())return;
-   final sourceExt=uri.path.toLowerCase().split('.').last;final ext=<String>{'mp3','m4a','aac','ogg','opus','flac','wav'}.contains(sourceExt)?'.'+sourceExt:'.audio';
+   final sourceExt=uri!.path.toLowerCase().split('.').last;final ext=<String>{'mp3','m4a','aac','ogg','opus','flac','wav'}.contains(sourceExt)?'.'+sourceExt:'.audio';
    final stem=DateTime.now().microsecondsSinceEpoch.toString();final file=File(folder.path+Platform.pathSeparator+stem+ext);partial=File(file.path+'.part');
    client=HttpClient()..connectionTimeout=const Duration(seconds:15);
    if(shouldCancel!=null)_autoDownloadClients.add(client);
-   final res=await _openPodcastResponse(client,uri,requestTimeout:const Duration(seconds:20),responseTimeout:const Duration(seconds:30));
+   final res=await _openPodcastResponse(client!,uri!,requestTimeout:const Duration(seconds:20),responseTimeout:const Duration(seconds:30));
    if(cancelled()){await res.listen((_) {},cancelOnError:true).cancel();return;}
    if(res.statusCode<200||res.statusCode>299)throw Exception('Ошибка загрузки (HTTP ${res.statusCode})');
    final mimeType=res.headers.contentType?.mimeType.toLowerCase();
@@ -1277,7 +1277,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
   final duplicate=_bookmarks.any((saved){
    final savedEpisode=saved['episode'];
    return savedEpisode is Map&&savedEpisode['audioUrl']==episode.audioUrl&&
-    saved['position'] is int&&(saved['position'] as int-position).abs()<=2000;
+    saved['position'] is int&&((saved['position'] as int)-position).abs()<=2000;
   });
   if(duplicate){if(mounted)_msg('Закладка для этого момента уже есть');return;}
   final bookmark=<String,dynamic>{'episode':episode.toJson(),'position':position};
