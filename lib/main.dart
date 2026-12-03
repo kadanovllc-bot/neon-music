@@ -3264,6 +3264,7 @@ class _ChatPageState2 extends State<ChatPage> {
       if (!mounted) return;
       final mediaDir = Directory('${appDir.path}${Platform.pathSeparator}efir_chat_media');
       await mediaDir.create(recursive: true);
+      if (!mounted) return;
       final safeName = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9А-Яа-яЁё._ -]'), '_');
       final storedName = '${DateTime.now().microsecondsSinceEpoch}_$safeName';
       final target = File('${mediaDir.path}${Platform.pathSeparator}$storedName');
@@ -7398,6 +7399,7 @@ class _ChatPageState2 extends State<ChatPage> {
       final appDir = await getApplicationDocumentsDirectory();
       final mediaDir = Directory('${appDir.path}${Platform.pathSeparator}efir_chat_media');
       await mediaDir.create(recursive: true);
+      if (!mounted) return;
       final safeName = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9А-Яа-яЁё._ -]'), '_');
       final storedName = '${DateTime.now().microsecondsSinceEpoch}_$safeName';
       final target = File('${mediaDir.path}${Platform.pathSeparator}$storedName');
