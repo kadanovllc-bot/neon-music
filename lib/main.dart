@@ -3064,18 +3064,22 @@ class _ChatPageState2 extends State<ChatPage> {
     final compactSnapshot=compactMode;
     _settingsSaveQueue=_settingsSaveQueue.then((_) async {
       final prefs=await SharedPreferences.getInstance();
-      if(pinSnapshot==null){await prefs.remove(_settingsKey+'_pin');}
-      else{await prefs.setInt(_settingsKey+'_pin',pinSnapshot);}
-      await prefs.setString(
+      Future<void> write(Future<bool> operation,String key) async {
+        final saved=await operation;
+        if(!saved)throw StateError('Preference $key was not saved');
+      }
+      if(pinSnapshot==null){await write(prefs.remove(_settingsKey+'_pin'),'pin');}
+      else{await write(prefs.setInt(_settingsKey+'_pin',pinSnapshot),'pin');}
+      await write(prefs.setString(
         _settingsKey+'_reactions',
         jsonEncode(reactionsSnapshot.map((key,value)=>MapEntry(key.toString(),value))),
-      );
-      await prefs.setBool(_settingsKey+'_muted',mutedSnapshot);
-      await prefs.setBool(_settingsKey+'_compact',compactSnapshot);
-      await prefs.remove(_legacySettingsKey+'_pin');
-      await prefs.remove(_legacySettingsKey+'_reactions');
-      await prefs.remove(_legacySettingsKey+'_muted');
-      await prefs.remove(_legacySettingsKey+'_compact');
+      ),'reactions');
+      await write(prefs.setBool(_settingsKey+'_muted',mutedSnapshot),'muted');
+      await write(prefs.setBool(_settingsKey+'_compact',compactSnapshot),'compact');
+      await write(prefs.remove(_legacySettingsKey+'_pin'),'legacy pin');
+      await write(prefs.remove(_legacySettingsKey+'_reactions'),'legacy reactions');
+      await write(prefs.remove(_legacySettingsKey+'_muted'),'legacy muted');
+      await write(prefs.remove(_legacySettingsKey+'_compact'),'legacy compact');
     }).catchError((Object error,StackTrace stackTrace){
       debugPrint('Эфир chat settings save failed: $error');
     });
