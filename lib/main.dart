@@ -2683,7 +2683,7 @@ class _ChatsPageState extends State<ChatsPage> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-              child: Row(children: [_filter('Все', 0), _filter('Личные', 1), _filter('Группы', 2), _filter(unreadTotal>0?'Непрочитанные · $unreadTotal':'Непрочитанные', 3)]),
+              child: SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children: [_filter('Все', 0), _filter('Личные', 1), _filter('Группы', 2), _filter(unreadTotal>0?'Непрочитанные · $unreadTotal':'Непрочитанные', 3)])),
             ),
             if (visibleChats.isEmpty)
               Padding(
