@@ -7275,6 +7275,16 @@ class _ChatPageState2 extends State<ChatPage> {
                         title: Text(item.value, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: _chatTextColor, fontSize: 11)),
                         subtitle: Text('Сообщение ${item.key + 1}', style: TextStyle(color: _chatMutedColor, fontSize: 9)),
                         onTap: () async {
+                          if (!mounted) return;
+                          if (item.key < 0 ||
+                              item.key >= widget.messages.length ||
+                              widget.messages[item.key] != item.value) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Сообщение изменилось или уже удалено. Обновите поиск.')),
+                            );
+                            refresh(() {});
+                            return;
+                          }
                           try {
                             await Clipboard.setData(ClipboardData(text: item.value));
                           } catch (error) {
