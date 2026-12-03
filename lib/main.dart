@@ -2263,6 +2263,7 @@ class _ChatsPageState extends State<ChatsPage> {
   final Set<String> _archivedChats=<String>{};
   final Set<String> _pinnedChats=<String>{};
   final Set<String> _mutedChats=<String>{};
+  Future<void> _chatSaveQueue=Future<void>.value();
 
   @override
   void initState() {
@@ -2356,14 +2357,31 @@ class _ChatsPageState extends State<ChatsPage> {
     }
   }
 
-  Future<void> _saveChats() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('efir_local_chats_v1', jsonEncode(chats));
-    await prefs.setString('efir_chat_unread_v1',jsonEncode(unreadCounts));
-    await prefs.setString('efir_group_members_v1',jsonEncode(groupMembers));
-    await prefs.setStringList('efir_archived_chats_v1',_archivedChats.toList());
-    await prefs.setStringList('efir_pinned_chats_v1',_pinnedChats.toList());
-    await prefs.setStringList('efir_muted_chats_v1',_mutedChats.toList());
+  Future<void> _saveChats() {
+    // Capture an immutable snapshot before waiting for storage or earlier writes.
+    final chatsSnapshot=<String,List<String>>{
+      for(final entry in chats.entries)entry.key:List<String>.from(entry.value),
+    };
+    final unreadSnapshot=Map<String,int>.from(unreadCounts);
+    final groupsSnapshot=<String,List<String>>{
+      for(final entry in groupMembers.entries)entry.key:List<String>.from(entry.value),
+    };
+    final archivedSnapshot=_archivedChats.toList();
+    final pinnedSnapshot=_pinnedChats.toList();
+    final mutedSnapshot=_mutedChats.toList();
+
+    _chatSaveQueue=_chatSaveQueue.then((_) async {
+      final prefs=await SharedPreferences.getInstance();
+      await prefs.setString('efir_local_chats_v1',jsonEncode(chatsSnapshot));
+      await prefs.setString('efir_chat_unread_v1',jsonEncode(unreadSnapshot));
+      await prefs.setString('efir_group_members_v1',jsonEncode(groupsSnapshot));
+      await prefs.setStringList('efir_archived_chats_v1',archivedSnapshot);
+      await prefs.setStringList('efir_pinned_chats_v1',pinnedSnapshot);
+      await prefs.setStringList('efir_muted_chats_v1',mutedSnapshot);
+    }).catchError((Object error,StackTrace stackTrace) {
+      debugPrint('Эфир chat save failed: $error');
+    });
+    return _chatSaveQueue;
   }
 
   Future<bool> _handleChatSwipe(String name) async {
