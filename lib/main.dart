@@ -2483,12 +2483,36 @@ class _ChatsPageState extends State<ChatsPage> {
   Future<void> _deleteChat(String name) async {
     final messages=chats[name];
     if(messages==null)return;
-    // Remove only attachments located in Эфир's dedicated chat-media directory.
     try {
       final appDir=await getApplicationDocumentsDirectory();
       final mediaDir=Directory('${appDir.path}${Platform.pathSeparator}efir_chat_media').absolute;
+      final allowedPrefix='${mediaDir.path}${Platform.pathSeparator}';
       for(final message in List<String>.from(messages)) {
-        final match=RegExp(r'^Локальный файл: (.+)
+        final match=RegExp(r'^Локальный файл: (.+)$',multiLine:true).firstMatch(message);
+        if(match==null)continue;
+        final file=File(match.group(1)!).absolute;
+        if(file.path.startsWith(allowedPrefix)&&await file.exists()) {
+          try { await file.delete(); }
+          catch(error) { debugPrint('Эфир chat file delete failed: $error'); }
+        }
+      }
+    } catch(error) {
+      debugPrint('Эфир chat cleanup failed: $error');
+    }
+    if(!mounted)return;
+    setState((){
+      chats.remove(name);
+      unreadCounts.remove(name);
+      _pinnedChats.remove(name);
+      _mutedChats.remove(name);
+      _archivedChats.remove(name);
+      groupMembers.remove(name);
+    });
+    await _saveChats();
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content:Text('Чат «$name» удалён.')),
+    );
+  }
 
   Future<void> _showArchivedChats() async {
     await showModalBottomSheet<void>(context:context,backgroundColor:surface,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>StatefulBuilder(builder:(sheet,refresh)=>SafeArea(child:Padding(
@@ -3435,24 +3459,40 @@ class _ChatPageState2 extends State<ChatPage> {
   );
 
   Future<void> _cleanupMessageAttachment(String message) async {
-    final match=RegExp(r'^Локальный файл: (.+)
-    final updatedReactions = <int, String>{};
-    for (final entry in reactions.entries) {
-      if (entry.key < index) updatedReactions[entry.key] = entry.value;
-      if (entry.key > index) updatedReactions[entry.key - 1] = entry.value;
+    final match=RegExp(r'^Локальный файл: (.+)$',multiLine:true).firstMatch(message);
+    if(match==null)return;
+    try {
+      final appDir=await getApplicationDocumentsDirectory();
+      final mediaDir=Directory('${appDir.path}${Platform.pathSeparator}efir_chat_media').absolute;
+      final allowedPrefix='${mediaDir.path}${Platform.pathSeparator}';
+      final file=File(match.group(1)!).absolute;
+      if(file.path.startsWith(allowedPrefix)&&await file.exists())await file.delete();
+    } catch(error) {
+      debugPrint('Эфир message attachment cleanup failed: $error');
+    }
+  }
+
+  void _removeMessageAt(int index) {
+    if(index<0||index>=widget.messages.length)return;
+    final removed=widget.messages.removeAt(index);
+    unawaited(_cleanupMessageAttachment(removed));
+    final updatedReactions=<int,String>{};
+    for(final entry in reactions.entries) {
+      if(entry.key<index)updatedReactions[entry.key]=entry.value;
+      if(entry.key>index)updatedReactions[entry.key-1]=entry.value;
     }
     reactions
       ..clear()
       ..addAll(updatedReactions);
-    if (pinnedIndex == index) {
-      pinnedIndex = null;
-    } else if (pinnedIndex != null && pinnedIndex! > index) {
-      pinnedIndex = pinnedIndex! - 1;
+    if(pinnedIndex==index) {
+      pinnedIndex=null;
+    } else if(pinnedIndex!=null&&pinnedIndex!>index) {
+      pinnedIndex=pinnedIndex!-1;
     }
-    final updatedSelection = selectedMessages
-        .where((selected) => selected != index)
-        .map((selected) => selected > index ? selected - 1 : selected)
-        .toSet();
+    final updatedSelection=selectedMessages
+      .where((selected)=>selected!=index)
+      .map((selected)=>selected>index?selected-1:selected)
+      .toSet();
     selectedMessages
       ..clear()
       ..addAll(updatedSelection);
