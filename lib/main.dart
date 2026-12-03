@@ -5076,9 +5076,23 @@ class EpisodePage extends StatelessWidget{
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
           child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList())),
         ));
-        if (emoji != null) { setState(() => reactions[index] = emoji); await _saveSettings(); }
+        if (emoji != null) {
+          if (!mounted || index < 0 || index >= widget.messages.length || widget.messages[index] != message) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сообщение изменилось или уже удалено.')));
+            break;
+          }
+          setState(() => reactions[index] = emoji);
+          await _saveSettings();
+        }
         break;
-      case 'pin': setState(() => pinnedIndex = pinnedIndex == index ? null : index); await _saveSettings(); break;
+      case 'pin':
+        if (!mounted || index < 0 || index >= widget.messages.length || widget.messages[index] != message) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сообщение изменилось или уже удалено.')));
+          break;
+        }
+        setState(() => pinnedIndex = pinnedIndex == index ? null : index);
+        await _saveSettings();
+        break;
       case 'delete':
         final ok = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
           backgroundColor: surface, title: Text('Удалить сообщение?', style: TextStyle(color: ink, fontSize: 14)),
@@ -7594,9 +7608,23 @@ class _ChatPageState2 extends State<ChatPage> {
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
           child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList())),
         ));
-        if (emoji != null) { setState(() => reactions[index] = emoji); await _saveSettings(); }
+        if (emoji != null) {
+          if (!mounted || index < 0 || index >= widget.messages.length || widget.messages[index] != message) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сообщение изменилось или уже удалено.')));
+            break;
+          }
+          setState(() => reactions[index] = emoji);
+          await _saveSettings();
+        }
         break;
-      case 'pin': setState(() => pinnedIndex = pinnedIndex == index ? null : index); await _saveSettings(); break;
+      case 'pin':
+        if (!mounted || index < 0 || index >= widget.messages.length || widget.messages[index] != message) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сообщение изменилось или уже удалено.')));
+          break;
+        }
+        setState(() => pinnedIndex = pinnedIndex == index ? null : index);
+        await _saveSettings();
+        break;
       case 'delete':
         final ok = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
           backgroundColor: surface, title: Text('Удалить сообщение?', style: TextStyle(color: ink, fontSize: 14)),
@@ -9219,9 +9247,23 @@ class EpisodePage extends StatelessWidget{
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
           child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList())),
         ));
-        if (emoji != null) { setState(() => reactions[index] = emoji); await _saveSettings(); }
+        if (emoji != null) {
+          if (!mounted || index < 0 || index >= widget.messages.length || widget.messages[index] != message) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сообщение изменилось или уже удалено.')));
+            break;
+          }
+          setState(() => reactions[index] = emoji);
+          await _saveSettings();
+        }
         break;
-      case 'pin': setState(() => pinnedIndex = pinnedIndex == index ? null : index); await _saveSettings(); break;
+      case 'pin':
+        if (!mounted || index < 0 || index >= widget.messages.length || widget.messages[index] != message) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сообщение изменилось или уже удалено.')));
+          break;
+        }
+        setState(() => pinnedIndex = pinnedIndex == index ? null : index);
+        await _saveSettings();
+        break;
       case 'delete':
         final ok = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
           backgroundColor: surface, title: Text('Удалить сообщение?', style: TextStyle(color: ink, fontSize: 14)),
