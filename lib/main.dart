@@ -3332,6 +3332,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _openMessageLink(String message) async {
+    if(!mounted)return;
     final match=RegExp(r'https?://[^\s<>()]+',caseSensitive:false).firstMatch(message);
     if(match==null)return;
     var raw=match.group(0)!;
@@ -7668,6 +7669,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _openMessageLink(String message) async {
+    if(!mounted)return;
     final match=RegExp(r'https?://[^\s<>()]+',caseSensitive:false).firstMatch(message);
     if(match==null)return;
     var raw=match.group(0)!;
