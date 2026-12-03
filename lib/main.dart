@@ -2901,7 +2901,8 @@ class _ChatPageState2 extends State<ChatPage> {
 
   Color get _chatNameTint => accentColors[chatNameColor.clamp(0, accentColors.length - 1).toInt()];
 
-  String get _settingsKey => 'efir_chat_settings_' + widget.name.hashCode.toString();
+  String get _settingsKey => 'efir_chat_settings_v2_' + base64Url.encode(utf8.encode(widget.name)).replaceAll('=', '');
+  String get _legacySettingsKey => 'efir_chat_settings_' + widget.name.hashCode.toString();
 
   @override
   void initState() {
@@ -2923,37 +2924,44 @@ class _ChatPageState2 extends State<ChatPage> {
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
+    final legacy=_legacySettingsKey;
+    int? readPin()=>prefs.getInt(_settingsKey+'_pin')??prefs.getInt(legacy+'_pin');
+    String? readReactions()=>prefs.getString(_settingsKey+'_reactions')??prefs.getString(legacy+'_reactions');
+    bool readMuted()=>prefs.getBool(_settingsKey+'_muted')??prefs.getBool(legacy+'_muted')??false;
+    bool readCompact()=>prefs.getBool(_settingsKey+'_compact')??prefs.getBool(legacy+'_compact')??false;
     setState(() {
-      final savedPin = prefs.getInt(_settingsKey + '_pin');
-      pinnedIndex = savedPin != null && savedPin >= 0 && savedPin < widget.messages.length ? savedPin : null;
-      final savedReactions=prefs.getString(_settingsKey + '_reactions');
+      final savedPin=readPin();
+      pinnedIndex=savedPin!=null&&savedPin>=0&&savedPin<widget.messages.length?savedPin:null;
+      final savedReactions=readReactions();
       if(savedReactions!=null){
         try {
           final decoded=jsonDecode(savedReactions) as Map<String,dynamic>;
           reactions
             ..clear()
             ..addEntries(decoded.entries.where((entry) {
-              final index = int.tryParse(entry.key);
-              return index != null && index >= 0 && index < widget.messages.length;
-            }).map((entry) => MapEntry(int.parse(entry.key), entry.value.toString())));
-        } catch (_) { reactions.clear(); }
+              final index=int.tryParse(entry.key);
+              return index!=null&&index>=0&&index<widget.messages.length&&entry.value is String;
+            }).map((entry)=>MapEntry(int.parse(entry.key),entry.value as String)));
+        } catch(_) { reactions.clear(); }
       }
-      mutedChat = prefs.getBool(_settingsKey + '_muted') ?? false;
-      compactMode = prefs.getBool(_settingsKey + '_compact') ?? false;
-      messageTextSize = (prefs.getDouble('efir_chat_global_text_size') ?? 1.0).clamp(0.8, 1.5).toDouble();
-      bubbleRadius = (prefs.getDouble('efir_chat_global_bubble_radius') ?? 13).clamp(4, 24).toDouble();
-      chatNameColor = (prefs.getInt('efir_chat_global_name_color') ?? 0).clamp(0, accentColors.length - 1).toInt();
-      chatThemeColor = (prefs.getInt('efir_chat_global_theme_color') ?? 0).clamp(0, accentColors.length - 1).toInt();
-      sendByEnter = prefs.getBool('efir_chat_global_send_enter') ?? false;
-      animationsEnabled = prefs.getBool('efir_chat_global_animations') ?? true;
-      stickersEmojiEnabled = prefs.getBool('efir_chat_global_stickers_emoji') ?? true;
-      adultContentEnabled = prefs.getBool('efir_chat_global_adult_content') ?? false;
-      final automaticNight = prefs.getBool('efir_chat_global_night_theme') ?? false;
-      final hour = DateTime.now().hour;
-      nightChatTheme = automaticNight ? (hour >= 22 || hour < 7) : false;
-      dayChatTheme = !automaticNight && (prefs.getBool('efir_chat_global_day_theme') ?? false);
-      wallpaperMode = prefs.getString('efir_chat_global_wallpaper') ?? 'По умолчанию';
+      mutedChat=readMuted();
+      compactMode=readCompact();
+      messageTextSize=(prefs.getDouble('efir_chat_global_text_size')??1.0).clamp(0.8,1.5).toDouble();
+      bubbleRadius=(prefs.getDouble('efir_chat_global_bubble_radius')??13).clamp(4,24).toDouble();
+      chatNameColor=(prefs.getInt('efir_chat_global_name_color')??0).clamp(0,accentColors.length-1).toInt();
+      chatThemeColor=(prefs.getInt('efir_chat_global_theme_color')??0).clamp(0,accentColors.length-1).toInt();
+      sendByEnter=prefs.getBool('efir_chat_global_send_enter')??false;
+      animationsEnabled=prefs.getBool('efir_chat_global_animations')??true;
+      stickersEmojiEnabled=prefs.getBool('efir_chat_global_stickers_emoji')??true;
+      adultContentEnabled=prefs.getBool('efir_chat_global_adult_content')??false;
+      final automaticNight=prefs.getBool('efir_chat_global_night_theme')??false;
+      final hour=DateTime.now().hour;
+      nightChatTheme=automaticNight?(hour>=22||hour<7):false;
+      dayChatTheme=!automaticNight&&(prefs.getBool('efir_chat_global_day_theme')??false);
+      wallpaperMode=prefs.getString('efir_chat_global_wallpaper')??'По умолчанию';
     });
+    // Persist migrated values under a stable key, then remove legacy hash-based keys.
+    await _saveSettings();
   }
 
   Future<void> _saveSettings() {
@@ -2972,6 +2980,10 @@ class _ChatPageState2 extends State<ChatPage> {
       );
       await prefs.setBool(_settingsKey+'_muted',mutedSnapshot);
       await prefs.setBool(_settingsKey+'_compact',compactSnapshot);
+      await prefs.remove(_legacySettingsKey+'_pin');
+      await prefs.remove(_legacySettingsKey+'_reactions');
+      await prefs.remove(_legacySettingsKey+'_muted');
+      await prefs.remove(_legacySettingsKey+'_compact');
     }).catchError((Object error,StackTrace stackTrace){
       debugPrint('Эфир chat settings save failed: $error');
     });
@@ -6436,11 +6448,16 @@ class EpisodePage extends StatelessWidget{
     await _saveChats();
     try {
       final prefs=await SharedPreferences.getInstance();
-      final settingsKey='efir_chat_settings_${name.hashCode}';
+      final settingsKey='efir_chat_settings_v2_'+base64Url.encode(utf8.encode(name)).replaceAll('=', '');
+      final legacySettingsKey='efir_chat_settings_${name.hashCode}';
       await prefs.remove(settingsKey+'_pin');
       await prefs.remove(settingsKey+'_reactions');
       await prefs.remove(settingsKey+'_muted');
       await prefs.remove(settingsKey+'_compact');
+      await prefs.remove(legacySettingsKey+'_pin');
+      await prefs.remove(legacySettingsKey+'_reactions');
+      await prefs.remove(legacySettingsKey+'_muted');
+      await prefs.remove(legacySettingsKey+'_compact');
     } catch(error) {
       debugPrint('Эфир deleted chat settings cleanup failed: $error');
     }
