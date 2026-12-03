@@ -4264,19 +4264,34 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
   return _settingsWriteQueue;
  }
 
+ T _readChatPreference<T>(SharedPreferences prefs,String key,T fallback,T? Function() read) {
+  try { return read() ?? fallback; }
+  catch(error) {
+   debugPrint('Эфир chat setting "$key" is invalid; using default: $error');
+   return fallback;
+  }
+ }
+
  @override void initState(){super.initState();_load();}
  Future<void> _load() async {
-  final p=await SharedPreferences.getInstance();
-  for(final k in switches.keys){switches[k]=p.getBool('efir_chat_global_'+k)??switches[k]!;}
-  chatRows=p.getString('efir_chat_global_rows')??chatRows;
-  swipeAction=p.getString('efir_chat_global_swipe')??swipeAction;
-  distance=p.getString('efir_chat_global_distance')??distance;
-  messageTextSize=p.getDouble('efir_chat_global_text_size')??messageTextSize;
-  wallpaperMode=p.getString('efir_chat_global_wallpaper')??wallpaperMode;
-  chatNameColor=p.getInt('efir_chat_global_name_color')??chatNameColor;
-  chatThemeColor=p.getInt('efir_chat_global_theme_color')??chatThemeColor;
-  bubbleRadius=p.getDouble('efir_chat_global_bubble_radius')??bubbleRadius;
-  if(mounted)setState(()=>loading=false);
+  try {
+   final p=await SharedPreferences.getInstance();
+   for(final k in switches.keys){
+    switches[k]=_readChatPreference<bool>(p,k,switches[k]!,()=>p.getBool('efir_chat_global_'+k));
+   }
+   chatRows=_readChatPreference<String>(p,'rows',chatRows,()=>p.getString('efir_chat_global_rows'));
+   swipeAction=_readChatPreference<String>(p,'swipe',swipeAction,()=>p.getString('efir_chat_global_swipe'));
+   distance=_readChatPreference<String>(p,'distance',distance,()=>p.getString('efir_chat_global_distance'));
+   messageTextSize=_readChatPreference<double>(p,'text_size',messageTextSize,()=>p.getDouble('efir_chat_global_text_size')).clamp(.8,1.5).toDouble();
+   wallpaperMode=_readChatPreference<String>(p,'wallpaper',wallpaperMode,()=>p.getString('efir_chat_global_wallpaper'));
+   chatNameColor=_readChatPreference<int>(p,'name_color',chatNameColor,()=>p.getInt('efir_chat_global_name_color')).clamp(0,accentColors.length-1).toInt();
+   chatThemeColor=_readChatPreference<int>(p,'theme_color',chatThemeColor,()=>p.getInt('efir_chat_global_theme_color')).clamp(0,accentColors.length-1).toInt();
+   bubbleRadius=_readChatPreference<double>(p,'bubble_radius',bubbleRadius,()=>p.getDouble('efir_chat_global_bubble_radius')).clamp(4,24).toDouble();
+  } catch(error,stack) {
+   debugPrint('Эфир chat settings load failed: $error\\n$stack');
+  } finally {
+   if(mounted)setState(()=>loading=false);
+  }
  }
  Future<void> _toggle(String k,bool v) async {
   // Day and night chat themes are mutually exclusive.
