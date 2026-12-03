@@ -3065,7 +3065,15 @@ class _ChatPageState2 extends State<ChatPage> {
                             refresh(() {});
                             return;
                           }
-                          await Clipboard.setData(ClipboardData(text: item.value));
+                          try {
+                            await Clipboard.setData(ClipboardData(text: item.value));
+                          } catch (error) {
+                            debugPrint('Эфир chat search copy failed: $error');
+                            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Не удалось скопировать сообщение.')),
+                            );
+                            return;
+                          }
                           if (!mounted) return;
                           Navigator.pop(dialog);
                           ScaffoldMessenger.of(context).showSnackBar(
