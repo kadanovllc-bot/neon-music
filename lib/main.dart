@@ -4253,6 +4253,17 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
  Future<void> _settingsWriteQueue=Future<void>.value();
  final Map<String,int> _switchRevisions=<String,int>{};
 
+ Future<void> _enqueueSettingsWrite(String key,Future<void> Function(SharedPreferences) action) {
+  final next=_settingsWriteQueue.then((_) async {
+   final prefs=await SharedPreferences.getInstance();
+   await action(prefs);
+  });
+  _settingsWriteQueue=next.catchError((Object error,StackTrace stack){
+   debugPrint('Эфир chat setting "$key" save failed: $error\\n$stack');
+  });
+  return _settingsWriteQueue;
+ }
+
  @override void initState(){super.initState();_load();}
  Future<void> _load() async {
   final p=await SharedPreferences.getInstance();
@@ -4276,19 +4287,13 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
    if(v && k=='night_theme') switches['day_theme']=false;
    if(v && k=='day_theme') switches['night_theme']=false;
   });
-  final write=_settingsWriteQueue.then((_) async {
-   if(_switchRevisions[k]!=revision)return;
-   final p=await SharedPreferences.getInstance();
+  await _enqueueSettingsWrite(k,(p) async {
    if(_switchRevisions[k]!=revision)return;
    await p.setBool('efir_chat_global_'+k,v);
    if(v && k=='night_theme') await p.setBool('efir_chat_global_day_theme',false);
    if(v && k=='day_theme') await p.setBool('efir_chat_global_night_theme',false);
    if(k=='message_preview') await p.setBool('efir_chat_global_message_preview',v);
   });
-  _settingsWriteQueue=write.catchError((Object error,StackTrace stack){
-   debugPrint('Эфир chat setting "$k" save failed: $error\\n$stack');
-  });
-  await _settingsWriteQueue;
  }
  Future<void> _saveString(String k,String v) async {
   setState((){
@@ -4297,23 +4302,27 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
    if(k=='distance')distance=v;
    if(k=='wallpaper')wallpaperMode=v;
   });
-  final p=await SharedPreferences.getInstance();
-  await p.setString('efir_chat_global_'+k,v);
+  await _enqueueSettingsWrite(k,(p) async {
+   await p.setString('efir_chat_global_'+k,v);
+  });
  }
  Future<void> _saveTextSize(double v) async {
   setState(()=>messageTextSize=v);
-  final p=await SharedPreferences.getInstance();
-  await p.setDouble('efir_chat_global_text_size',v);
+  await _enqueueSettingsWrite('text_size',(p) async {
+   await p.setDouble('efir_chat_global_text_size',v);
+  });
  }
  Future<void> _saveChatColor(String key,int v) async {
   setState((){if(key=='name_color')chatNameColor=v;else chatThemeColor=v;});
-  final p=await SharedPreferences.getInstance();
-  await p.setInt('efir_chat_global_'+key,v);
+  await _enqueueSettingsWrite(key,(p) async {
+   await p.setInt('efir_chat_global_'+key,v);
+  });
  }
  Future<void> _saveBubbleRadius(double v) async {
   setState(()=>bubbleRadius=v);
-  final p=await SharedPreferences.getInstance();
-  await p.setDouble('efir_chat_global_bubble_radius',v);
+  await _enqueueSettingsWrite('bubble_radius',(p) async {
+   await p.setDouble('efir_chat_global_bubble_radius',v);
+  });
  }
  Widget _colorChoices(String title,int selected,String key)=>Padding(
   padding:const EdgeInsets.fromLTRB(10,10,10,12),
