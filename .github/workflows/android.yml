@@ -218,13 +218,6 @@ jobs:
           # Compile Android in CI without publishing an installable release artifact.
           # This validates the generated manifest, Activity base class and audio_service plugin wiring.
           flutter build apk --debug --no-pub
-      - name: Upload debug APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: efir-debug-apk
-          path: project/build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
           # Validate the Android manifest produced by Gradle, not only the source manifest.
           python3 - <<'PY'
           from pathlib import Path
@@ -291,6 +284,13 @@ jobs:
 
           print(f"Validated {checked} merged debug manifest(s): media service, receiver and permissions are intact.")
           PY
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: efir-debug-apk
+          path: project/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
 
   patch:
     needs: prepare
