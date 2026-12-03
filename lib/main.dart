@@ -7453,6 +7453,10 @@ class _ChatPageState2 extends State<ChatPage> {
         throw StateError('Файл пуст или не был сохранён');
       }
       final bytes = await target.length();
+      if (!mounted) {
+        await target.delete();
+        return;
+      }
       final size = bytes >= 1024 * 1024
           ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} МБ'
           : '${(bytes / 1024).toStringAsFixed(0)} КБ';
