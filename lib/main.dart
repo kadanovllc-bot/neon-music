@@ -4279,11 +4279,15 @@ class _EfirChatSettingsPageState extends State<EfirChatSettingsPage> {
    for(final k in switches.keys){
     switches[k]=_readChatPreference<bool>(p,k,switches[k]!,()=>p.getBool('efir_chat_global_'+k));
    }
-   chatRows=_readChatPreference<String>(p,'rows',chatRows,()=>p.getString('efir_chat_global_rows'));
-   swipeAction=_readChatPreference<String>(p,'swipe',swipeAction,()=>p.getString('efir_chat_global_swipe'));
-   distance=_readChatPreference<String>(p,'distance',distance,()=>p.getString('efir_chat_global_distance'));
+   final savedRows=_readChatPreference<String>(p,'rows',chatRows,()=>p.getString('efir_chat_global_rows'));
+   chatRows=['Однострочный','Двухстрочный','Трёхстрочный'].contains(savedRows)?savedRows:'Двухстрочный';
+   final savedSwipe=_readChatPreference<String>(p,'swipe',swipeAction,()=>p.getString('efir_chat_global_swipe'));
+   swipeAction=['Архивировать','Удалить','Закрепить','Отключить уведомления'].contains(savedSwipe)?savedSwipe:'Архивировать';
+   final savedDistance=_readChatPreference<String>(p,'distance',distance,()=>p.getString('efir_chat_global_distance'));
+   distance=['Километры','Мили'].contains(savedDistance)?savedDistance:'Километры';
    messageTextSize=_readChatPreference<double>(p,'text_size',messageTextSize,()=>p.getDouble('efir_chat_global_text_size')).clamp(.8,1.5).toDouble();
-   wallpaperMode=_readChatPreference<String>(p,'wallpaper',wallpaperMode,()=>p.getString('efir_chat_global_wallpaper'));
+   final savedWallpaper=_readChatPreference<String>(p,'wallpaper',wallpaperMode,()=>p.getString('efir_chat_global_wallpaper'));
+   wallpaperMode=['По умолчанию','Без обоев','Светлая дымка','Тёмная дымка','Тёплый графит'].contains(savedWallpaper)?savedWallpaper:'По умолчанию';
    chatNameColor=_readChatPreference<int>(p,'name_color',chatNameColor,()=>p.getInt('efir_chat_global_name_color')).clamp(0,accentColors.length-1).toInt();
    chatThemeColor=_readChatPreference<int>(p,'theme_color',chatThemeColor,()=>p.getInt('efir_chat_global_theme_color')).clamp(0,accentColors.length-1).toInt();
    bubbleRadius=_readChatPreference<double>(p,'bubble_radius',bubbleRadius,()=>p.getDouble('efir_chat_global_bubble_radius')).clamp(4,24).toDouble();
