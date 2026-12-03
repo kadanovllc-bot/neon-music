@@ -3469,7 +3469,14 @@ class _ChatPageState2 extends State<ChatPage> {
         break;
       case 'forward':
         if(!isOriginalMessage()){showStaleMessageNotice();break;}
-        await Share.share(message, subject: 'Сообщение из Эфира');
+        try {
+          await Share.share(message, subject: 'Сообщение из Эфира');
+        } catch (error) {
+          debugPrint('Эфир chat forward failed: $error');
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Не удалось открыть меню пересылки.')),
+          );
+        }
         break;
       case 'react':
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
@@ -5109,7 +5116,14 @@ class EpisodePage extends StatelessWidget{
         break;
       case 'forward':
         if(!isOriginalMessage()){showStaleMessageNotice();break;}
-        await Share.share(message, subject: 'Сообщение из Эфира');
+        try {
+          await Share.share(message, subject: 'Сообщение из Эфира');
+        } catch (error) {
+          debugPrint('Эфир chat forward failed: $error');
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Не удалось открыть меню пересылки.')),
+          );
+        }
         break;
       case 'react':
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
@@ -7669,7 +7683,14 @@ class _ChatPageState2 extends State<ChatPage> {
         break;
       case 'forward':
         if(!isOriginalMessage()){showStaleMessageNotice();break;}
-        await Share.share(message, subject: 'Сообщение из Эфира');
+        try {
+          await Share.share(message, subject: 'Сообщение из Эфира');
+        } catch (error) {
+          debugPrint('Эфир chat forward failed: $error');
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Не удалось открыть меню пересылки.')),
+          );
+        }
         break;
       case 'react':
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
@@ -9315,7 +9336,14 @@ class EpisodePage extends StatelessWidget{
         break;
       case 'forward':
         if(!isOriginalMessage()){showStaleMessageNotice();break;}
-        await Share.share(message, subject: 'Сообщение из Эфира');
+        try {
+          await Share.share(message, subject: 'Сообщение из Эфира');
+        } catch (error) {
+          debugPrint('Эфир chat forward failed: $error');
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Не удалось открыть меню пересылки.')),
+          );
+        }
         break;
       case 'react':
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
