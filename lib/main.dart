@@ -3253,9 +3253,12 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   void _send() {
+    if (!mounted) return;
     final value = input.text.trim();
     if (value.isEmpty) return;
-    widget.onSend('Вы: ' + (replyTo == null ? value : '↪ Ответ на: ' + replyTo! + '\n' + value));
+    final replySnapshot = replyTo;
+    widget.onSend('Вы: ' + (replySnapshot == null ? value : '↪ Ответ на: ' + replySnapshot + '\n' + value));
+    if (!mounted) return;
     input.clear();
     setState(() => replyTo = null);
     _changed();
