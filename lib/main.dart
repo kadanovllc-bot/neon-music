@@ -2393,12 +2393,41 @@ class _ChatsPageState extends State<ChatsPage> {
     }
   }
 
+  Future<void> _deleteChat(String name) async {
+    if(!chats.containsKey(name))return;
+    setState(() {
+      chats.remove(name);
+      unreadCounts.remove(name);
+      groupMembers.remove(name);
+      _archivedChats.remove(name);
+      _pinnedChats.remove(name);
+      _mutedChats.remove(name);
+    });
+    await _saveChats();
+  }
+
   Future<void> _showArchivedChats() async {
     await showModalBottomSheet<void>(context:context,backgroundColor:surface,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(18))),builder:(sheet)=>StatefulBuilder(builder:(sheet,refresh)=>SafeArea(child:Padding(
       padding:const EdgeInsets.fromLTRB(14,12,14,18),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('Архив чатов',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
         if(_archivedChats.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Text('Архив пуст.',style:TextStyle(color:muted,fontSize:10)))
-        else ..._archivedChats.toList().map((name)=>ListTile(dense:true,title:Text(name,style:TextStyle(color:ink,fontSize:11)),trailing:TextButton(onPressed:()async{setState(()=>_archivedChats.remove(name));await _saveChats();refresh((){});},child:Text('Вернуть',style:TextStyle(color:teal,fontSize:10))))),
+        else ..._archivedChats.where(chats.containsKey).toList().map((name)=>ListTile(
+          dense:true,
+          leading:UserAvatar(label:name,radius:17,group:groupMembers.containsKey(name)),
+          title:Text(name,style:TextStyle(color:ink,fontSize:11)),
+          subtitle:Text(chats[name]!.isEmpty?'Нет сообщений':chats[name]!.last,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:muted,fontSize:9)),
+          trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+            if((unreadCounts[name]??0)>0)Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:3),decoration:BoxDecoration(color:teal,borderRadius:BorderRadius.circular(10)),child:Text('${unreadCounts[name]}',style:const TextStyle(color:Colors.white,fontSize:8))),
+            TextButton(onPressed:()async{setState(()=>_archivedChats.remove(name));await _saveChats();refresh((){});},child:Text('Вернуть',style:TextStyle(color:teal,fontSize:10))),
+          ]),
+          onTap:()async{
+            setState(()=>_archivedChats.remove(name));
+            await _saveChats();
+            if(!mounted)return;
+            Navigator.pop(sheet);
+            openChat(name);
+          },
+        )),
       ]),
     ))));
   }
@@ -2754,7 +2783,14 @@ class _ChatsPageState extends State<ChatsPage> {
                   key:ValueKey('efir-chat-'+name),direction:DismissDirection.endToStart,
                   background:Container(alignment:Alignment.centerRight,padding:const EdgeInsets.only(right:18),margin:const EdgeInsets.symmetric(horizontal:14,vertical:4),decoration:BoxDecoration(color:teal,borderRadius:BorderRadius.circular(12)),child:Row(mainAxisAlignment:MainAxisAlignment.end,children:[Text(_swipeAction,style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),const SizedBox(width:7),Icon(_swipeAction=='Удалить'?Icons.delete_outline:_swipeAction=='Закрепить'?Icons.push_pin_outlined:_swipeAction=='Отключить уведомления'?Icons.notifications_off_outlined:Icons.archive_outlined,color:Colors.white,size:17)])),
                   confirmDismiss:(_)=>_handleChatSwipe(name),
-                  onDismissed:(_){setState((){if(_swipeAction=='Архивировать'){_archivedChats.add(name);}else if(_swipeAction=='Удалить'){chats.remove(name);unreadCounts.remove(name);groupMembers.remove(name);_archivedChats.remove(name);_pinnedChats.remove(name);_mutedChats.remove(name);}});_saveChats();},
+                  onDismissed:(_)async{
+                    if(_swipeAction=='Архивировать'){
+                      setState(()=>_archivedChats.add(name));
+                      await _saveChats();
+                    }else if(_swipeAction=='Удалить'){
+                      await _deleteChat(name);
+                    }
+                  },
                   child:InkWell(
                   onTap: () => openChat(name),
                   child: Padding(
