@@ -4312,9 +4312,21 @@ class _EfirStudioPageState extends State<EfirStudioPage>{
  }
  Future<void> _saveDraft(Map<String,dynamic> draft) async {
   drafts.insert(0,draft);
-  final p=await SharedPreferences.getInstance();
-  await p.setString('efir_studio_drafts_v1',jsonEncode(drafts));
-  if(mounted)setState((){});
+  try {
+   final p=await SharedPreferences.getInstance();
+   final saved=await p.setString('efir_studio_drafts_v1',jsonEncode(drafts));
+   if(!saved)throw StateError('Studio draft was not saved');
+   if(mounted)setState((){});
+  } catch(error) {
+   drafts.remove(draft);
+   debugPrint('Эфир studio draft save failed: $error');
+   if(mounted) {
+    setState((){});
+    ScaffoldMessenger.of(context).showSnackBar(
+     const SnackBar(content:Text('Не удалось сохранить черновик. Попробуйте ещё раз.')),
+    );
+   }
+  }
  }
  Future<void> _createDraft(String category,{bool advertiser=false}) async {
   final title=TextEditingController();
@@ -5996,9 +6008,21 @@ class _EfirStudioPageState extends State<EfirStudioPage>{
  }
  Future<void> _saveDraft(Map<String,dynamic> draft) async {
   drafts.insert(0,draft);
-  final p=await SharedPreferences.getInstance();
-  await p.setString('efir_studio_drafts_v1',jsonEncode(drafts));
-  if(mounted)setState((){});
+  try {
+   final p=await SharedPreferences.getInstance();
+   final saved=await p.setString('efir_studio_drafts_v1',jsonEncode(drafts));
+   if(!saved)throw StateError('Studio draft was not saved');
+   if(mounted)setState((){});
+  } catch(error) {
+   drafts.remove(draft);
+   debugPrint('Эфир studio draft save failed: $error');
+   if(mounted) {
+    setState((){});
+    ScaffoldMessenger.of(context).showSnackBar(
+     const SnackBar(content:Text('Не удалось сохранить черновик. Попробуйте ещё раз.')),
+    );
+   }
+  }
  }
  Future<void> _createDraft(String category,{bool advertiser=false}) async {
   final title=TextEditingController();
@@ -8596,9 +8620,21 @@ class _EfirStudioPageState extends State<EfirStudioPage>{
  }
  Future<void> _saveDraft(Map<String,dynamic> draft) async {
   drafts.insert(0,draft);
-  final p=await SharedPreferences.getInstance();
-  await p.setString('efir_studio_drafts_v1',jsonEncode(drafts));
-  if(mounted)setState((){});
+  try {
+   final p=await SharedPreferences.getInstance();
+   final saved=await p.setString('efir_studio_drafts_v1',jsonEncode(drafts));
+   if(!saved)throw StateError('Studio draft was not saved');
+   if(mounted)setState((){});
+  } catch(error) {
+   drafts.remove(draft);
+   debugPrint('Эфир studio draft save failed: $error');
+   if(mounted) {
+    setState((){});
+    ScaffoldMessenger.of(context).showSnackBar(
+     const SnackBar(content:Text('Не удалось сохранить черновик. Попробуйте ещё раз.')),
+    );
+   }
+  }
  }
  Future<void> _createDraft(String category,{bool advertiser=false}) async {
   final title=TextEditingController();
@@ -10280,9 +10316,21 @@ class _EfirStudioPageState extends State<EfirStudioPage>{
  }
  Future<void> _saveDraft(Map<String,dynamic> draft) async {
   drafts.insert(0,draft);
-  final p=await SharedPreferences.getInstance();
-  await p.setString('efir_studio_drafts_v1',jsonEncode(drafts));
-  if(mounted)setState((){});
+  try {
+   final p=await SharedPreferences.getInstance();
+   final saved=await p.setString('efir_studio_drafts_v1',jsonEncode(drafts));
+   if(!saved)throw StateError('Studio draft was not saved');
+   if(mounted)setState((){});
+  } catch(error) {
+   drafts.remove(draft);
+   debugPrint('Эфир studio draft save failed: $error');
+   if(mounted) {
+    setState((){});
+    ScaffoldMessenger.of(context).showSnackBar(
+     const SnackBar(content:Text('Не удалось сохранить черновик. Попробуйте ещё раз.')),
+    );
+   }
+  }
  }
  Future<void> _createDraft(String category,{bool advertiser=false}) async {
   final title=TextEditingController();
