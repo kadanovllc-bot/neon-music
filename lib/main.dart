@@ -4918,7 +4918,8 @@ class EpisodePage extends StatelessWidget{
   void _removeMessageAt(int index) {
     if (index < 0 || index >= widget.messages.length) return;
     final removedMessage=widget.messages[index];
-    _cleanupMessageAttachment(removedMessage);
+    // File cleanup is independent of the synchronous message-list update.
+    unawaited(_cleanupMessageAttachment(removedMessage));
     widget.messages.removeAt(index);
     final updatedReactions = <int, String>{};
     for (final entry in reactions.entries) {
@@ -8966,7 +8967,8 @@ class EpisodePage extends StatelessWidget{
   void _removeMessageAt(int index) {
     if (index < 0 || index >= widget.messages.length) return;
     final removedMessage=widget.messages[index];
-    _cleanupMessageAttachment(removedMessage);
+    // File cleanup is independent of the synchronous message-list update.
+    unawaited(_cleanupMessageAttachment(removedMessage));
     widget.messages.removeAt(index);
     final updatedReactions = <int, String>{};
     for (final entry in reactions.entries) {
