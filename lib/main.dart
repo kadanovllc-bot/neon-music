@@ -3228,7 +3228,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _openMessageLink(String message) async {
-    final match=RegExp(r'https?://[^\\s<>()]+',caseSensitive:false).firstMatch(message);
+    final match=RegExp(r'https?://[^\s<>()]+',caseSensitive:false).firstMatch(message);
     if(match==null)return;
     var raw=match.group(0)!;
     while(raw.isNotEmpty&&'.,!?;:'.contains(raw[raw.length-1])){raw=raw.substring(0,raw.length-1);}
@@ -3609,7 +3609,7 @@ class _ChatPageState2 extends State<ChatPage> {
             child:GestureDetector(
               onLongPress:()=>_toggleMessageSelection(index),
               onDoubleTap:()=>_messageActions(index),
-              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index): (RegExp(r'https?://[^\\s<>()]+',caseSensitive:false).hasMatch(message)?()=>_openMessageLink(message):null),
+              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index): (RegExp(r'https?://[^\s<>()]+',caseSensitive:false).hasMatch(message)?()=>_openMessageLink(message):null),
               child:Align(
                 alignment:message.startsWith('Вы: ')?Alignment.centerRight:Alignment.centerLeft,
                 child:Row(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.end,children:[
@@ -5219,7 +5219,7 @@ class EpisodePage extends StatelessWidget{
             child:GestureDetector(
               onLongPress:()=>_toggleMessageSelection(index),
               onDoubleTap:()=>_messageActions(index),
-              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index): (RegExp(r'https?://[^\\s<>()]+',caseSensitive:false).hasMatch(message)?()=>_openMessageLink(message):null),
+              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index): (RegExp(r'https?://[^\s<>()]+',caseSensitive:false).hasMatch(message)?()=>_openMessageLink(message):null),
               child:Align(
                 alignment:message.startsWith('Вы: ')?Alignment.centerRight:Alignment.centerLeft,
                 child:Row(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.end,children:[
@@ -7375,7 +7375,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _openMessageLink(String message) async {
-    final match=RegExp(r'https?://[^\\s<>()]+',caseSensitive:false).firstMatch(message);
+    final match=RegExp(r'https?://[^\s<>()]+',caseSensitive:false).firstMatch(message);
     if(match==null)return;
     var raw=match.group(0)!;
     while(raw.isNotEmpty&&'.,!?;:'.contains(raw[raw.length-1])){raw=raw.substring(0,raw.length-1);}
@@ -7714,7 +7714,7 @@ class _ChatPageState2 extends State<ChatPage> {
             child:GestureDetector(
               onLongPress:()=>_toggleMessageSelection(index),
               onDoubleTap:()=>_messageActions(index),
-              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index): (RegExp(r'https?://[^\\s<>()]+',caseSensitive:false).hasMatch(message)?()=>_openMessageLink(message):null),
+              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index): (RegExp(r'https?://[^\s<>()]+',caseSensitive:false).hasMatch(message)?()=>_openMessageLink(message):null),
               child:Align(
                 alignment:message.startsWith('Вы: ')?Alignment.centerRight:Alignment.centerLeft,
                 child:Row(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.end,children:[
@@ -9324,7 +9324,7 @@ class EpisodePage extends StatelessWidget{
             child:GestureDetector(
               onLongPress:()=>_toggleMessageSelection(index),
               onDoubleTap:()=>_messageActions(index),
-              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index): (RegExp(r'https?://[^\\s<>()]+',caseSensitive:false).hasMatch(message)?()=>_openMessageLink(message):null),
+              onTap:selectedMessages.isNotEmpty?()=>_toggleMessageSelection(index): (RegExp(r'https?://[^\s<>()]+',caseSensitive:false).hasMatch(message)?()=>_openMessageLink(message):null),
               child:Align(
                 alignment:message.startsWith('Вы: ')?Alignment.centerRight:Alignment.centerLeft,
                 child:Row(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.end,children:[
