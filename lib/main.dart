@@ -3473,8 +3473,8 @@ class _ChatPageState2 extends State<ChatPage> {
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Настройки чата', style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w700)),
-          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Без уведомлений', style: TextStyle(color: ink, fontSize: 11)), value: mutedChat, activeColor: teal, onChanged: (v) { setState(() => mutedChat = v); refresh(() {}); _saveSettings(); }),
-          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Компактные сообщения', style: TextStyle(color: ink, fontSize: 11)), value: compactMode, activeColor: teal, onChanged: (v) { setState(() => compactMode = v); refresh(() {}); _saveSettings(); }),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Без уведомлений', style: TextStyle(color: ink, fontSize: 11)), value: mutedChat, activeColor: teal, onChanged: (v) async { if(!mounted)return; setState(() => mutedChat = v); refresh(() {}); await _saveSettings(); }),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Компактные сообщения', style: TextStyle(color: ink, fontSize: 11)), value: compactMode, activeColor: teal, onChanged: (v) async { if(!mounted)return; setState(() => compactMode = v); refresh(() {}); await _saveSettings(); }),
           ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: const Icon(Icons.cleaning_services_outlined, color: Colors.redAccent, size: 18), title: const Text('Очистить историю', style: TextStyle(color: Colors.redAccent, fontSize: 11)), onTap: () async {
             final ok = await showDialog<bool>(context: sheet, builder: (d) => AlertDialog(backgroundColor: surface,
               title: Text('Очистить переписку?', style: TextStyle(color: ink, fontSize: 14)),
@@ -5098,8 +5098,8 @@ class EpisodePage extends StatelessWidget{
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Настройки чата', style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w700)),
-          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Без уведомлений', style: TextStyle(color: ink, fontSize: 11)), value: mutedChat, activeColor: teal, onChanged: (v) { setState(() => mutedChat = v); refresh(() {}); _saveSettings(); }),
-          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Компактные сообщения', style: TextStyle(color: ink, fontSize: 11)), value: compactMode, activeColor: teal, onChanged: (v) { setState(() => compactMode = v); refresh(() {}); _saveSettings(); }),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Без уведомлений', style: TextStyle(color: ink, fontSize: 11)), value: mutedChat, activeColor: teal, onChanged: (v) async { if(!mounted)return; setState(() => mutedChat = v); refresh(() {}); await _saveSettings(); }),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Компактные сообщения', style: TextStyle(color: ink, fontSize: 11)), value: compactMode, activeColor: teal, onChanged: (v) async { if(!mounted)return; setState(() => compactMode = v); refresh(() {}); await _saveSettings(); }),
           ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: const Icon(Icons.cleaning_services_outlined, color: Colors.redAccent, size: 18), title: const Text('Очистить историю', style: TextStyle(color: Colors.redAccent, fontSize: 11)), onTap: () async {
             final ok = await showDialog<bool>(context: sheet, builder: (d) => AlertDialog(backgroundColor: surface,
               title: Text('Очистить переписку?', style: TextStyle(color: ink, fontSize: 14)),
@@ -7578,8 +7578,8 @@ class _ChatPageState2 extends State<ChatPage> {
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Настройки чата', style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w700)),
-          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Без уведомлений', style: TextStyle(color: ink, fontSize: 11)), value: mutedChat, activeColor: teal, onChanged: (v) { setState(() => mutedChat = v); refresh(() {}); _saveSettings(); }),
-          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Компактные сообщения', style: TextStyle(color: ink, fontSize: 11)), value: compactMode, activeColor: teal, onChanged: (v) { setState(() => compactMode = v); refresh(() {}); _saveSettings(); }),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Без уведомлений', style: TextStyle(color: ink, fontSize: 11)), value: mutedChat, activeColor: teal, onChanged: (v) async { if(!mounted)return; setState(() => mutedChat = v); refresh(() {}); await _saveSettings(); }),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Компактные сообщения', style: TextStyle(color: ink, fontSize: 11)), value: compactMode, activeColor: teal, onChanged: (v) async { if(!mounted)return; setState(() => compactMode = v); refresh(() {}); await _saveSettings(); }),
           ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: const Icon(Icons.cleaning_services_outlined, color: Colors.redAccent, size: 18), title: const Text('Очистить историю', style: TextStyle(color: Colors.redAccent, fontSize: 11)), onTap: () async {
             final ok = await showDialog<bool>(context: sheet, builder: (d) => AlertDialog(backgroundColor: surface,
               title: Text('Очистить переписку?', style: TextStyle(color: ink, fontSize: 14)),
@@ -9203,8 +9203,8 @@ class EpisodePage extends StatelessWidget{
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Настройки чата', style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w700)),
-          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Без уведомлений', style: TextStyle(color: ink, fontSize: 11)), value: mutedChat, activeColor: teal, onChanged: (v) { setState(() => mutedChat = v); refresh(() {}); _saveSettings(); }),
-          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Компактные сообщения', style: TextStyle(color: ink, fontSize: 11)), value: compactMode, activeColor: teal, onChanged: (v) { setState(() => compactMode = v); refresh(() {}); _saveSettings(); }),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Без уведомлений', style: TextStyle(color: ink, fontSize: 11)), value: mutedChat, activeColor: teal, onChanged: (v) async { if(!mounted)return; setState(() => mutedChat = v); refresh(() {}); await _saveSettings(); }),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('Компактные сообщения', style: TextStyle(color: ink, fontSize: 11)), value: compactMode, activeColor: teal, onChanged: (v) async { if(!mounted)return; setState(() => compactMode = v); refresh(() {}); await _saveSettings(); }),
           ListTile(contentPadding: EdgeInsets.zero, dense: true, leading: const Icon(Icons.cleaning_services_outlined, color: Colors.redAccent, size: 18), title: const Text('Очистить историю', style: TextStyle(color: Colors.redAccent, fontSize: 11)), onTap: () async {
             final ok = await showDialog<bool>(context: sheet, builder: (d) => AlertDialog(backgroundColor: surface,
               title: Text('Очистить переписку?', style: TextStyle(color: ink, fontSize: 14)),
