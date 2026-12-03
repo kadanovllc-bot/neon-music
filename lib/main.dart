@@ -2588,10 +2588,20 @@ class _ChatsPageState extends State<ChatsPage> {
   }
   List<String> _stories = [];
   Future<void> _loadStories() async {
-    final prefs=await SharedPreferences.getInstance();
-    final saved=prefs.getStringList('efir_story_paths_v1')??[];
-    if(!mounted)return;
-    setState(()=>_stories=saved.where((p)=>File(p).existsSync()).toList());
+    try{
+      final prefs=await SharedPreferences.getInstance();
+      List<String> saved;
+      try{saved=prefs.getStringList('efir_story_paths_v1')??[];}
+      catch(error){debugPrint('Эфир stories preference: $error');return;}
+      final existing=<String>[];
+      for(final path in saved){
+        if(path.trim().isEmpty)continue;
+        try{if(await File(path).exists())existing.add(path);}
+        catch(error){debugPrint('Эфир story file check: $error');}
+      }
+      if(!mounted)return;
+      setState(()=>_stories=existing);
+    }catch(error){debugPrint('Эфир stories restore: $error');}
   }
   Future<void> _shareStory() async {
     final path=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const CameraStoryPage()));
@@ -6917,10 +6927,20 @@ class EpisodePage extends StatelessWidget{
   }
   List<String> _stories = [];
   Future<void> _loadStories() async {
-    final prefs=await SharedPreferences.getInstance();
-    final saved=prefs.getStringList('efir_story_paths_v1')??[];
-    if(!mounted)return;
-    setState(()=>_stories=saved.where((p)=>File(p).existsSync()).toList());
+    try{
+      final prefs=await SharedPreferences.getInstance();
+      List<String> saved;
+      try{saved=prefs.getStringList('efir_story_paths_v1')??[];}
+      catch(error){debugPrint('Эфир stories preference: $error');return;}
+      final existing=<String>[];
+      for(final path in saved){
+        if(path.trim().isEmpty)continue;
+        try{if(await File(path).exists())existing.add(path);}
+        catch(error){debugPrint('Эфир story file check: $error');}
+      }
+      if(!mounted)return;
+      setState(()=>_stories=existing);
+    }catch(error){debugPrint('Эфир stories restore: $error');}
   }
   Future<void> _shareStory() async {
     final path=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const CameraStoryPage()));
