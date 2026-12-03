@@ -5113,7 +5113,21 @@ class EpisodePage extends StatelessWidget{
                 TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Отмена', style: TextStyle(color: muted))),
                 TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Очистить', style: TextStyle(color: Colors.redAccent))),
               ]));
-            if (ok == true) { setState(() { widget.messages.clear(); pinnedIndex = null; reactions.clear(); }); await _saveSettings(); _changed(); if (mounted) Navigator.pop(sheet); }
+            if (ok == true && mounted) {
+              final previousMessages = List<String>.from(widget.messages);
+              setState(() {
+                widget.messages.clear();
+                pinnedIndex = null;
+                reactions.clear();
+                selectedMessages.clear();
+                replyTo = null;
+              });
+              unawaited(Future.wait(previousMessages.map(_cleanupMessageAttachment)));
+              await _saveSettings();
+              if (!mounted) return;
+              _changed();
+              Navigator.pop(sheet);
+            }
           }),
           const Divider(height: 18),
           Text('ДОПОЛНИТЕЛЬНЫЕ НАСТРОЙКИ', style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700)),
@@ -9238,7 +9252,21 @@ class EpisodePage extends StatelessWidget{
                 TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Отмена', style: TextStyle(color: muted))),
                 TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Очистить', style: TextStyle(color: Colors.redAccent))),
               ]));
-            if (ok == true) { setState(() { widget.messages.clear(); pinnedIndex = null; reactions.clear(); }); await _saveSettings(); _changed(); if (mounted) Navigator.pop(sheet); }
+            if (ok == true && mounted) {
+              final previousMessages = List<String>.from(widget.messages);
+              setState(() {
+                widget.messages.clear();
+                pinnedIndex = null;
+                reactions.clear();
+                selectedMessages.clear();
+                replyTo = null;
+              });
+              unawaited(Future.wait(previousMessages.map(_cleanupMessageAttachment)));
+              await _saveSettings();
+              if (!mounted) return;
+              _changed();
+              Navigator.pop(sheet);
+            }
           }),
           const Divider(height: 18),
           Text('ДОПОЛНИТЕЛЬНЫЕ НАСТРОЙКИ', style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700)),
