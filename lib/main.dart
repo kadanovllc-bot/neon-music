@@ -7256,7 +7256,15 @@ class _ChatPageState2 extends State<ChatPage> {
                         title: Text(item.value, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: _chatTextColor, fontSize: 11)),
                         subtitle: Text('Сообщение ${item.key + 1}', style: TextStyle(color: _chatMutedColor, fontSize: 9)),
                         onTap: () async {
-                          await Clipboard.setData(ClipboardData(text: item.value));
+                          try {
+                            await Clipboard.setData(ClipboardData(text: item.value));
+                          } catch (error) {
+                            debugPrint('Эфир chat search copy failed: $error');
+                            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Не удалось скопировать сообщение.')),
+                            );
+                            return;
+                          }
                           if (mounted) Navigator.pop(dialog);
                           if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сообщение скопировано')));
                         },
