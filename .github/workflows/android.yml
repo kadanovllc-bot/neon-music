@@ -2,7 +2,7 @@ name: Build Эфир and publish Shorebird updates
 
 on:
   push:
-    branches: [main, feature/telegram-stories-camera-avatars, feature/efir-platform-foundation]
+    branches: [main, feature/telegram-stories-camera-avatars, feature/efir-platform-foundation, recovery/efir-platform-dedupe]
     paths:
       - 'lib/**'
       - 'test/**'
