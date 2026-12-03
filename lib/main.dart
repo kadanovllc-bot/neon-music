@@ -3549,7 +3549,16 @@ class _ChatPageState2 extends State<ChatPage> {
             direction:DismissDirection.endToStart,
             background:Container(margin:EdgeInsets.only(bottom:compactMode?4:8),alignment:Alignment.centerRight,padding:const EdgeInsets.only(right:18),decoration:BoxDecoration(color:Colors.redAccent,borderRadius:BorderRadius.circular(13)),child:const Row(mainAxisAlignment:MainAxisAlignment.end,children:[Icon(Icons.delete_outline,color:Colors.white),SizedBox(width:7),Text('Удалить',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700))])),
             confirmDismiss:(_)=>showDialog<bool>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Удалить сообщение?',style:TextStyle(color:ink,fontSize:14)),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))])),
-            onDismissed:(_){setState(()=>_removeMessageAt(index));_saveSettings();_changed();},
+            onDismissed:(_) async {
+              if (!mounted || index >= widget.messages.length ||
+                  widget.messages[index] != message) {
+                if (mounted) setState(() {});
+                return;
+              }
+              setState(() => _removeMessageAt(index));
+              await _saveSettings();
+              _changed();
+            },
             child:GestureDetector(
               onLongPress:()=>_toggleMessageSelection(index),
               onDoubleTap:()=>_messageActions(index),
@@ -5140,7 +5149,16 @@ class EpisodePage extends StatelessWidget{
             direction:DismissDirection.endToStart,
             background:Container(margin:EdgeInsets.only(bottom:compactMode?4:8),alignment:Alignment.centerRight,padding:const EdgeInsets.only(right:18),decoration:BoxDecoration(color:Colors.redAccent,borderRadius:BorderRadius.circular(13)),child:const Row(mainAxisAlignment:MainAxisAlignment.end,children:[Icon(Icons.delete_outline,color:Colors.white),SizedBox(width:7),Text('Удалить',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700))])),
             confirmDismiss:(_)=>showDialog<bool>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Удалить сообщение?',style:TextStyle(color:ink,fontSize:14)),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))])),
-            onDismissed:(_){setState(()=>_removeMessageAt(index));_saveSettings();_changed();},
+            onDismissed:(_) async {
+              if (!mounted || index >= widget.messages.length ||
+                  widget.messages[index] != message) {
+                if (mounted) setState(() {});
+                return;
+              }
+              setState(() => _removeMessageAt(index));
+              await _saveSettings();
+              _changed();
+            },
             child:GestureDetector(
               onLongPress:()=>_toggleMessageSelection(index),
               onDoubleTap:()=>_messageActions(index),
@@ -7579,7 +7597,16 @@ class _ChatPageState2 extends State<ChatPage> {
             direction:DismissDirection.endToStart,
             background:Container(margin:EdgeInsets.only(bottom:compactMode?4:8),alignment:Alignment.centerRight,padding:const EdgeInsets.only(right:18),decoration:BoxDecoration(color:Colors.redAccent,borderRadius:BorderRadius.circular(13)),child:const Row(mainAxisAlignment:MainAxisAlignment.end,children:[Icon(Icons.delete_outline,color:Colors.white),SizedBox(width:7),Text('Удалить',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700))])),
             confirmDismiss:(_)=>showDialog<bool>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Удалить сообщение?',style:TextStyle(color:ink,fontSize:14)),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))])),
-            onDismissed:(_){setState(()=>_removeMessageAt(index));_saveSettings();_changed();},
+            onDismissed:(_) async {
+              if (!mounted || index >= widget.messages.length ||
+                  widget.messages[index] != message) {
+                if (mounted) setState(() {});
+                return;
+              }
+              setState(() => _removeMessageAt(index));
+              await _saveSettings();
+              _changed();
+            },
             child:GestureDetector(
               onLongPress:()=>_toggleMessageSelection(index),
               onDoubleTap:()=>_messageActions(index),
@@ -9170,7 +9197,16 @@ class EpisodePage extends StatelessWidget{
             direction:DismissDirection.endToStart,
             background:Container(margin:EdgeInsets.only(bottom:compactMode?4:8),alignment:Alignment.centerRight,padding:const EdgeInsets.only(right:18),decoration:BoxDecoration(color:Colors.redAccent,borderRadius:BorderRadius.circular(13)),child:const Row(mainAxisAlignment:MainAxisAlignment.end,children:[Icon(Icons.delete_outline,color:Colors.white),SizedBox(width:7),Text('Удалить',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700))])),
             confirmDismiss:(_)=>showDialog<bool>(context:context,builder:(d)=>AlertDialog(backgroundColor:surface,title:Text('Удалить сообщение?',style:TextStyle(color:ink,fontSize:14)),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Удалить',style:TextStyle(color:Colors.redAccent)))])),
-            onDismissed:(_){setState(()=>_removeMessageAt(index));_saveSettings();_changed();},
+            onDismissed:(_) async {
+              if (!mounted || index >= widget.messages.length ||
+                  widget.messages[index] != message) {
+                if (mounted) setState(() {});
+                return;
+              }
+              setState(() => _removeMessageAt(index));
+              await _saveSettings();
+              _changed();
+            },
             child:GestureDetector(
               onLongPress:()=>_toggleMessageSelection(index),
               onDoubleTap:()=>_messageActions(index),
