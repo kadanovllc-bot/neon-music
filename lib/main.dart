@@ -2894,6 +2894,7 @@ class _ChatPageState2 extends State<ChatPage> {
   Timer? _automaticThemeTimer;
   String wallpaperMode = 'По умолчанию';
   final Set<int> selectedMessages=<int>{};
+  Future<void> _settingsSaveQueue=Future<void>.value();
 
   Color get _chatBackgroundColor => nightChatTheme ? const Color(0xFF17212B) : dayChatTheme ? const Color(0xFFFFFFFF) : bg;
   Color get _chatSurfaceColor => nightChatTheme ? const Color(0xFF212A34) : dayChatTheme ? const Color(0xFFF4F6F8) : tile;
@@ -2958,13 +2959,26 @@ class _ChatPageState2 extends State<ChatPage> {
     });
   }
 
-  Future<void> _saveSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (pinnedIndex == null) { await prefs.remove(_settingsKey + '_pin'); }
-    else { await prefs.setInt(_settingsKey + '_pin', pinnedIndex!); }
-    await prefs.setString(_settingsKey + '_reactions', jsonEncode(reactions.map((key,value)=>MapEntry(key.toString(),value))));
-    await prefs.setBool(_settingsKey + '_muted', mutedChat);
-    await prefs.setBool(_settingsKey + '_compact', compactMode);
+  Future<void> _saveSettings() {
+    // Capture values now so a later tap cannot change an earlier queued write.
+    final pinSnapshot=pinnedIndex;
+    final reactionsSnapshot=Map<int,String>.from(reactions);
+    final mutedSnapshot=mutedChat;
+    final compactSnapshot=compactMode;
+    _settingsSaveQueue=_settingsSaveQueue.then((_) async {
+      final prefs=await SharedPreferences.getInstance();
+      if(pinSnapshot==null){await prefs.remove(_settingsKey+'_pin');}
+      else{await prefs.setInt(_settingsKey+'_pin',pinSnapshot);}
+      await prefs.setString(
+        _settingsKey+'_reactions',
+        jsonEncode(reactionsSnapshot.map((key,value)=>MapEntry(key.toString(),value))),
+      );
+      await prefs.setBool(_settingsKey+'_muted',mutedSnapshot);
+      await prefs.setBool(_settingsKey+'_compact',compactSnapshot);
+    }).catchError((Object error,StackTrace stackTrace){
+      debugPrint('Эфир chat settings save failed: $error');
+    });
+    return _settingsSaveQueue;
   }
 
   @override
