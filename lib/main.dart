@@ -3301,6 +3301,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   void _toggleMessageSelection(int index){
+    if(!mounted||index<0||index>=widget.messages.length)return;
     setState(()=>selectedMessages.contains(index)?selectedMessages.remove(index):selectedMessages.add(index));
   }
   Future<void> _deleteSelectedMessages() async {
@@ -3488,7 +3489,7 @@ class _ChatPageState2 extends State<ChatPage> {
         ]))]),
         actions: selectedMessages.isNotEmpty ? [
           Center(child:Text(selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),
-          IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages.addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
+          IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages..clear()..addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
           IconButton(tooltip:'Копировать выбранное',onPressed:()async{final ids=selectedMessages.where((i)=>i>=0&&i<widget.messages.length).toList()..sort();if(ids.isEmpty)return;final snapshot=ids.map((i)=>widget.messages[i]).toList(growable:false);await Clipboard.setData(ClipboardData(text:snapshot.join('\\n')));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Выбранные сообщения скопированы')));},icon:Icon(Icons.copy,color:teal)),
           IconButton(tooltip:'Переслать выбранное',onPressed:(){final ids=selectedMessages.where((i)=>i>=0&&i<widget.messages.length).toList()..sort();if(ids.isEmpty)return;final snapshot=ids.map((i)=>widget.messages[i]).toList(growable:false);Share.share(snapshot.join('\\n'));},icon:Icon(Icons.forward,color:teal)),
           IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedMessages,icon:Icon(Icons.delete_outline,color:Colors.redAccent)),
@@ -4944,6 +4945,7 @@ class EpisodePage extends StatelessWidget{
   }
 
   void _toggleMessageSelection(int index){
+    if(!mounted||index<0||index>=widget.messages.length)return;
     setState(()=>selectedMessages.contains(index)?selectedMessages.remove(index):selectedMessages.add(index));
   }
   Future<void> _deleteSelectedMessages() async {
@@ -5089,7 +5091,7 @@ class EpisodePage extends StatelessWidget{
         ]))]),
         actions: selectedMessages.isNotEmpty ? [
           Center(child:Text(selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),
-          IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages.addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
+          IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages..clear()..addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
           IconButton(tooltip:'Копировать выбранное',onPressed:()async{final ids=selectedMessages.where((i)=>i>=0&&i<widget.messages.length).toList()..sort();if(ids.isEmpty)return;final snapshot=ids.map((i)=>widget.messages[i]).toList(growable:false);await Clipboard.setData(ClipboardData(text:snapshot.join('\\n')));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Выбранные сообщения скопированы')));},icon:Icon(Icons.copy,color:teal)),
           IconButton(tooltip:'Переслать выбранное',onPressed:(){final ids=selectedMessages.where((i)=>i>=0&&i<widget.messages.length).toList()..sort();if(ids.isEmpty)return;final snapshot=ids.map((i)=>widget.messages[i]).toList(growable:false);Share.share(snapshot.join('\\n'));},icon:Icon(Icons.forward,color:teal)),
           IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedMessages,icon:Icon(Icons.delete_outline,color:Colors.redAccent)),
@@ -7378,6 +7380,7 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   void _toggleMessageSelection(int index){
+    if(!mounted||index<0||index>=widget.messages.length)return;
     setState(()=>selectedMessages.contains(index)?selectedMessages.remove(index):selectedMessages.add(index));
   }
   Future<void> _deleteSelectedMessages() async {
@@ -7537,7 +7540,7 @@ class _ChatPageState2 extends State<ChatPage> {
         ]))]),
         actions: selectedMessages.isNotEmpty ? [
           Center(child:Text(selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),
-          IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages.addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
+          IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages..clear()..addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
           IconButton(tooltip:'Копировать выбранное',onPressed:()async{final ids=selectedMessages.where((i)=>i>=0&&i<widget.messages.length).toList()..sort();if(ids.isEmpty)return;final snapshot=ids.map((i)=>widget.messages[i]).toList(growable:false);await Clipboard.setData(ClipboardData(text:snapshot.join('\\n')));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Выбранные сообщения скопированы')));},icon:Icon(Icons.copy,color:teal)),
           IconButton(tooltip:'Переслать выбранное',onPressed:(){final ids=selectedMessages.where((i)=>i>=0&&i<widget.messages.length).toList()..sort();if(ids.isEmpty)return;final snapshot=ids.map((i)=>widget.messages[i]).toList(growable:false);Share.share(snapshot.join('\\n'));},icon:Icon(Icons.forward,color:teal)),
           IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedMessages,icon:Icon(Icons.delete_outline,color:Colors.redAccent)),
@@ -8993,6 +8996,7 @@ class EpisodePage extends StatelessWidget{
   }
 
   void _toggleMessageSelection(int index){
+    if(!mounted||index<0||index>=widget.messages.length)return;
     setState(()=>selectedMessages.contains(index)?selectedMessages.remove(index):selectedMessages.add(index));
   }
   Future<void> _deleteSelectedMessages() async {
@@ -9138,7 +9142,7 @@ class EpisodePage extends StatelessWidget{
         ]))]),
         actions: selectedMessages.isNotEmpty ? [
           Center(child:Text(selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),
-          IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages.addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
+          IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages..clear()..addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
           IconButton(tooltip:'Копировать выбранное',onPressed:()async{final ids=selectedMessages.where((i)=>i>=0&&i<widget.messages.length).toList()..sort();if(ids.isEmpty)return;final snapshot=ids.map((i)=>widget.messages[i]).toList(growable:false);await Clipboard.setData(ClipboardData(text:snapshot.join('\\n')));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Выбранные сообщения скопированы')));},icon:Icon(Icons.copy,color:teal)),
           IconButton(tooltip:'Переслать выбранное',onPressed:(){final ids=selectedMessages.where((i)=>i>=0&&i<widget.messages.length).toList()..sort();if(ids.isEmpty)return;final snapshot=ids.map((i)=>widget.messages[i]).toList(growable:false);Share.share(snapshot.join('\\n'));},icon:Icon(Icons.forward,color:teal)),
           IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedMessages,icon:Icon(Icons.delete_outline,color:Colors.redAccent)),
