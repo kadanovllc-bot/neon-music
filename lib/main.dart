@@ -7380,15 +7380,20 @@ class _ChatPageState2 extends State<ChatPage> {
     var raw=match.group(0)!;
     while(raw.isNotEmpty&&'.,!?;:'.contains(raw[raw.length-1])){raw=raw.substring(0,raw.length-1);}
     final uri=Uri.tryParse(raw);
-    if(uri==null||!(uri.scheme=='http'||uri.scheme=='https'))return;
-    final prefs=await SharedPreferences.getInstance();
-    final inApp=prefs.getBool('efir_chat_global_in_app_browser')??true;
-    if(!mounted)return;
-    if(inApp){
-      Navigator.push(context,MaterialPageRoute(builder:(_)=>EfirInAppBrowserPage(url:uri.toString())));
-    }else{
-      final ok=await launchUrl(uri,mode:LaunchMode.externalApplication);
-      if(!ok&&mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть ссылку.')));
+    if(uri==null||!(uri.scheme=='http'||uri.scheme=='https')||!uri.hasAuthority||uri.host.isEmpty)return;
+    try {
+      final prefs=await SharedPreferences.getInstance();
+      final inApp=prefs.getBool('efir_chat_global_in_app_browser')??true;
+      if(!mounted)return;
+      if(inApp){
+        await Navigator.push(context,MaterialPageRoute(builder:(_)=>EfirInAppBrowserPage(url:uri.toString())));
+      }else{
+        final ok=await launchUrl(uri,mode:LaunchMode.externalApplication);
+        if(!ok&&mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть ссылку.')));
+      }
+    } catch(error) {
+      debugPrint('Эфир chat link opening failed: $error');
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось открыть ссылку. Проверьте подключение и повторите попытку.')));
     }
   }
 
