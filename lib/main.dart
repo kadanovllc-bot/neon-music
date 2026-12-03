@@ -2001,6 +2001,7 @@ class _ShortsPageState extends State<ShortsPage>{
  final List<String> videoPaths=[];
  VideoPlayerController? _video;
  bool _resumeMusicAfterShort=false;
+ int _changeRequest=0;
  Timer? _seekTimer;
  static const images=['assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/chill_morning.jpg'];
  static const captions=['В каждом мгновении\nсвоя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
@@ -2110,28 +2111,32 @@ class _ShortsPageState extends State<ShortsPage>{
   }
  }
  Future<void> _changeIndex(int next) async{
-  if(_count==0)return;
+  if(!mounted||_count==0)return;
+  final request=++_changeRequest;
   _stopSeeking();
   final normalized=(next%_count+_count)%_count;
   final old=_video;
   _video=null;
   if(old!=null){await old.pause();await old.dispose();}
+  if(!mounted||request!=_changeRequest)return;
   if(next<images.length){await _resumeMusicAfterMedia(_resumeMusicAfterShort);_resumeMusicAfterShort=false;}
-  if(!mounted)return;
+  if(!mounted||request!=_changeRequest)return;
   setState(()=>index=normalized);
   if(index>=images.length){
    if(!_resumeMusicAfterShort)_resumeMusicAfterShort=await _pauseMusicForMedia();
+   if(!mounted||request!=_changeRequest)return;
    final path=videoPaths[index-images.length];
    final controller=VideoPlayerController.file(File(path));
    _video=controller;
    try{
     await controller.initialize();
+    if(!mounted||request!=_changeRequest||!identical(_video,controller)){await controller.dispose();return;}
     await controller.setLooping(true);
     await controller.setVolume(shortsMuted?0:1);
-    if(mounted&&identical(_video,controller)){await controller.play();setState((){});}
+    if(mounted&&request==_changeRequest&&identical(_video,controller)){await controller.play();setState((){});}
    }catch(e){
     if(identical(_video,controller)){_video=null;await controller.dispose();}
-    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось воспроизвести видео: $e')));
+    if(mounted&&request==_changeRequest)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось воспроизвести видео: $e')));
    }
   }
  }
