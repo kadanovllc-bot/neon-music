@@ -116,7 +116,7 @@ class _PodcastsPageState extends State<PodcastsPage> with WidgetsBindingObserver
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,Future<List<PodcastEpisode>>> _feedRequests={}; final Map<String,String> _downloads={};
  final Set<String> _subscribed={}; final Set<String> _subscriptionChanges={}; final List<PodcastShow> _shows=[];
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
- final Set<String> _bookmarkWrites={};
+ final Set<String> _bookmarkWrites={},_playlistWrites={},_downloadRemovalUrls={};
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
  bool _loading=false,_auto=false,_wifi=true,_skipSilence=false,_playbackTouched=false; int _tab=0,_speedRevision=0; double _speed=1;
  int _searchRevision=0;
