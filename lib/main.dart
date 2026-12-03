@@ -3341,7 +3341,9 @@ class _ChatPageState2 extends State<ChatPage> {
     if(uri==null||!(uri.scheme=='http'||uri.scheme=='https')||!uri.hasAuthority||uri.host.isEmpty)return;
     try {
       final prefs=await SharedPreferences.getInstance();
-      final inApp=prefs.getBool('efir_chat_global_in_app_browser')??true;
+      bool inApp=true;
+      try{inApp=prefs.getBool('efir_chat_global_in_app_browser')??true;}
+      catch(error){debugPrint('Эфир in-app browser preference: $error');}
       if(!mounted)return;
       if(inApp){
         await Navigator.push(context,MaterialPageRoute(builder:(_)=>EfirInAppBrowserPage(url:uri.toString())));
@@ -7678,7 +7680,9 @@ class _ChatPageState2 extends State<ChatPage> {
     if(uri==null||!(uri.scheme=='http'||uri.scheme=='https')||!uri.hasAuthority||uri.host.isEmpty)return;
     try {
       final prefs=await SharedPreferences.getInstance();
-      final inApp=prefs.getBool('efir_chat_global_in_app_browser')??true;
+      bool inApp=true;
+      try{inApp=prefs.getBool('efir_chat_global_in_app_browser')??true;}
+      catch(error){debugPrint('Эфир in-app browser preference: $error');}
       if(!mounted)return;
       if(inApp){
         await Navigator.push(context,MaterialPageRoute(builder:(_)=>EfirInAppBrowserPage(url:uri.toString())));
