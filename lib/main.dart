@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -948,10 +949,10 @@ class _EfirHomeState extends State<EfirHome> with WidgetsBindingObserver{
       savedAt is int&&savedAt>0&&savedAt<=now+const Duration(minutes:5).inMilliseconds&&
       paths is List&&paths.every((v)=>v is String&&v.isNotEmpty)&&paths.toSet().length==paths.length&&
       queue is List&&queue.every((v)=>v is String&&v.isNotEmpty)&&queue.toSet().length==queue.length&&
-      (paths is! List||queue is! List||queue.every((path)=>paths.contains(path)))&&
+      queue.every((path)=>paths.contains(path))&&
       currentTrackPath is String&&currentTrackPath.isNotEmpty&&
       currentIndex is int&&currentIndex>=0&&currentIndex<paths.length&&
-      (paths is! List||currentIndex<paths.length&&paths[currentIndex]==currentTrackPath)&&
+      currentIndex<paths.length&&paths[currentIndex]==currentTrackPath&&
       positionMs is int&&positionMs>=0&&
       wasPlaying is bool&&shuffleValue is bool&&
       loopMode is int&&loopMode>=0&&loopMode<LoopMode.values.length;
