@@ -2573,14 +2573,23 @@ class _ChatsPageState extends State<ChatsPage> {
   @override
   Widget build(BuildContext context) {
     final q = query.trim().toLowerCase();
+    final chatOrder = chats.keys.toList();
+    final unreadTotal = unreadCounts.values.fold<int>(0,(sum,count)=>sum+count);
     final visibleChats = chats.keys.where((name) {
       if(_archivedChats.contains(name)) return false;
       final isGroup=groupMembers.containsKey(name)||name=='Музыкальный чат'||name=='Relax Music';
       if (filter == 1 && isGroup) return false;
       if (filter == 2 && !isGroup) return false;
+      if (filter == 3 && (unreadCounts[name]??0)<=0) return false;
       final last = chats[name]!.isEmpty ? '' : chats[name]!.last;
       return q.isEmpty || name.toLowerCase().contains(q) || last.toLowerCase().contains(q);
-    }).toList()..sort((a,b){final ap=_pinnedChats.contains(a),bp=_pinnedChats.contains(b);if(ap==bp)return 0;return ap?-1:1;});
+    }).toList()..sort((a,b){
+      final pinA=_pinnedChats.contains(a),pinB=_pinnedChats.contains(b);
+      if(pinA!=pinB)return pinA?-1:1;
+      final unreadA=(unreadCounts[a]??0)>0,unreadB=(unreadCounts[b]??0)>0;
+      if(unreadA!=unreadB)return unreadA?-1:1;
+      return chatOrder.indexOf(a).compareTo(chatOrder.indexOf(b));
+    });
 
     return Stack(
       children: [
@@ -2674,7 +2683,7 @@ class _ChatsPageState extends State<ChatsPage> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-              child: Row(children: [_filter('Все', 0), _filter('Личные', 1), _filter('Группы', 2)]),
+              child: Row(children: [_filter('Все', 0), _filter('Личные', 1), _filter('Группы', 2), _filter(unreadTotal>0?'Непрочитанные · $unreadTotal':'Непрочитанные', 3)]),
             ),
             if (visibleChats.isEmpty)
               Padding(
