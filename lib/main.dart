@@ -2037,8 +2037,14 @@ class _ShortsPageState extends State<ShortsPage>{
  Future<void> _saveComments() async{
   try{
    final prefs=await SharedPreferences.getInstance();
-   await prefs.setString('efir_shorts_comments_v2',jsonEncode(comments.map((k,v)=>MapEntry(k.toString(),v))));
-  }catch(e){debugPrint('Shorts comments save: $e');}
+   final saved=await prefs.setString('efir_shorts_comments_v2',jsonEncode(comments.map((k,v)=>MapEntry(k.toString(),v))));
+   if(!saved)throw StateError('Shorts comments were not saved');
+  }catch(error){
+   debugPrint('Эфир Shorts comments save failed: $error');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content:Text('Не удалось сохранить комментарии на устройстве.')),
+   );
+  }
  }
  String _commentTime(dynamic value){
   final date=DateTime.tryParse(value?.toString()??'');
