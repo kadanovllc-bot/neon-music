@@ -41,9 +41,21 @@ class _PodcastsPageState extends State<PodcastsPage> {
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
  List<PodcastShow> _results=[]; PodcastShow? _selected; PodcastEpisode? _playing;
  bool _loading=false,_auto=false,_wifi=true,_skipSilence=false; int _tab=0; double _speed=1;
- Timer? _sleepTimer; String _sleepLabel='Выкл.';
- @override void initState(){super.initState();_restore();}
- @override void dispose(){_search.dispose();_sleepTimer?.cancel();super.dispose();}
+ Timer? _sleepTimer; Timer? _progressSaveTimer; StreamSubscription<Duration>? _positionSubscription; StreamSubscription<PlayerState>? _playerStateSubscription; String _sleepLabel='Выкл.';
+ @override void initState(){
+  super.initState();
+  _positionSubscription=_player.positionStream.listen((_)=>_schedulePlaybackSave());
+  _playerStateSubscription=_player.playerStateStream.listen((_)=>_schedulePlaybackSave());
+  _restore();
+ }
+ @override void dispose(){
+  _search.dispose();
+  _progressSaveTimer?.cancel();
+  _positionSubscription?.cancel();
+  _playerStateSubscription?.cancel();
+  // The shared podcast player and sleep timer intentionally outlive this tab.
+  super.dispose();
+ }
 
  Future<void> _restore() async {
   final p=await SharedPreferences.getInstance();
@@ -54,9 +66,36 @@ class _PodcastsPageState extends State<PodcastsPage> {
    _playlist.addAll((p.getStringList('efir_podcast_playlist_v1')??[]).map((s)=>PodcastEpisode.fromJson(jsonDecode(s))));
    _bookmarks.addAll((p.getStringList('efir_podcast_bookmarks_v1')??[]).map((s)=>Map<String,dynamic>.from(jsonDecode(s))));
    _auto=p.getBool('efir_podcast_auto_v1')??false;_wifi=p.getBool('efir_podcast_wifi_v1')??true;_skipSilence=p.getBool('efir_podcast_skip_v1')??false;
+   _speed=p.getDouble('efir_podcast_speed_v1')??1.0;
+   final savedEpisode=p.getString('efir_podcast_current_episode_v1');
+   if(savedEpisode!=null){
+    final episode=PodcastEpisode.fromJson(Map<String,dynamic>.from(jsonDecode(savedEpisode)));
+    if(episode.audioUrl.isNotEmpty){
+     _playing=episode;
+     final localPath=_downloads[episode.audioUrl];
+     final sourceUri=localPath!=null&&File(localPath).existsSync()?Uri.file(localPath):Uri.parse(episode.audioUrl);
+     final media=MediaItem(id:episode.guid.isNotEmpty?episode.guid:episode.audioUrl,title:episode.title,artist:episode.showTitle,album:'Подкасты · Эфир',artUri:episode.artwork.isEmpty?null:Uri.tryParse(episode.artwork));
+     await _player.setAudioSource(AudioSource.uri(sourceUri,tag:media));
+     await _player.setSpeed(_speed);
+     final savedPosition=p.getInt('efir_podcast_position_ms_v1')??0;
+     if(savedPosition>0)await _player.seek(Duration(milliseconds:savedPosition));
+     if(p.getBool('efir_podcast_was_playing_v1')??false)unawaited(_player.play());
+    }
+   }
   }catch(e){debugPrint('Podcast restore: $e');}
   if(mounted)setState((){});
   if(_shows.isNotEmpty)unawaited(_refresh());
+ }
+ void _schedulePlaybackSave(){
+  _progressSaveTimer?.cancel();
+  _progressSaveTimer=Timer(const Duration(seconds:3),()=>unawaited(_persistPlaybackState()));
+ }
+ Future<void> _persistPlaybackState() async {
+  final p=await SharedPreferences.getInstance();
+  await p.setInt('efir_podcast_position_ms_v1',_player.position.inMilliseconds);
+  await p.setBool('efir_podcast_was_playing_v1',_player.playing);
+  await p.setDouble('efir_podcast_speed_v1',_speed);
+  if(_playing!=null)await p.setString('efir_podcast_current_episode_v1',jsonEncode(_playing!.toJson()));
  }
  Future<void> _save() async {
   final p=await SharedPreferences.getInstance();
@@ -65,6 +104,7 @@ class _PodcastsPageState extends State<PodcastsPage> {
   await p.setStringList('efir_podcast_playlist_v1',_playlist.map((e)=>jsonEncode(e.toJson())).toList());
   await p.setStringList('efir_podcast_bookmarks_v1',_bookmarks.map((e)=>jsonEncode(e)).toList());
   await p.setBool('efir_podcast_auto_v1',_auto);await p.setBool('efir_podcast_wifi_v1',_wifi);await p.setBool('efir_podcast_skip_v1',_skipSilence);
+  await p.setDouble('efir_podcast_speed_v1',_speed);
  }
  void _msg(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),behavior:SnackBarBehavior.floating));}
  Future<void> _searchShows([String? query]) async {
@@ -136,6 +176,11 @@ class _PodcastsPageState extends State<PodcastsPage> {
    await _player.setAudioSource(AudioSource.uri(sourceUri,tag:media));
    _playing=e;
    await _player.setSpeed(_speed);
+   final prefs=await SharedPreferences.getInstance();
+   await prefs.setString('efir_podcast_current_episode_v1',jsonEncode(e.toJson()));
+   await prefs.setInt('efir_podcast_position_ms_v1',0);
+   await prefs.setDouble('efir_podcast_speed_v1',_speed);
+   await prefs.setBool('efir_podcast_was_playing_v1',true);
    await _player.play();
    if(mounted)setState((){});
   }catch(err){_msg('Не удалось воспроизвести: '+err.toString());}
