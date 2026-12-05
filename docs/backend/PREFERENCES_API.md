@@ -42,4 +42,7 @@ A successful update returns the new revision. If another device has already chan
 - The store must atomically write the JSON document and increment its group revision in one PostgreSQL transaction.
 - Unknown groups, unknown JSON fields, non-object values, negative revisions, trailing JSON values, and bodies over 64 KiB are rejected.
 - Database errors are returned as generic internal errors and must not expose SQL details.
-- `postgresPreferenceStore` stores allowlisted JSONB groups and increments the group revision in one transaction. Its revision upsert serializes concurrent writers and returns a conflict when the expected revision is stale.\n- The default executable still does not configure a PostgreSQL driver/connection or real token/session authentication; routes therefore remain disabled.\n- Device cursor acknowledgement endpoints, rate limiting, and end-to-end multi-device sync remain future work. Do not treat this as live cross-device synchronization.
+- `postgresPreferenceStore` stores allowlisted JSONB groups and increments the group revision in one transaction. The revision upsert supports both first writes (expected revision `0`) and subsequent writes (matching current revision), serializes concurrent writers, and returns a conflict for stale revisions.
+- PostgreSQL integration checks exercise initial revision creation, stale-write rejection, matching revision increments, and cross-account device cursor rejection in CI.
+- The default executable still does not configure a PostgreSQL driver/connection or real token/session authentication; routes therefore remain disabled.
+- Device cursor acknowledgement endpoints, rate limiting, and end-to-end multi-device sync remain future work. Do not treat this as live cross-device synchronization.
