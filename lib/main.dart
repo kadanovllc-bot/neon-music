@@ -1316,6 +1316,40 @@ class _ChatPageState2 extends State<ChatPage> {
     );
   }
 
+  Future<void> _searchMessages() async {
+    final controller=TextEditingController();
+    await showDialog<void>(
+      context:context,
+      builder:(dialog)=>StatefulBuilder(builder:(dialog,refresh){
+        final q=controller.text.trim().toLowerCase();
+        final matches=widget.messages.asMap().entries.where((entry)=>q.isNotEmpty&&entry.value.toLowerCase().contains(q)).toList();
+        return AlertDialog(
+          backgroundColor:surface,
+          title:Text('Поиск по переписке',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700)),
+          content:SizedBox(width:double.maxFinite,height:360,child:Column(children:[
+            TextField(controller:controller,autofocus:true,onChanged:(_)=>refresh((){}),style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:'Введите слово или фразу',hintStyle:TextStyle(color:muted,fontSize:10),prefixIcon:Icon(Icons.search,color:teal,size:18))),
+            const SizedBox(height:8),
+            Expanded(child:matches.isEmpty
+              ?Center(child:Text(q.isEmpty?'Введите запрос для поиска':'Совпадений не найдено',style:TextStyle(color:muted,fontSize:10)))
+              :ListView.builder(itemCount:matches.length,itemBuilder:(_,i){final item=matches[i];return ListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text(item.value,maxLines:3,overflow:TextOverflow.ellipsis,style:TextStyle(color:ink,fontSize:10)),subtitle:Text('Сообщение №${item.key+1}',style:TextStyle(color:muted,fontSize:9)));})),
+          ])),
+          actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:Text('Закрыть',style:TextStyle(color:teal)))],
+        );
+      }),
+    );
+    controller.dispose();
+  }
+
+  Future<void> _exportChat() async {
+    try {
+      final transcript=widget.messages.asMap().entries.map((e)=>'${e.key+1}. ${e.value}').join('\\n');
+      await Share.share('Переписка: ${widget.name}\\n\\n$transcript',subject:'Экспорт чата — ${widget.name}');
+    } catch(e) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось экспортировать переписку.')));
+      debugPrint('Chat export: $e');
+    }
+  }
+
   Future<void> _openChatTools() async {
     final choice = await showModalBottomSheet<String>(
       context: context, backgroundColor: surface,
@@ -1331,6 +1365,8 @@ class _ChatPageState2 extends State<ChatPage> {
       ])),
     );
     if (!mounted || choice == null) return;
+    if(choice=='search'){await _searchMessages();return;}
+    if(choice=='export'){await _exportChat();return;}
     const descriptions = {
       'search': ['Поиск по переписке', 'Здесь будет поиск сообщений, ссылок и файлов внутри этого чата.'],
       'archive': ['Архив чатов', 'Архивирование и восстановление чатов появится в следующем этапе. Пока переписка остаётся в общем списке.'],
