@@ -8,6 +8,15 @@ ALTER TABLE messages
   ADD COLUMN IF NOT EXISTS reply_to_message_id uuid REFERENCES messages(id) ON DELETE SET NULL;
 
 ALTER TABLE messages
+  DROP CONSTRAINT IF EXISTS messages_body_check;
+ALTER TABLE messages
+  ADD CONSTRAINT messages_body_content_check
+  CHECK (
+    (message_kind = 'text' AND char_length(body) BETWEEN 1 AND 10000)
+    OR (message_kind <> 'text' AND char_length(body) <= 10000)
+  );
+
+ALTER TABLE messages
   DROP CONSTRAINT IF EXISTS messages_message_kind_check;
 ALTER TABLE messages
   ADD CONSTRAINT messages_message_kind_check
