@@ -95,12 +95,14 @@ func (s *postgresPreferenceStore) PutPreference(ctx context.Context, userID, gro
 		return preferenceDocument{}, err
 	}
 
-	// INSERT handles the first revision (expected 0); ON CONFLICT locks and
-	// increments only when the caller's revision is still current.
+	// A missing revision is revision 0, so the first insert is allowed only
+	// when the client explicitly expects 0. Existing rows are locked by the
+	// conflict update and incremented only when their revision still matches.
 	var revision int64
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO user_preference_group_revisions (user_id, group_key, revision, updated_at)
-		VALUES ($1, $2, 1, now())
+		SELECT $1, $2, 1, now()
+		WHERE $3 = 0
 		ON CONFLICT (user_id, group_key) DO UPDATE
 		SET revision = user_preference_group_revisions.revision + 1,
 		    updated_at = now()
