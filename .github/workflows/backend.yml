@@ -84,7 +84,7 @@ jobs:
             missing text[];
           BEGIN
             SELECT array_agg(name) INTO missing
-            FROM unnest(required_constraints) AS name
+            FROM unnest(required_constraints) AS required(name)
             WHERE NOT EXISTS (
               SELECT 1 FROM pg_constraint WHERE conname = name
             );
