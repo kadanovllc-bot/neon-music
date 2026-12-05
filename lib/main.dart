@@ -25,7 +25,7 @@ double wallpaperDim=0.28;
 double interfaceTextScale=1.0;
 double cardCornerRadius=12.0;
 Timer? efirSleepTimer;
-String catalogHeroTitle='Лучшая музыка\\nдля тебя';
+String catalogHeroTitle='Лучшая музыка\nдля тебя';
 bool showCatalogGenres=true, showCatalogPlaylists=true, showCatalogLocalMusic=true;
 const String efirRemoteConfigUrl='https://raw.githubusercontent.com/kadanovllc-bot/neon-music/main/config/efir_remote_config.json';
 String efirSleepLabel='Выключен';
@@ -1342,8 +1342,8 @@ class _ChatPageState2 extends State<ChatPage> {
 
   Future<void> _exportChat() async {
     try {
-      final transcript=widget.messages.asMap().entries.map((e)=>'${e.key+1}. ${e.value}').join('\\n');
-      await Share.share('Переписка: ${widget.name}\\n\\n$transcript',subject:'Экспорт чата — ${widget.name}');
+      final transcript=widget.messages.asMap().entries.map((e)=>'${e.key+1}. ${e.value}').join('\n');
+      await Share.share('Переписка: ${widget.name}\n\n$transcript',subject:'Экспорт чата — ${widget.name}');
     } catch(e) {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось экспортировать переписку.')));
       debugPrint('Chat export: $e');
@@ -1569,8 +1569,8 @@ class _ChatPageState2 extends State<ChatPage> {
         actions: selectedMessages.isNotEmpty ? [
           Center(child:Text(selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),
           IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages.addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
-          IconButton(tooltip:'Копировать выбранное',onPressed:()async{final ids=selectedMessages.toList()..sort();await Clipboard.setData(ClipboardData(text:ids.map((i)=>widget.messages[i]).join('\\n')));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Выбранные сообщения скопированы')));},icon:Icon(Icons.copy,color:teal)),
-          IconButton(tooltip:'Переслать выбранное',onPressed:(){final ids=selectedMessages.toList()..sort();Share.share(ids.map((i)=>widget.messages[i]).join('\\n'));},icon:Icon(Icons.forward,color:teal)),
+          IconButton(tooltip:'Копировать выбранное',onPressed:()async{final ids=selectedMessages.toList()..sort();await Clipboard.setData(ClipboardData(text:ids.map((i)=>widget.messages[i]).join('\n')));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Выбранные сообщения скопированы')));},icon:Icon(Icons.copy,color:teal)),
+          IconButton(tooltip:'Переслать выбранное',onPressed:(){final ids=selectedMessages.toList()..sort();Share.share(ids.map((i)=>widget.messages[i]).join('\n'));},icon:Icon(Icons.forward,color:teal)),
           IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedMessages,icon:Icon(Icons.delete_outline,color:Colors.redAccent)),
           IconButton(tooltip:'Отменить выделение',onPressed:()=>setState(()=>selectedMessages.clear()),icon:Icon(Icons.close,color:muted)),
         ] : [
@@ -1982,10 +1982,10 @@ class EfirEditorPage extends StatefulWidget {
 }
 class _EfirEditorPageState extends State<EfirEditorPage>{
  final titleController=TextEditingController();
- @override void initState(){super.initState();titleController.text=catalogHeroTitle.replaceAll('\\n',' ');}
+ @override void initState(){super.initState();titleController.text=catalogHeroTitle.replaceAll('\n',' ');}
  @override void dispose(){titleController.dispose();super.dispose();}
  Future<void> save() async {
-  catalogHeroTitle=titleController.text.trim().isEmpty?'Лучшая музыка\\nдля тебя':titleController.text.trim();
+  catalogHeroTitle=titleController.text.trim().isEmpty?'Лучшая музыка\nдля тебя':titleController.text.trim();
   await saveEditorConfig();
   themeRevision.value++;
   if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Изменения сохранены на устройстве')));
