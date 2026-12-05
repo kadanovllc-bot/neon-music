@@ -86,3 +86,23 @@ func TestPreferencePutRejectsInvalidPayload(t *testing.T) {
 func TestPreferenceStoreConflictSentinel(t *testing.T) {
 	if !errors.Is(errPreferenceConflict, errPreferenceConflict) { t.Fatal("conflict sentinel must be comparable") }
 }
+
+func TestPreferenceRoutesRequireConfiguredDependencies(t *testing.T) {
+	store := &fakePreferenceStore{doc: preferenceDocument{Revision: 1, Values: json.RawMessage(`{}`)}}
+	auth := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(withAuthenticatedUser(r.Context(), "route-user")))
+		})
+	}
+	handler := newRouterWithPreferences("test", store, auth)
+	req := httptest.NewRequest(http.MethodGet, "/v1/me/preferences/music", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK { t.Fatalf("configured route status = %d, want 200", rec.Code) }
+
+	unconfigured := newRouter("test")
+	req = httptest.NewRequest(http.MethodGet, "/v1/me/preferences/music", nil)
+	rec = httptest.NewRecorder()
+	unconfigured.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound { t.Fatalf("unconfigured route status = %d, want 404", rec.Code) }
+}
