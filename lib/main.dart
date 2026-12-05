@@ -1239,16 +1239,34 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState2 extends State<ChatPage> {
   final input = TextEditingController();
+  Timer? _draftTimer;
   final Map<int, String> reactions = {};
   String? replyTo;
   int? pinnedIndex;
   bool mutedChat = false, compactMode = false;
   final Set<int> selectedMessages=<int>{};
 
-  String get _settingsKey => 'efir_chat_settings_' + widget.name.hashCode.toString();
+  String get _settingsKey => 'efir_chat_settings_' + base64Url.encode(utf8.encode(widget.name));
+  String get _draftKey => 'efir_chat_draft_' + base64Url.encode(utf8.encode(widget.name));
 
   @override
-  void initState() { super.initState(); _loadSettings(); }
+  void initState() {
+    super.initState();
+    input.addListener(_scheduleDraftSave);
+    _loadSettings();
+  }
+
+  void _scheduleDraftSave() {
+    _draftTimer?.cancel();
+    _draftTimer=Timer(const Duration(milliseconds:500),()=>_persistDraft());
+  }
+
+  Future<void> _persistDraft() async {
+    final prefs=await SharedPreferences.getInstance();
+    final value=input.text;
+    if(value.trim().isEmpty){await prefs.remove(_draftKey);}
+    else{await prefs.setString(_draftKey,value);}
+  }
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
@@ -1257,6 +1275,7 @@ class _ChatPageState2 extends State<ChatPage> {
       pinnedIndex = prefs.getInt(_settingsKey + '_pin');
       mutedChat = prefs.getBool(_settingsKey + '_muted') ?? false;
       compactMode = prefs.getBool(_settingsKey + '_compact') ?? false;
+      input.text = prefs.getString(_draftKey) ?? '';
     });
   }
 
@@ -1269,7 +1288,13 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   @override
-  void dispose() { input.dispose(); super.dispose(); }
+  void dispose() {
+    _draftTimer?.cancel();
+    unawaited(_persistDraft());
+    input.removeListener(_scheduleDraftSave);
+    input.dispose();
+    super.dispose();
+  }
 
   void _changed() => widget.onChanged?.call();
 
@@ -1349,7 +1374,9 @@ class _ChatPageState2 extends State<ChatPage> {
     final value = input.text.trim();
     if (value.isEmpty) return;
     widget.onSend('Вы: ' + (replyTo == null ? value : '↪ Ответ на: ' + replyTo! + '\n' + value));
+    _draftTimer?.cancel();
     input.clear();
+    unawaited(SharedPreferences.getInstance().then((prefs)=>prefs.remove(_draftKey)));
     setState(() => replyTo = null);
     _changed();
   }
