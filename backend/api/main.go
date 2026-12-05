@@ -29,7 +29,18 @@ type errorResponse struct {
 }
 
 func newRouter(version string) http.Handler {
+	return newRouterWithPreferences(version, nil, nil)
+}
+
+// newRouterWithPreferences mounts protected preference routes only when both
+// a persistent store and the application's real authentication middleware exist.
+func newRouterWithPreferences(version string, store preferenceStore, authenticate func(http.Handler) http.Handler) http.Handler {
 	mux := http.NewServeMux()
+	if store != nil && authenticate != nil {
+		protected := authenticate(preferenceHandler(store))
+		mux.Handle("GET /v1/me/preferences/{group}", protected)
+		mux.Handle("PUT /v1/me/preferences/{group}", protected)
+	}
 
 	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, healthResponse{
