@@ -11,6 +11,8 @@ import (
 
 // postgresPreferenceStore persists each settings group in user_preferences and
 // serializes concurrent writers through the per-user/group revision row.
+var errPreferenceDatabaseUnavailable = errors.New("preference database is unavailable")
+
 type postgresPreferenceStore struct {
 	db *sql.DB
 }
@@ -37,6 +39,9 @@ func preferenceColumn(group string) (string, error) {
 }
 
 func (s *postgresPreferenceStore) GetPreference(ctx context.Context, userID, group string) (preferenceDocument, error) {
+	if s == nil || s.db == nil {
+		return preferenceDocument{}, errPreferenceDatabaseUnavailable
+	}
 	column, err := preferenceColumn(group)
 	if err != nil {
 		return preferenceDocument{}, err
@@ -72,6 +77,9 @@ func (s *postgresPreferenceStore) GetPreference(ctx context.Context, userID, gro
 }
 
 func (s *postgresPreferenceStore) PutPreference(ctx context.Context, userID, group string, expectedRevision int64, values json.RawMessage) (preferenceDocument, error) {
+	if s == nil || s.db == nil {
+		return preferenceDocument{}, errPreferenceDatabaseUnavailable
+	}
 	column, err := preferenceColumn(group)
 	if err != nil {
 		return preferenceDocument{}, err
