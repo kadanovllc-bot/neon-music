@@ -65,5 +65,7 @@ jobs:
         env:
           PGPASSWORD: efir_test_password
         run: |
-          set -e
-          psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT 'message_receipts'::regclass, 'message_attachments'::regclass, 'message_reactions'::regclass, 'user_blocks'::regclass, 'user_devices'::regclass;"
+          set -euo pipefail
+          psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT 'message_receipts'::regclass, 'message_attachments'::regclass, 'message_reactions'::regclass, 'user_blocks'::regclass, 'user_devices'::regclass, 'user_profiles'::regclass, 'user_privacy_settings'::regclass, 'user_notification_preferences'::regclass, 'user_preferences'::regclass;"
+          psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='user_sessions' AND column_name IN ('family_id', 'last_used_at', 'rotated_at', 'replaced_by_session_id', 'revocation_reason') ORDER BY column_name;" | grep -q family_id
+          psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='auth_identities' AND column_name='password_hash_algorithm';" | grep -q password_hash_algorithm
