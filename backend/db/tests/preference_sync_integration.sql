@@ -21,7 +21,7 @@ BEGIN
 
   INSERT INTO user_preferences (user_id) VALUES (v_user_id);
 
-  -- The initial write is accepted only when the client expects revision 0.
+  -- First write: expected revision 0 creates revision 1.
   INSERT INTO user_preference_group_revisions (user_id, group_key, revision, updated_at)
   SELECT v_user_id, 'music', 1, now()
   WHERE 0 = 0
@@ -40,12 +40,12 @@ BEGIN
     RAISE EXCEPTION 'initial preference revision was not created as revision 1';
   END IF;
 
-  -- A stale expected revision must not create or increment a revision.
+  -- Stale expected revision 0 must not update existing revision 1.
   INSERT INTO user_preference_group_revisions (user_id, group_key, revision, updated_at)
   SELECT v_user_id, 'music', 1, now()
   WHERE 0 = 0
   UNION ALL
-  SELECT v_user_id, 0, 0, now()
+  SELECT v_user_id, 'music', 0, now()
   WHERE 0 > 0 AND EXISTS (
     SELECT 1 FROM user_preference_group_revisions current
     WHERE current.user_id = v_user_id AND current.group_key = 'music' AND current.revision = 0
@@ -59,10 +59,16 @@ BEGIN
     RAISE EXCEPTION 'stale preference revision unexpectedly succeeded';
   END IF;
 
-  -- A matching revision increments exactly once.
+  -- Matching expected revision 1 increments the existing row to revision 2.
   INSERT INTO user_preference_group_revisions (user_id, group_key, revision, updated_at)
-  SELECT v_user_id, 'music', 2, now()
+  SELECT v_user_id, 'music', 1, now()
   WHERE 1 = 0
+  UNION ALL
+  SELECT v_user_id, 'music', 1, now()
+  WHERE 1 > 0 AND EXISTS (
+    SELECT 1 FROM user_preference_group_revisions current
+    WHERE current.user_id = v_user_id AND current.group_key = 'music' AND current.revision = 1
+  )
   ON CONFLICT (user_id, group_key) DO UPDATE
     SET revision = user_preference_group_revisions.revision + 1,
         updated_at = now()
