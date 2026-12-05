@@ -1262,8 +1262,8 @@ class _ChatPageState2 extends State<ChatPage> {
   }
 
   Future<void> _persistDraft() async {
-    final prefs=await SharedPreferences.getInstance();
     final value=input.text;
+    final prefs=await SharedPreferences.getInstance();
     if(value.trim().isEmpty){await prefs.remove(_draftKey);}
     else{await prefs.setString(_draftKey,value);}
   }
