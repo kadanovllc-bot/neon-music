@@ -167,14 +167,14 @@ func main() {
 		slog.Warn("DATABASE_URL is not configured; API is running in health-only mode")
 	}
 
-	var preferenceStore preferenceStore
+	var store preferenceStore
 	if db != nil {
-		preferenceStore = newPostgresPreferenceStore(db)
+		store = newPostgresPreferenceStore(db)
 	}
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           newRouterWithPreferences(version, preferenceStore, nil),
+		Handler:           newRouterWithPreferences(version, store, nil),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
