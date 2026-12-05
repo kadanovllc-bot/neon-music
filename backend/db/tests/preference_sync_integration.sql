@@ -25,6 +25,12 @@ BEGIN
   INSERT INTO user_preference_group_revisions (user_id, group_key, revision, updated_at)
   SELECT v_user_id, 'music', 1, now()
   WHERE 0 = 0
+  UNION ALL
+  SELECT v_user_id, 'music', 0, now()
+  WHERE 0 > 0 AND EXISTS (
+    SELECT 1 FROM user_preference_group_revisions current
+    WHERE current.user_id = v_user_id AND current.group_key = 'music' AND current.revision = 0
+  )
   ON CONFLICT (user_id, group_key) DO UPDATE
     SET revision = user_preference_group_revisions.revision + 1,
         updated_at = now()
@@ -38,6 +44,12 @@ BEGIN
   INSERT INTO user_preference_group_revisions (user_id, group_key, revision, updated_at)
   SELECT v_user_id, 'music', 1, now()
   WHERE 0 = 0
+  UNION ALL
+  SELECT v_user_id, 0, 0, now()
+  WHERE 0 > 0 AND EXISTS (
+    SELECT 1 FROM user_preference_group_revisions current
+    WHERE current.user_id = v_user_id AND current.group_key = 'music' AND current.revision = 0
+  )
   ON CONFLICT (user_id, group_key) DO UPDATE
     SET revision = user_preference_group_revisions.revision + 1,
         updated_at = now()
