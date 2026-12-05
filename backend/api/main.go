@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -149,9 +150,31 @@ func main() {
 		version = "dev"
 	}
 
+	var db *sql.DB
+	databaseURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	if databaseURL != "" {
+		dbCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		opened, err := openDatabase(dbCtx, databaseURL)
+		cancel()
+		if err != nil {
+			slog.Error("database connection failed", "error", err)
+			os.Exit(1)
+		}
+		db = opened
+		defer db.Close()
+		slog.Info("PostgreSQL connection established")
+	} else {
+		slog.Warn("DATABASE_URL is not configured; API is running in health-only mode")
+	}
+
+	var preferenceStore preferenceStore
+	if db != nil {
+		preferenceStore = newPostgresPreferenceStore(db)
+	}
+
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           newRouter(version),
+		Handler:           newRouterWithPreferences(version, preferenceStore, nil),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
