@@ -106,3 +106,24 @@ func TestPreferenceRoutesRequireConfiguredDependencies(t *testing.T) {
 	unconfigured.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound { t.Fatalf("unconfigured route status = %d, want 404", rec.Code) }
 }
+
+func TestPreferenceColumnAllowlist(t *testing.T) {
+	for group, want := range map[string]string{
+		"music": "music",
+		"podcasts": "podcasts",
+		"shorts": "shorts",
+		"chats": "chats",
+		"appearance": "appearance",
+		"accessibility": "accessibility",
+	} {
+		got, err := preferenceColumn(group)
+		if err != nil || got != want {
+			t.Errorf("preferenceColumn(%q) = %q, %v; want %q", group, got, err, want)
+		}
+	}
+	for _, group := range []string{"", "users", "music; DROP TABLE users"} {
+		if _, err := preferenceColumn(group); err == nil {
+			t.Errorf("preferenceColumn(%q) unexpectedly accepted an unknown group", group)
+		}
+	}
+}
