@@ -69,3 +69,27 @@ jobs:
           psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT 'message_receipts'::regclass, 'message_attachments'::regclass, 'message_reactions'::regclass, 'user_blocks'::regclass, 'user_devices'::regclass, 'user_profiles'::regclass, 'user_privacy_settings'::regclass, 'user_notification_preferences'::regclass, 'user_preferences'::regclass;"
           psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='user_sessions' AND column_name IN ('family_id', 'last_used_at', 'rotated_at', 'replaced_by_session_id', 'revocation_reason') ORDER BY column_name;" | grep -q family_id
           psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='auth_identities' AND column_name='password_hash_algorithm';" | grep -q password_hash_algorithm
+          psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          DECLARE
+            required_constraints text[] := ARRAY[
+              'user_preferences_music_object_chk',
+              'user_preferences_podcasts_object_chk',
+              'user_preferences_shorts_object_chk',
+              'user_preferences_chats_object_chk',
+              'user_preferences_appearance_object_chk',
+              'user_preferences_accessibility_object_chk',
+              'user_profiles_username_canonical_chk'
+            ];
+            missing text[];
+          BEGIN
+            SELECT array_agg(name) INTO missing
+            FROM unnest(required_constraints) AS name
+            WHERE NOT EXISTS (
+              SELECT 1 FROM pg_constraint WHERE conname = name
+            );
+            IF missing IS NOT NULL THEN
+              RAISE EXCEPTION 'Missing schema constraints: %', missing;
+            END IF;
+          END $;
+          SQL
