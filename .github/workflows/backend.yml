@@ -70,7 +70,7 @@ jobs:
           psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='user_sessions' AND column_name IN ('family_id', 'last_used_at', 'rotated_at', 'replaced_by_session_id', 'revocation_reason') ORDER BY column_name;" | grep -q family_id
           psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='auth_identities' AND column_name='password_hash_algorithm';" | grep -q password_hash_algorithm
           psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $verify$
           DECLARE
             required_constraints text[] := ARRAY[
               'user_preferences_music_object_chk',
@@ -91,6 +91,6 @@ jobs:
             IF missing IS NOT NULL THEN
               RAISE EXCEPTION 'Missing schema constraints: %', missing;
             END IF;
-          END $;
+          END $verify$;
           SQL
           psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT 'user_preference_group_revisions'::regclass, 'user_preference_device_cursors'::regclass, 'efir_check_preference_cursor_device_owner'::regprocedure;"
