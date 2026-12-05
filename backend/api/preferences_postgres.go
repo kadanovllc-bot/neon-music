@@ -111,6 +111,15 @@ func (s *postgresPreferenceStore) PutPreference(ctx context.Context, userID, gro
 		INSERT INTO user_preference_group_revisions (user_id, group_key, revision, updated_at)
 		SELECT $1, $2, 1, now()
 		WHERE $3 = 0
+		UNION ALL
+		SELECT $1, $2, $3, now()
+		WHERE $3 > 0 AND EXISTS (
+			SELECT 1
+			FROM user_preference_group_revisions current
+			WHERE current.user_id = $1
+			  AND current.group_key = $2
+			  AND current.revision = $3
+		)
 		ON CONFLICT (user_id, group_key) DO UPDATE
 		SET revision = user_preference_group_revisions.revision + 1,
 		    updated_at = now()
