@@ -123,7 +123,7 @@ func (s *postgresPreferenceStore) PutPreference(ctx context.Context, userID, gro
 		RETURNING updated_at
 	`, column)
 	var updatedAt time.Time
-	if err := tx.QueryRowContext(ctx, update, userID, []byte(values)).Scan(&updatedAt); err != nil {
+	if err := tx.QueryRowContext(ctx, update, userID, string(values)).Scan(&updatedAt); err != nil {
 		return preferenceDocument{}, err
 	}
 	if err := tx.Commit(); err != nil {
