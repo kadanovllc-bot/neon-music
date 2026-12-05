@@ -61,6 +61,12 @@ jobs:
             echo "Applying $migration"
             psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -f "$migration"
           done
+      - name: Verify preference revision and device ownership behavior
+        env:
+          PGPASSWORD: efir_test_password
+        run: |
+          set -euo pipefail
+          psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -f backend/db/tests/preference_sync_integration.sql
       - name: Verify expected schema objects
         env:
           PGPASSWORD: efir_test_password
