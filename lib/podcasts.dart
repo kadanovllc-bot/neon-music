@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -24,13 +25,17 @@ class PodcastEpisode {
  factory PodcastEpisode.fromJson(Map<String,dynamic> j)=>PodcastEpisode(title:j['title']??'Эпизод',audioUrl:j['audioUrl']??'',date:j['date']??'',description:j['description']??'',guid:j['guid']??'',showTitle:j['showTitle']??'',artwork:j['artwork']??'');
 }
 
+// A process-wide player keeps podcast playback alive when the Podcasts tab is
+// closed or the user navigates to another section of Эфир.
+final AudioPlayer efirPodcastAudioPlayer = AudioPlayer(handleInterruptions: true);
+
 class PodcastsPage extends StatefulWidget {
  final VoidCallback onEpisode; final ValueChanged<int> onTabChanged;
  const PodcastsPage({super.key,required this.onEpisode,required this.onTabChanged});
  @override State<PodcastsPage> createState()=>_PodcastsPageState();
 }
 class _PodcastsPageState extends State<PodcastsPage> {
- final _search=TextEditingController(); final _player=AudioPlayer();
+ final _search=TextEditingController(); final _player=efirPodcastAudioPlayer;
  final Map<String,List<PodcastEpisode>> _feeds={}; final Map<String,String> _downloads={};
  final Set<String> _subscribed={}; final List<PodcastShow> _shows=[];
  final List<PodcastEpisode> _playlist=[]; final List<Map<String,dynamic>> _bookmarks=[];
@@ -38,7 +43,7 @@ class _PodcastsPageState extends State<PodcastsPage> {
  bool _loading=false,_auto=false,_wifi=true,_skipSilence=false; int _tab=0; double _speed=1;
  Timer? _sleepTimer; String _sleepLabel='Выкл.';
  @override void initState(){super.initState();_restore();}
- @override void dispose(){_search.dispose();_sleepTimer?.cancel();_player.dispose();super.dispose();}
+ @override void dispose(){_search.dispose();_sleepTimer?.cancel();super.dispose();}
 
  Future<void> _restore() async {
   final p=await SharedPreferences.getInstance();
@@ -118,8 +123,22 @@ class _PodcastsPageState extends State<PodcastsPage> {
   }catch(err){if(!silent)_msg('Не удалось скачать: '+err.toString());}
  }
  Future<void> _play(PodcastEpisode e) async {
-  try{final path=_downloads[e.audioUrl];if(path!=null&&File(path).existsSync())await _player.setFilePath(path);else await _player.setUrl(e.audioUrl);_playing=e;await _player.setSpeed(_speed);await _player.play();if(mounted)setState((){});}
-  catch(err){_msg('Не удалось воспроизвести: '+err.toString());}
+  try{
+   final path=_downloads[e.audioUrl];
+   final sourceUri=path!=null&&File(path).existsSync()?Uri.file(path):Uri.parse(e.audioUrl);
+   final media=MediaItem(
+    id:e.guid.isNotEmpty?e.guid:e.audioUrl,
+    title:e.title,
+    artist:e.showTitle,
+    album:'Подкасты · Эфир',
+    artUri:Uri.tryParse(e.artwork),
+   );
+   await _player.setAudioSource(AudioSource.uri(sourceUri,tag:media));
+   _playing=e;
+   await _player.setSpeed(_speed);
+   await _player.play();
+   if(mounted)setState((){});
+  }catch(err){_msg('Не удалось воспроизвести: '+err.toString());}
  }
  Future<void> _bookmark() async {
   if(_playing==null)return;final ms=_player.position.inMilliseconds;_bookmarks.add({'episode':_playing!.toJson(),'position':ms});await _save();_msg('Закладка сохранена');
