@@ -131,7 +131,7 @@ class _PodcastsPageState extends State<PodcastsPage> {
     title:e.title,
     artist:e.showTitle,
     album:'Подкасты · Эфир',
-    artUri:Uri.tryParse(e.artwork),
+    artUri:e.artwork.isEmpty?null:Uri.tryParse(e.artwork),
    );
    await _player.setAudioSource(AudioSource.uri(sourceUri,tag:media));
    _playing=e;
