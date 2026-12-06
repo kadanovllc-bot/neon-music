@@ -41,7 +41,7 @@ type chatStore interface {
  CreateGroup(context.Context,string,string,[]string)(string,error)
  ListChats(context.Context,string)([]chatSummary,error)
  ListMessages(context.Context,string,string,string,int)([]chatMessage,error)
- SendMessage(context.Context,string,string,string,string,time.Time)(chatMessage,error)
+ SendMessage(context.Context,string,string,string,string,string,time.Time)(chatMessage,error)
  MarkRead(context.Context,string,string,time.Time)error
 }
 type postgresChatStore struct{db *sql.DB}
@@ -124,21 +124,26 @@ func(s *postgresChatStore)ListMessages(ctx context.Context,userID,conversationID
  for rows.Next(){var v chatMessage;if err:=rows.Scan(&v.ID,&v.ConversationID,&v.SenderID,&v.Body,&v.Kind,&v.ClientMessageID,&v.ReplyToMessageID,&v.CreatedAt);err!=nil{return nil,err};items=append(items,v)}
  return items,rows.Err()
 }
-func(s *postgresChatStore)SendMessage(ctx context.Context,userID,conversationID,clientID,body string,now time.Time)(chatMessage,error){
+func(s *postgresChatStore)SendMessage(ctx context.Context,userID,conversationID,clientID,body,replyTo string,now time.Time)(chatMessage,error){
  if s==nil||s.db==nil{return chatMessage{},errors.New("chat database unavailable")}
- if len(body)==0||len(body)>10000||len(clientID)==0||len(clientID)>100{return chatMessage{},errChatInvalid}
+ if len(body)==0||len(body)>10000||len(clientID)==0||len(clientID)>100||(replyTo!=""&&!isUUIDString(replyTo)){return chatMessage{},errChatInvalid}
  tx,err:=s.db.BeginTx(ctx,nil);if err!=nil{return chatMessage{},err};defer func(){_=tx.Rollback()}()
  var member bool
  if err=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1::uuid AND user_id=$2::uuid)`,conversationID,userID).Scan(&member);err!=nil{return chatMessage{},err};if !member{return chatMessage{},errChatNotFound}
  var blocked bool
  if err=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM conversations c JOIN conversation_members other_member ON other_member.conversation_id=c.id AND other_member.user_id<>$2::uuid WHERE c.id=$1::uuid AND c.conversation_type='direct' AND (EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=$2::uuid AND b.blocked_user_id=other_member.user_id) OR (b.blocker_user_id=other_member.user_id AND b.blocked_user_id=$2::uuid)) OR EXISTS (SELECT 1 FROM user_privacy_settings ps WHERE ps.user_id=other_member.user_id AND ps.allow_direct_messages='nobody')) )`,conversationID,userID).Scan(&blocked);err!=nil{return chatMessage{},err};if blocked{return chatMessage{},errChatBlocked}
+ if replyTo!="" {
+  var replyExists bool
+  if err=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM messages WHERE id=$1::uuid AND conversation_id=$2::uuid AND deleted_at IS NULL)`,replyTo,conversationID).Scan(&replyExists);err!=nil{return chatMessage{},err}
+  if !replyExists{return chatMessage{},errChatInvalid}
+ }
  var msg chatMessage
  err=tx.QueryRowContext(ctx,`
- INSERT INTO messages(conversation_id,sender_id,body,message_kind,client_message_id,created_at)
- VALUES($1::uuid,$2::uuid,$3,'text',$4,$5)
+ INSERT INTO messages(conversation_id,sender_id,body,message_kind,client_message_id,reply_to_message_id,created_at)
+ VALUES($1::uuid,$2::uuid,$3,'text',$4,NULLIF($5,'')::uuid,$6)
  ON CONFLICT(sender_id,client_message_id) WHERE client_message_id IS NOT NULL DO NOTHING
  RETURNING id::text,conversation_id::text,sender_id::text,body,message_kind,client_message_id,created_at::text
- `,conversationID,userID,body,clientID,now).Scan(&msg.ID,&msg.ConversationID,&msg.SenderID,&msg.Body,&msg.Kind,&msg.ClientMessageID,&msg.CreatedAt)
+ `,conversationID,userID,body,clientID,replyTo,now).Scan(&msg.ID,&msg.ConversationID,&msg.SenderID,&msg.Body,&msg.Kind,&msg.ClientMessageID,&msg.CreatedAt)
  if errors.Is(err,sql.ErrNoRows){
   err=tx.QueryRowContext(ctx,`SELECT id::text,conversation_id::text,sender_id::text,body,message_kind,client_message_id,created_at::text FROM messages WHERE sender_id=$1::uuid AND client_message_id=$2`,userID,clientID).Scan(&msg.ID,&msg.ConversationID,&msg.SenderID,&msg.Body,&msg.Kind,&msg.ClientMessageID,&msg.CreatedAt)
   if err!=nil{return chatMessage{},err};if msg.ConversationID!=conversationID||msg.Body!=body{return chatMessage{},errChatIdempotencyConflict}
