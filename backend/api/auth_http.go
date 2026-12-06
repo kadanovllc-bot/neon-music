@@ -18,6 +18,7 @@ type authHTTP struct {
 	accounts *postgresAccountStore
 	sessions *postgresSessionStore
 	tokens   *accessTokenManager
+	profiles profileStore
 	limiter  *fixedWindowLimiter
 }
 
@@ -41,6 +42,10 @@ func (a *authHTTP) routes(mux *http.ServeMux) {
 	mux.Handle("POST /v1/auth/logout", protected(http.HandlerFunc(a.logout)))
 	mux.Handle("POST /v1/auth/logout-all", protected(http.HandlerFunc(a.logoutAll)))
 	mux.Handle("GET /v1/me/sessions", protected(http.HandlerFunc(a.listSessions)))
+	if a.profiles != nil {
+		mux.Handle("GET /v1/me/profile", protected(http.HandlerFunc(a.getProfile)))
+		mux.Handle("PUT /v1/me/profile", protected(http.HandlerFunc(a.putProfile)))
+	}
 	mux.Handle("DELETE /v1/me/sessions/{id}", protected(http.HandlerFunc(a.revokeSession)))
 }
 
@@ -307,4 +312,33 @@ func (l *fixedWindowLimiter) middleware(route string, limit int, window time.Dur
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+
+func (a *authHTTP) getProfile(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ profile,err:=a.profiles.GetProfile(r.Context(),claims.Subject)
+ if errors.Is(err,errProfileNotFound){a.writeError(w,r,http.StatusNotFound,"profile_not_found");return}
+ if err!=nil{a.writeError(w,r,http.StatusInternalServerError,"internal_error");return}
+ writeJSON(w,http.StatusOK,profile)
+}
+func (a *authHTTP) putProfile(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ var input struct{
+  Username string \`json:"username"\`
+  DisplayName string \`json:"display_name"\`
+  Bio string \`json:"bio"\`
+  WebsiteURL string \`json:"website_url"\`
+  ProfileVisibility string \`json:"profile_visibility"\`
+  SearchableByUsername bool \`json:"searchable_by_username"\`
+ }
+ if !decodeStrictJSON(w,r,&input,8<<10){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
+ updated,err:=a.profiles.UpdateProfile(r.Context(),claims.Subject,userProfile{Username:input.Username,DisplayName:input.DisplayName,Bio:input.Bio,WebsiteURL:input.WebsiteURL,ProfileVisibility:input.ProfileVisibility,SearchableByUsername:input.SearchableByUsername},time.Now().UTC())
+ switch{
+ case errors.Is(err,errProfileInvalid):a.writeError(w,r,http.StatusBadRequest,"invalid_profile")
+ case errors.Is(err,errProfileNotFound):a.writeError(w,r,http.StatusNotFound,"profile_not_found")
+ case errors.Is(err,errAccountConflict):a.writeError(w,r,http.StatusConflict,"username_unavailable")
+ case err!=nil:a.writeError(w,r,http.StatusInternalServerError,"internal_error")
+ default:writeJSON(w,http.StatusOK,updated)
+ }
 }
