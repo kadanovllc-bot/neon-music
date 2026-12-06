@@ -204,11 +204,21 @@ func TestPostgresAccountRegistrationIntegration(t *testing.T) {
 	if logoutResponse.Code != http.StatusOK {
 		t.Fatalf("HTTP logout status=%d body=%s", logoutResponse.Code, logoutResponse.Body.String())
 	}
-	logoutAll := send(http.MethodPost, "/v1/auth/logout-all", nil, logoutTokens.AccessToken)
+	logoutAllLogin := send(http.MethodPost, "/v1/auth/login", map[string]string{
+		"email": input.Email, "password": input.Password, "device_label": "Logout all integration",
+	}, "")
+	if logoutAllLogin.Code != http.StatusOK {
+		t.Fatalf("login before logout-all status=%d body=%s", logoutAllLogin.Code, logoutAllLogin.Body.String())
+	}
+	var logoutAllTokens authTokenResponse
+	if err := json.Unmarshal(logoutAllLogin.Body.Bytes(), &logoutAllTokens); err != nil {
+		t.Fatalf("decode logout-all login response: %v", err)
+	}
+	logoutAll := send(http.MethodPost, "/v1/auth/logout-all", nil, logoutAllTokens.AccessToken)
 	if logoutAll.Code != http.StatusOK {
 		t.Fatalf("logout-all status=%d body=%s", logoutAll.Code, logoutAll.Body.String())
 	}
-	loggedOutPreferences := send(http.MethodGet, "/v1/me/preferences/music", nil, logoutTokens.AccessToken)
+	loggedOutPreferences := send(http.MethodGet, "/v1/me/preferences/music", nil, logoutAllTokens.AccessToken)
 	if loggedOutPreferences.Code != http.StatusUnauthorized {
 		t.Fatalf("logged-out access status=%d, want 401", loggedOutPreferences.Code)
 	}
