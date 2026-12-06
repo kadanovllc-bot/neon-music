@@ -1,10 +1,14 @@
 # Huawei Push Kit setup for Эфир
 
-## Why Huawei Push Kit
+## Cross-platform push strategy
 
-The target phone for the first device test is Huawei Pura 70. The app should use HMS Push Kit on Huawei devices rather than assume Google Firebase Messaging is present.
+Эфир is intended for users on Android devices from all manufacturers and on iPhone/iPad. Huawei is one supported Android path, not the only target. Select the provider at runtime according to platform and available services:
 
-The Flutter plugin currently published by Huawei is `huawei_push 6.15.0+300`. It supports token events, foreground message events, notification-open events and a registered background-message callback.
+- Android with Google Mobile Services: Firebase Cloud Messaging (FCM).
+- Huawei Android devices without GMS: Huawei Push Kit (HMS).
+- iPhone/iPad: Apple Push Notification service (APNs).
+
+Do not make the Huawei integration a hard dependency for other Android devices. The app should register the token with its matching provider and refresh/revoke it as the OS provider lifecycle changes.
 
 ## Required AppGallery Connect setup
 
@@ -68,7 +72,7 @@ HMS is one Android delivery adapter, not the app-wide notification system. The A
 - iPhone/iPad: APNs
 - Web clients: planned separately; no Web Push sender is enabled yet.
 
-The Flutter authentication client now registers the native platform correctly (Android, iOS, or desktop), including the same native device label on both login and registration. The backend rejects mismatched combinations such as an iOS device submitting an FCM token. A user can keep multiple active devices and tokens.
+The Flutter authentication client registers the native platform (Android, iOS, or desktop), including the same device label on login and registration. The backend rejects mismatched combinations such as an iOS device submitting an FCM token. A user can keep multiple active devices and tokens.
 
 Implementation status must remain explicit: provider-aware storage and dispatch are in place; HMS, FCM HTTP v1 and APNs token-auth server senders are implemented. Native token acquisition callbacks and provider-specific app entitlements/configuration remain separate tasks; accepting a token in the database does not prove that the device can receive notifications.
 
