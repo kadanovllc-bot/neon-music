@@ -8,8 +8,9 @@ import (
  "testing"
  "time"
 )
-type fakeChatStore struct { directID string; items []chatSummary; messages []chatMessage; sendErr error; markErr error }
+type fakeChatStore struct { directID string; groupID string; groupErr error; groupTitle string; groupMembers []string; items []chatSummary; messages []chatMessage; sendErr error; markErr error }
 func(f *fakeChatStore)CreateDirect(context.Context,string,string)(string,error){return f.directID,nil}
+func(f *fakeChatStore)CreateGroup(_ context.Context,_ string,title string,members []string)(string,error){f.groupTitle=title;f.groupMembers=members;return f.groupID,f.groupErr}
 func(f *fakeChatStore)ListChats(context.Context,string)([]chatSummary,error){return f.items,nil}
 func(f *fakeChatStore)ListMessages(context.Context,string,string,string,int)([]chatMessage,error){return f.messages,nil}
 func(f *fakeChatStore)SendMessage(_ context.Context,user,chat,client,body string,now time.Time)(chatMessage,error){if f.sendErr!=nil{return chatMessage{},f.sendErr};return chatMessage{ID:"message-1",ConversationID:chat,SenderID:user,Body:body,Kind:"text",ClientMessageID:client,CreatedAt:now.Format(time.RFC3339Nano)},nil}
@@ -51,4 +52,20 @@ func TestMarkChatReadMapsMissingChat(t *testing.T){
  req.SetPathValue("id","550e8400-e29b-41d4-a716-446655440000")
  res:=httptest.NewRecorder();a.markChatRead(res,req)
  if res.Code!=http.StatusNotFound{t.Fatalf("status=%d",res.Code)}
+}
+
+func TestCreateGroupChatHandler(t *testing.T){
+ store:=&fakeChatStore{groupID:"550e8400-e29b-41d4-a716-446655440099"}
+ a:=&authHTTP{chats:store}
+ body:=`{"title":"Музыкальная команда","members":["550e8400-e29b-41d4-a716-446655440001","music_friend"]}`
+ req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/groups",strings.NewReader(body)))
+ res:=httptest.NewRecorder();a.createGroupChat(res,req)
+ if res.Code!=http.StatusCreated||!strings.Contains(res.Body.String(),store.groupID){t.Fatalf("status=%d body=%s",res.Code,res.Body.String())}
+ if store.groupTitle!="Музыкальная команда"||len(store.groupMembers)!=2{t.Fatalf("group payload not forwarded: %+v",store)}
+}
+func TestCreateGroupChatRejectsInvalidMemberList(t *testing.T){
+ a:=&authHTTP{chats:&fakeChatStore{}}
+ req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/groups",strings.NewReader(`{"title":"Группа","members":[]}`)))
+ res:=httptest.NewRecorder();a.createGroupChat(res,req)
+ if res.Code!=http.StatusBadRequest{t.Fatalf("status=%d body=%s",res.Code,res.Body.String())}
 }
