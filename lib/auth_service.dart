@@ -94,15 +94,22 @@ class EfirAuthService {
 
  Future<void> _ensureCurrentDeviceRegistered()async{
   if(!isSignedIn||!isConfigured)return;
-  final registered=await _storage.read(key:_deviceRegisteredKey);
-  if(registered==_userId)return;
   try{
-   await registerCurrentDevice();
-   await _storage.write(key:_deviceRegisteredKey,value:_userId);
+   final registered=await _storage.read(key:_deviceRegisteredKey);
+   final parts=(registered??'').split('|');
+   if(parts.length==2&&parts.first==_userId){
+    final devices=await listDevices();
+    if(devices.any((device)=>device['id']==parts.last))return;
+   }
+   final device=await registerCurrentDevice();
+   final id=device['id'] as String?;
+   if(id!=null&&id.isNotEmpty){
+    await _storage.write(key:_deviceRegisteredKey,value:'$_userId|$id');
+   }
   }catch(_){/* Retry on the next successful session restore or login. */}
  }
- Future<void> registerCurrentDevice({String? pushToken,String? pushProvider})async{
-  await _request('POST','/v1/me/devices',{'platform':'android','device_label':'Android','app_version':'1.2.9+12',if(pushToken!=null)'push_token':pushToken,if(pushProvider!=null)'push_provider':pushProvider});
+ Future<Map<String,dynamic>> registerCurrentDevice({String? pushToken,String? pushProvider})async{
+  return _request('POST','/v1/me/devices',{'platform':'android','device_label':'Android','app_version':'1.2.9+12',if(pushToken!=null)'push_token':pushToken,if(pushProvider!=null)'push_provider':pushProvider});
  }
  Future<List<Map<String,dynamic>>> listDevices()async{
   final data=await _request('GET','/v1/me/devices',null);
