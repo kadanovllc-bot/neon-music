@@ -3,6 +3,10 @@ package main
 import (
 	"context"
 	"errors"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"fmt"
 	"os"
 	"testing"
@@ -113,6 +117,89 @@ func TestPostgresAccountRegistrationIntegration(t *testing.T) {
 	}
 	if activeSessions != 2 {
 		t.Fatalf("active sessions = %d, want registration + login sessions", activeSessions)
+	}
+
+	// Exercise the real HTTP endpoints against PostgreSQL, including protected
+	// preferences, refresh rotation/reuse detection, and logout revocation.
+	tokenManager, err := newAccessTokenManager([]byte("integration-only-secret-with-32-bytes-minimum"))
+	if err != nil {
+		t.Fatalf("create integration token manager: %v", err)
+	}
+	httpAuth := &authHTTP{
+		accounts: store,
+		sessions: newPostgresSessionStore(db),
+		tokens: tokenManager,
+	}
+	httpHandler := newRouterWithAuth("integration", newPostgresPreferenceStore(db), httpAuth)
+	send := func(method, path string, payload any, bearer string) *httptest.ResponseRecorder {
+		t.Helper()
+		var body strings.Reader
+		if payload != nil {
+			encoded, marshalErr := json.Marshal(payload)
+			if marshalErr != nil {
+				t.Fatalf("marshal request: %v", marshalErr)
+			}
+			body = *strings.NewReader(string(encoded))
+		}
+		req := httptest.NewRequest(method, path, &body)
+		if bearer != "" {
+			req.Header.Set("Authorization", "Bearer "+bearer)
+		}
+		rec := httptest.NewRecorder()
+		httpHandler.ServeHTTP(rec, req)
+		return rec
+	}
+	loginResponse := send(http.MethodPost, "/v1/auth/login", map[string]string{
+		"email": input.Email, "password": input.Password, "device_label": "HTTP integration",
+	}, "")
+	if loginResponse.Code != http.StatusOK {
+		t.Fatalf("HTTP login status=%d body=%s", loginResponse.Code, loginResponse.Body.String())
+	}
+	var httpTokens authTokenResponse
+	if err := json.Unmarshal(loginResponse.Body.Bytes(), &httpTokens); err != nil || httpTokens.AccessToken == "" || httpTokens.RefreshToken == "" {
+		t.Fatalf("decode HTTP login token response: %v", err)
+	}
+	preferencesResponse := send(http.MethodGet, "/v1/me/preferences/music", nil, httpTokens.AccessToken)
+	if preferencesResponse.Code != http.StatusOK {
+		t.Fatalf("authenticated preferences status=%d body=%s", preferencesResponse.Code, preferencesResponse.Body.String())
+	}
+	refreshResponse := send(http.MethodPost, "/v1/auth/refresh", map[string]string{
+		"refresh_token": httpTokens.RefreshToken, "device_label": "HTTP integration",
+	}, "")
+	if refreshResponse.Code != http.StatusOK {
+		t.Fatalf("HTTP refresh status=%d body=%s", refreshResponse.Code, refreshResponse.Body.String())
+	}
+	var rotated authTokenResponse
+	if err := json.Unmarshal(refreshResponse.Body.Bytes(), &rotated); err != nil || rotated.RefreshToken == "" || rotated.RefreshToken == httpTokens.RefreshToken {
+		t.Fatalf("decode rotated token response: %v", err)
+	}
+	reuseResponse := send(http.MethodPost, "/v1/auth/refresh", map[string]string{
+		"refresh_token": httpTokens.RefreshToken,
+	}, "")
+	if reuseResponse.Code != http.StatusUnauthorized {
+		t.Fatalf("reused refresh status=%d body=%s", reuseResponse.Code, reuseResponse.Body.String())
+	}
+	revokedPreferences := send(http.MethodGet, "/v1/me/preferences/music", nil, rotated.AccessToken)
+	if revokedPreferences.Code != http.StatusUnauthorized {
+		t.Fatalf("reused-token family access status=%d, want 401", revokedPreferences.Code)
+	}
+	logoutLogin := send(http.MethodPost, "/v1/auth/login", map[string]string{
+		"email": input.Email, "password": input.Password, "device_label": "Logout integration",
+	}, "")
+	if logoutLogin.Code != http.StatusOK {
+		t.Fatalf("login before logout status=%d body=%s", logoutLogin.Code, logoutLogin.Body.String())
+	}
+	var logoutTokens authTokenResponse
+	if err := json.Unmarshal(logoutLogin.Body.Bytes(), &logoutTokens); err != nil {
+		t.Fatalf("decode logout login response: %v", err)
+	}
+	logoutResponse := send(http.MethodPost, "/v1/auth/logout", nil, logoutTokens.AccessToken)
+	if logoutResponse.Code != http.StatusOK {
+		t.Fatalf("HTTP logout status=%d body=%s", logoutResponse.Code, logoutResponse.Body.String())
+	}
+	loggedOutPreferences := send(http.MethodGet, "/v1/me/preferences/music", nil, logoutTokens.AccessToken)
+	if loggedOutPreferences.Code != http.StatusUnauthorized {
+		t.Fatalf("logged-out access status=%d, want 401", loggedOutPreferences.Code)
 	}
 
 	// A profile-name conflict occurs after the users and auth rows have been
