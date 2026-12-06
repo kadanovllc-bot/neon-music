@@ -21,13 +21,13 @@ func TestChatUUIDValidation(t *testing.T){
 }
 func TestCreateDirectChatHandler(t *testing.T){
  store:=&fakeChatStore{directID:"550e8400-e29b-41d4-a716-446655440000"};a:=&authHTTP{chats:store}
- req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/direct",strings.NewReader(\`{"recipient_user_id":"550e8400-e29b-41d4-a716-446655440001"}\`)))
+ req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/direct",strings.NewReader(\`{"recipient":"550e8400-e29b-41d4-a716-446655440001"}\`)))
  res:=httptest.NewRecorder();a.createDirectChat(res,req)
  if res.Code!=http.StatusOK||!strings.Contains(res.Body.String(),store.directID){t.Fatalf("status=%d body=%s",res.Code,res.Body.String())}
 }
 func TestCreateDirectChatRejectsInvalidUserID(t *testing.T){
  a:=&authHTTP{chats:&fakeChatStore{}}
- req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/direct",strings.NewReader(\`{"recipient_user_id":"bad"}\`)))
+ req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/direct",strings.NewReader(\`{"recipient":"bad"}\`)))
  res:=httptest.NewRecorder();a.createDirectChat(res,req)
  if res.Code!=http.StatusBadRequest{t.Fatalf("status=%d",res.Code)}
 }
