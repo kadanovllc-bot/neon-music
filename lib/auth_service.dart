@@ -207,7 +207,7 @@ class EfirAuthService {
      await response.drain<void>();
      throw EfirAuthException('Поток событий недоступен (HTTP ${response.statusCode}).');
     }
-    retryDelay=1;
+    final connectedAt=DateTime.now();
     var dataLines=<String>[];
     await for(final line in response.transform(utf8.decoder).transform(const LineSplitter())){
      if(line.isEmpty){
@@ -219,6 +219,12 @@ class EfirAuthService {
       continue;
      }
      if(line.startsWith('data:'))dataLines.add(line.substring(5).trimLeft());
+    }
+    // A long-lived connection resets the backoff; a flapping server does not.
+    if(DateTime.now().difference(connectedAt)>=const Duration(seconds:30)){
+     retryDelay=1;
+    } else {
+     retryDelay=(retryDelay*2).clamp(1,15).toInt();
     }
    }catch(error){
     // Reconnect below after a transient transport or server failure.
