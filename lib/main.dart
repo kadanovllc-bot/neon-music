@@ -2193,7 +2193,7 @@ class _EfirSessionsPageState extends State<EfirSessionsPage>{
   if(_items.isEmpty)Text('Активных сеансов нет',style:TextStyle(color:muted,fontSize:11)),
   ..._items.map((item)=>CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Glyph('user',color:teal,size:19),title:Text(item.deviceLabel.isEmpty?'Устройство без названия':item.deviceLabel,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text(item.current?'Текущее устройство':'Последняя активность: ${item.lastUsed.toLocal()}',style:TextStyle(color:muted,fontSize:9)),trailing:item.current?Text('Текущее',style:TextStyle(color:teal,fontSize:9)):IconButton(onPressed:()=>_revoke(item),icon:Icon(Icons.logout_rounded,color:muted,size:18))))),
   const SizedBox(height:18),Section('ЗАРЕГИСТРИРОВАННЫЕ УСТРОЙСТВА'),
-  if(_devices.isEmpty)Text('Устройства появятся после входа в аккаунт.',style:TextStyle(color:muted,fontSize:10)),
+  if(_devices.isEmpty)Text('Устройства появятся после подключения push-уведомлений.',style:TextStyle(color:muted,fontSize:10)),
   ..._devices.map((device)=>CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.devices_other_rounded,color:teal,size:19),title:Text((device['device_label'] as String? ?? 'Устройство'),style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text('${device['platform']??'—'} · ${device['last_seen_at']??''}',style:TextStyle(color:muted,fontSize:9)),trailing:IconButton(onPressed:()=>_revokeDevice(device),icon:Icon(Icons.close,color:muted,size:17))))),
   const SizedBox(height:14),OutlinedButton.icon(onPressed:_logoutAll,icon:const Icon(Icons.logout),label:const Text('Завершить все сеансы')),
  ]));
