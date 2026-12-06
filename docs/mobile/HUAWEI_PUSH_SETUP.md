@@ -25,7 +25,7 @@ Do not commit the AppGallery Connect file or signing keystore to this public rep
 
 ## Already implemented server side
 
-The Go API now supports authenticated device registration, token upsert, listing devices without exposing tokens, and device revocation. Supported provider labels include `hms`, `fcm`, `apns` and `webpush`. The app client exposes methods to register and revoke devices.
+The Go API now supports authenticated device registration, token upsert, listing devices without exposing tokens, and device revocation. Supported mobile provider labels include `hms`, `fcm` and `apns`. Web Push is not accepted until a server sender and browser token lifecycle are implemented. The app client exposes methods to register and revoke devices.
 
 ## Chat notification deep-link contract
 
@@ -66,8 +66,20 @@ HMS is one Android delivery adapter, not the app-wide notification system. The A
 - Android with Google Mobile Services: FCM
 - Huawei Android without GMS: HMS Push Kit
 - iPhone/iPad: APNs
-- Web clients: Web Push
+- Web clients: planned separately; no Web Push sender is enabled yet.
 
-The Flutter authentication client now registers the native platform correctly (Android, iOS, or desktop). The backend rejects mismatched combinations such as an iOS device submitting an FCM token. A user can keep multiple active devices and tokens.
+The Flutter authentication client now registers the native platform correctly (Android, iOS, or desktop), including the same native device label on both login and registration. The backend rejects mismatched combinations such as an iOS device submitting an FCM token. A user can keep multiple active devices and tokens.
 
 Implementation status must remain explicit: provider-aware storage and dispatch are in place; HMS, FCM HTTP v1 and APNs token-auth server senders are implemented. Native token acquisition callbacks and provider-specific app entitlements/configuration remain separate tasks; accepting a token in the database does not prove that the device can receive notifications.
+
+
+## Provider readiness matrix
+
+| Platform | Provider | Server sender | Native token acquisition in app | Status |
+| --- | --- | --- | --- | --- |
+| Android with Google services | FCM HTTP v1 | Implemented | Not yet integrated | Server ready; device integration pending |
+| Huawei Android without Google services | HMS Push Kit | Implemented | Requires AppGallery Connect configuration and Flutter plugin | Credentials/configuration pending |
+| iPhone / iPad | APNs token authentication | Implemented | Not yet integrated | Server ready; Apple signing/entitlements and device integration pending |
+| Browser | Web Push | Not enabled | Not integrated | Future scope |
+
+Do not enable a provider in production until its client can obtain, refresh, and revoke tokens and the matching server credentials are configured. The API intentionally rejects Web Push token registration for now so an unsupported provider cannot leave outbox events retrying indefinitely.
