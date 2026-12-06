@@ -37,6 +37,7 @@ jobs:
           PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
           test -n "$PROJECT_DIR"
           cp lib/main.dart "$PROJECT_DIR/lib/main.dart"
+          cp lib/auth_service.dart "$PROJECT_DIR/lib/auth_service.dart"
           cp lib/podcasts.dart "$PROJECT_DIR/lib/podcasts.dart"
           cp pubspec.yaml "$PROJECT_DIR/pubspec.yaml"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
