@@ -49,7 +49,12 @@ func TestPostgresChatRepositoryIntegration(t *testing.T){
  if len(inbox)!=1||inbox[0].UnreadCount!=1{t.Fatalf("unexpected recipient inbox: %+v",inbox)}
  messages,err:=store.ListMessages(ctx,second.UserID,conversationID,"",50);if err!=nil{t.Fatal(err)}
  if len(messages)!=1||messages[0].Body!="hello from Efir"{t.Fatalf("unexpected messages: %+v",messages)}
+ var deliveredAt,readAt sql.NullTime
+ if err:=db.QueryRowContext(ctx,`SELECT delivered_at,read_at FROM message_receipts WHERE message_id=$1::uuid AND user_id=$2::uuid`,sent.ID,second.UserID).Scan(&deliveredAt,&readAt);err!=nil{t.Fatal(err)}
+ if !deliveredAt.Valid||readAt.Valid{t.Fatalf("expected delivered but unread receipt: delivered=%v read=%v",deliveredAt,readAt)}
  if err:=store.MarkRead(ctx,second.UserID,conversationID,now.Add(2*time.Second));err!=nil{t.Fatal(err)}
+ if err:=db.QueryRowContext(ctx,`SELECT delivered_at,read_at FROM message_receipts WHERE message_id=$1::uuid AND user_id=$2::uuid`,sent.ID,second.UserID).Scan(&deliveredAt,&readAt);err!=nil{t.Fatal(err)}
+ if !deliveredAt.Valid||!readAt.Valid{t.Fatalf("expected delivered and read receipt: delivered=%v read=%v",deliveredAt,readAt)}
  inbox,err=store.ListChats(ctx,second.UserID);if err!=nil{t.Fatal(err)}
  if inbox[0].UnreadCount!=0{t.Fatalf("unread count after read=%d",inbox[0].UnreadCount)}
  if _,err:=db.ExecContext(ctx,`UPDATE user_privacy_settings SET allow_direct_messages='nobody' WHERE user_id=$1::uuid`,second.UserID);err!=nil{t.Fatal(err)}
