@@ -21,6 +21,7 @@ type chatSummary struct {
  Title string `json:"title,omitempty"`
  OtherUserID string `json:"other_user_id,omitempty"`
  OtherDisplayName string `json:"other_display_name,omitempty"`
+ OtherUsername string `json:"other_username,omitempty"`
  LastMessage string `json:"last_message,omitempty"`
  LastMessageAt string `json:"last_message_at,omitempty"`
  UnreadCount int64 `json:"unread_count"`
@@ -85,12 +86,12 @@ func(s *postgresChatStore)ListChats(ctx context.Context,userID string)([]chatSum
  if s==nil||s.db==nil{return nil,errors.New("chat database unavailable")}
  rows,err:=s.db.QueryContext(ctx,`
  SELECT c.id::text,c.conversation_type,COALESCE(c.title,''),
- COALESCE(other.user_id::text,''),COALESCE(other.display_name,''),
+ COALESCE(other.user_id::text,''),COALESCE(other.display_name,''),COALESCE(other.username,''),
  COALESCE(last.body,''),COALESCE(last.created_at::text,''),
  (SELECT count(*) FROM message_receipts mr JOIN messages um ON um.id=mr.message_id WHERE mr.user_id=$1::uuid AND mr.read_at IS NULL AND um.conversation_id=c.id)
  FROM conversation_members mine JOIN conversations c ON c.id=mine.conversation_id
  LEFT JOIN LATERAL (
-  SELECT u.id AS user_id,u.display_name FROM conversation_members cm JOIN users u ON u.id=cm.user_id
+  SELECT u.id AS user_id,u.display_name,p.username FROM conversation_members cm JOIN users u ON u.id=cm.user_id JOIN user_profiles p ON p.user_id=u.id
   WHERE cm.conversation_id=c.id AND cm.user_id<>$1::uuid ORDER BY cm.joined_at LIMIT 1
  ) other ON true
  LEFT JOIN LATERAL (
@@ -102,7 +103,7 @@ func(s *postgresChatStore)ListChats(ctx context.Context,userID string)([]chatSum
  `,userID)
  if err!=nil{return nil,err};defer rows.Close()
  items:=make([]chatSummary,0)
- for rows.Next(){var v chatSummary;var lastAt sql.NullString;if err:=rows.Scan(&v.ID,&v.Type,&v.Title,&v.OtherUserID,&v.OtherDisplayName,&v.LastMessage,&lastAt,&v.UnreadCount);err!=nil{return nil,err};if lastAt.Valid{v.LastMessageAt=lastAt.String};items=append(items,v)}
+ for rows.Next(){var v chatSummary;var lastAt sql.NullString;if err:=rows.Scan(&v.ID,&v.Type,&v.Title,&v.OtherUserID,&v.OtherDisplayName,&v.OtherUsername,&v.LastMessage,&lastAt,&v.UnreadCount);err!=nil{return nil,err};if lastAt.Valid{v.LastMessageAt=lastAt.String};items=append(items,v)}
  return items,rows.Err()
 }
 func(s *postgresChatStore)ListMessages(ctx context.Context,userID,conversationID,before string,limit int)([]chatMessage,error){
