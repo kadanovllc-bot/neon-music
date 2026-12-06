@@ -180,6 +180,71 @@ func (s *postgresSessionStore) RotateRefreshToken(
 	}, nil
 }
 
+type activeSessionInfo struct {
+	ID        string    `json:"id"`
+	Device    string    `json:"device_label"`
+	CreatedAt time.Time `json:"created_at"`
+	LastUsed  time.Time `json:"last_used_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Current   bool      `json:"current"`
+}
+
+// ListActiveSessions returns only unrevoked, unexpired sessions owned by the user.
+func (s *postgresSessionStore) ListActiveSessions(ctx context.Context, userID, currentSessionID string, now time.Time) ([]activeSessionInfo, error) {
+	if s == nil || s.db == nil {
+		return nil, errSessionDatabaseUnavailable
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id::text, COALESCE(device_label, ''), created_at,
+		       COALESCE(last_used_at, created_at), expires_at
+		FROM user_sessions
+		WHERE user_id = $1::uuid AND revoked_at IS NULL AND expires_at > $2
+		ORDER BY last_used_at DESC NULLS LAST, created_at DESC
+		LIMIT 100
+	`, userID, now)
+	if err != nil {
+		return nil, fmt.Errorf("list active sessions: %w", err)
+	}
+	defer rows.Close()
+	result := make([]activeSessionInfo, 0)
+	for rows.Next() {
+		var item activeSessionInfo
+		if err := rows.Scan(&item.ID, &item.Device, &item.CreatedAt, &item.LastUsed, &item.ExpiresAt); err != nil {
+			return nil, fmt.Errorf("scan active session: %w", err)
+		}
+		item.Current = item.ID == currentSessionID
+		result = append(result, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate active sessions: %w", err)
+	}
+	return result, nil
+}
+
+// RevokeAllSessions invalidates every active device session for an account.
+func (s *postgresSessionStore) RevokeAllSessions(ctx context.Context, userID, reason string, now time.Time) (int64, error) {
+	if s == nil || s.db == nil {
+		return 0, errSessionDatabaseUnavailable
+	}
+	switch reason {
+	case "security_reset", "password_changed", "admin_action":
+	default:
+		return 0, errRefreshSessionInvalid
+	}
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE user_sessions SET revoked_at = $2, revocation_reason = $3
+		WHERE user_id = $1::uuid AND revoked_at IS NULL
+	`, userID, now, reason)
+	if err != nil {
+		return 0, fmt.Errorf("revoke all sessions: %w", err)
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("count revoked sessions: %w", err)
+	}
+	return count, nil
+}
+
 // IsSessionActive confirms that a signed access token still belongs to a
 // non-revoked, non-expired server-side session.
 func (s *postgresSessionStore) IsSessionActive(ctx context.Context, userID, sessionID string, now time.Time) (bool, error) {
