@@ -1529,6 +1529,7 @@ class _ChatPageState2 extends State<ChatPage> {
   final input = TextEditingController();
   Timer? _draftTimer;
   Timer? _messageRefreshTimer;
+  StreamSubscription<Map<String,dynamic>>? _chatEventSubscription;
   bool _refreshingRemoteMessages=false;
   final Map<int, String> reactions = {};
   String? replyTo;
@@ -1546,6 +1547,13 @@ class _ChatPageState2 extends State<ChatPage> {
     _loadSettings();
     if(widget.onRefreshRemote!=null){
       _messageRefreshTimer=Timer.periodic(const Duration(seconds:5),(_)=>unawaited(_refreshRemoteMessages()));
+      if(widget.conversationId!=null && EfirAuthService.instance.isSignedIn){
+        _chatEventSubscription=EfirAuthService.instance.chatEvents().listen((event){
+          if(event['type']=='chat.message' && event['conversation_id']==widget.conversationId){
+            unawaited(_refreshRemoteMessages());
+          }
+        },onError:(Object error){debugPrint('Эфир live chat stream: $error');});
+      }
     }
   }
 
@@ -1598,6 +1606,7 @@ class _ChatPageState2 extends State<ChatPage> {
   void dispose() {
     _draftTimer?.cancel();
     _messageRefreshTimer?.cancel();
+    unawaited(_chatEventSubscription?.cancel());
     unawaited(_persistDraft());
     input.removeListener(_scheduleDraftSave);
     input.dispose();
