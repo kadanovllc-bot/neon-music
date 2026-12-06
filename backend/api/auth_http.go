@@ -56,6 +56,8 @@ func (a *authHTTP) routes(mux *http.ServeMux) {
 		mux.Handle("GET /v1/chats/{id}/messages", protected(http.HandlerFunc(a.listChatMessages)))
 		mux.Handle("POST /v1/chats/{id}/messages", a.limiter.middleware("chat-send", 60, time.Minute, a.writeError, protected(http.HandlerFunc(a.sendChatMessage))))
 		mux.Handle("POST /v1/chats/{id}/read", protected(http.HandlerFunc(a.markChatRead)))
+		mux.Handle("PUT /v1/chats/{id}/messages/{messageId}/reactions", a.limiter.middleware("chat-reaction", 120, time.Minute, a.writeError, protected(http.HandlerFunc(a.setChatReaction))))
+		mux.Handle("DELETE /v1/chats/{id}/messages/{messageId}/reactions", a.limiter.middleware("chat-reaction", 120, time.Minute, a.writeError, protected(http.HandlerFunc(a.setChatReaction))))
 	}
 	if a.profiles != nil {
 		mux.Handle("GET /v1/me/profile", protected(http.HandlerFunc(a.getProfile)))
@@ -451,5 +453,28 @@ func (a *authHTTP) createGroupChat(w http.ResponseWriter,r *http.Request){
  case errors.Is(err,errChatBlocked):a.writeError(w,r,http.StatusForbidden,"group_member_blocked")
  case err!=nil:a.writeError(w,r,http.StatusInternalServerError,"internal_error")
  default:writeJSON(w,http.StatusCreated,map[string]string{"conversation_id":id})
+ }
+}
+
+func (a *authHTTP) setChatReaction(w http.ResponseWriter,r *http.Request) {
+ claims,ok:=accessClaimsFromContext(r.Context())
+ if !ok { a.writeError(w,r,http.StatusUnauthorized,"unauthorized"); return }
+ conversationID,messageID:=r.PathValue("id"),r.PathValue("messageId")
+ if !isUUIDString(conversationID)||!isUUIDString(messageID) { a.writeError(w,r,http.StatusBadRequest,"invalid_message"); return }
+ var input struct { Reaction string `json:"reaction"` }
+ if r.Method==http.MethodPut && !decodeStrictJSON(w,r,&input,1<<10) { a.writeError(w,r,http.StatusBadRequest,"invalid_request"); return }
+ if r.Method==http.MethodPut && !validChatReaction(input.Reaction) { a.writeError(w,r,http.StatusBadRequest,"invalid_reaction"); return }
+ enabled:=r.Method==http.MethodPut
+ reaction:=input.Reaction
+ if !enabled { reaction=strings.TrimSpace(r.URL.Query().Get("reaction")) }
+ if !validChatReaction(reaction) { a.writeError(w,r,http.StatusBadRequest,"invalid_reaction"); return }
+ err:=a.chats.SetReaction(r.Context(),claims.Subject,conversationID,messageID,reaction,enabled)
+ switch {
+ case errors.Is(err,errChatInvalid): a.writeError(w,r,http.StatusBadRequest,"invalid_reaction")
+ case errors.Is(err,errChatNotFound): a.writeError(w,r,http.StatusNotFound,"message_not_found")
+ case err!=nil: a.writeError(w,r,http.StatusInternalServerError,"internal_error")
+ default:
+  status:="removed"; if enabled { status="added" }
+  writeJSON(w,http.StatusOK,map[string]string{"status":status,"reaction":reaction})
  }
 }
