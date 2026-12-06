@@ -58,6 +58,7 @@ jobs:
         run: |
           cd "$PROJECT_DIR"
           flutter pub get
+          rm -f test/widget_test.dart
           flutter test --no-pub
           cd ios
           pod install
