@@ -13,7 +13,7 @@ func(f *fakeChatStore)CreateDirect(context.Context,string,string)(string,error){
 func(f *fakeChatStore)CreateGroup(_ context.Context,_ string,title string,members []string)(string,error){f.groupTitle=title;f.groupMembers=members;return f.groupID,f.groupErr}
 func(f *fakeChatStore)ListChats(context.Context,string)([]chatSummary,error){return f.items,nil}
 func(f *fakeChatStore)ListMessages(context.Context,string,string,string,int)([]chatMessage,error){return f.messages,nil}
-func(f *fakeChatStore)SendMessage(_ context.Context,user,chat,client,body string,now time.Time)(chatMessage,error){if f.sendErr!=nil{return chatMessage{},f.sendErr};return chatMessage{ID:"message-1",ConversationID:chat,SenderID:user,Body:body,Kind:"text",ClientMessageID:client,CreatedAt:now.Format(time.RFC3339Nano)},nil}
+func(f *fakeChatStore)SendMessage(_ context.Context,user,chat,client,body,reply string,now time.Time)(chatMessage,error){if f.sendErr!=nil{return chatMessage{},f.sendErr};return chatMessage{ID:"message-1",ConversationID:chat,SenderID:user,Body:body,Kind:"text",ClientMessageID:client,CreatedAt:now.Format(time.RFC3339Nano)},nil}
 func(f *fakeChatStore)MarkRead(context.Context,string,string,time.Time)error{return f.markErr}
 func chatRequestContext(r *http.Request)*http.Request{return profileRequestContext(r)}
 func TestChatUUIDValidation(t *testing.T){
