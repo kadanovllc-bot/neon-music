@@ -40,8 +40,7 @@ func(s *postgresDeviceStore)RegisterDevice(ctx context.Context,userID string,inp
  if len(input.DeviceLabel)>120||len(input.AppVersion)>40||len(input.PushToken)>4096||len(input.PushProvider)>30{return userDevice{},errDeviceInvalid}
  if input.PushToken!="" {
   validProvider := (input.Platform=="android" && (input.PushProvider=="hms" || input.PushProvider=="fcm")) ||
-   (input.Platform=="ios" && input.PushProvider=="apns") ||
-   (input.Platform=="web" && input.PushProvider=="webpush")
+   (input.Platform=="ios" && input.PushProvider=="apns")
   if !validProvider { return userDevice{},errDeviceInvalid }
  }
  if input.PushToken==""&&input.PushProvider!=""{return userDevice{},errDeviceInvalid}
