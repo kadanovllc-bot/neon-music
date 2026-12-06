@@ -19,7 +19,7 @@ import (
 type pushTokenStore interface{PushTokensForUser(context.Context,string)(map[string][]string,error);RevokePushToken(context.Context,string,string)error}
 func(s *postgresDeviceStore)PushTokensForUser(ctx context.Context,userID string)(map[string][]string,error){
  if s==nil||s.db==nil{return nil,errors.New("device database unavailable")}
- rows,err:=s.db.QueryContext(ctx,`SELECT push_provider,push_token FROM user_devices WHERE user_id=$1::uuid AND push_token IS NOT NULL AND revoked_at IS NULL AND push_provider IN ('hms','fcm','apns','webpush') ORDER BY last_seen_at DESC LIMIT 80`,userID)
+ rows,err:=s.db.QueryContext(ctx,`SELECT push_provider,push_token FROM user_devices WHERE user_id=$1::uuid AND push_token IS NOT NULL AND revoked_at IS NULL AND push_provider IN ('hms','fcm','apns') ORDER BY last_seen_at DESC LIMIT 80`,userID)
  if err!=nil{return nil,err};defer rows.Close()
  tokens:=make(map[string][]string)
  for rows.Next(){var provider,token string;if err:=rows.Scan(&provider,&token);err!=nil{return nil,err};provider=strings.TrimSpace(provider);token=strings.TrimSpace(token);if provider!=""&&token!=""{tokens[provider]=append(tokens[provider],token)}}
@@ -42,7 +42,7 @@ func(r pushSenderRegistry)SendToUser(ctx context.Context,tokens map[string][]str
   providerTokens:=tokens[provider]
   // HMS supports efficient multi-token batches. FCM/APNs return token-specific
   // errors, so send individually to isolate and revoke expired registrations.
-  if provider=="hms"||provider=="webpush" {
+  if provider=="hms" {
    if err:=r[provider].Send(ctx,providerTokens,title,body);err!=nil{deliveryErrors=append(deliveryErrors,fmt.Errorf("%s push delivery failed: %w",provider,err))}
    continue
   }
