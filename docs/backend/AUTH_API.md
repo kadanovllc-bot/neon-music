@@ -19,7 +19,7 @@ Status: initial HTTP authentication routes and PostgreSQL repositories are imple
 | POST | /v1/auth/register | Create account and profile in one transaction |
 | POST | /v1/auth/login | Verify password and issue token pair |
 | POST | /v1/auth/refresh | Rotate refresh token exactly once |
-| POST | /v1/auth/logout | Revoke current session |
+| POST | /v1/auth/logout | Revoke current session |\n| POST | /v1/auth/logout-all | Revoke every active session |\n| GET | /v1/me/sessions | List active device sessions |\n| DELETE | /v1/me/sessions/{id} | Revoke selected device session |
 | POST | /v1/auth/logout-all | Revoke all active user sessions |
 | GET | /v1/me | Return current user's profile |
 | PATCH | /v1/me/profile | Update current user's profile |
@@ -92,3 +92,10 @@ The PostgreSQL account repository supports password login: it normalizes email, 
 - Protected preference routes now use the same bearer authentication middleware.
 
 Configure DATABASE_URL and ACCESS_TOKEN_SECRET in the deployment environment. ACCESS_TOKEN_SECRET must be a cryptographically random secret of at least 32 bytes. Never commit it, return it to clients, or reuse a database password as the signing key. Without it, the service stays in health-only/auth-disabled mode. Access tokens live 15 minutes; refresh tokens live 30 days and are stored only as SHA-256 digests. The current HTTP handlers enforce bounded JSON bodies and reject unknown/trailing JSON fields. Rate limiting and abuse controls must be added before public production exposure.
+
+
+## Device sessions and request throttling
+
+Authenticated users can list up to 100 active sessions, including device label, creation time, last activity, expiry, and an indicator for the current session. A user can revoke another session by ID; the current session cannot be deleted through that endpoint. POST /v1/auth/logout-all revokes all active sessions, including the current one, with the security_reset reason.
+
+The HTTP server applies per-process fixed-window limits using the remote peer IP (not untrusted X-Forwarded-For): registration 3 requests/hour, login 5 requests/minute, and refresh 30 requests/minute. Rejected requests receive HTTP 429 and Retry-After. This is a protective baseline, not a distributed limiter: before horizontally scaling or public launch, move counters to shared Redis or an equivalent atomic store and configure trusted-proxy IP handling.
