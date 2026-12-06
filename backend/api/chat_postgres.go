@@ -117,6 +117,8 @@ func(s *postgresChatStore)ListMessages(ctx context.Context,userID,conversationID
  if s==nil||s.db==nil{return nil,errors.New("chat database unavailable")}
  var member bool
  if err:=s.db.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1::uuid AND user_id=$2::uuid)`,conversationID,userID).Scan(&member);err!=nil{return nil,err};if !member{return nil,errChatNotFound}
+ // A successful history fetch confirms delivery to the recipient.
+ if _,err:=s.db.ExecContext(ctx,`UPDATE message_receipts mr SET delivered_at=COALESCE(mr.delivered_at,now()) FROM messages m WHERE mr.message_id=m.id AND mr.user_id=$1::uuid AND m.conversation_id=$2::uuid AND m.sender_id<>$1::uuid AND m.deleted_at IS NULL AND mr.delivered_at IS NULL`,userID,conversationID);err!=nil{return nil,err}
  if limit<1||limit>100{limit=50}
  query:=`SELECT id::text,conversation_id::text,sender_id::text,body,message_kind,COALESCE(client_message_id,''),COALESCE(reply_to_message_id::text,''),created_at::text FROM messages WHERE conversation_id=$1::uuid AND deleted_at IS NULL`
  args:=[]any{conversationID}
