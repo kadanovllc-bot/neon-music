@@ -99,3 +99,16 @@ Configure DATABASE_URL and ACCESS_TOKEN_SECRET in the deployment environment. AC
 Authenticated users can list up to 100 active sessions, including device label, creation time, last activity, expiry, and an indicator for the current session. A user can revoke another session by ID; the current session cannot be deleted through that endpoint. POST /v1/auth/logout-all revokes all active sessions, including the current one, with the security_reset reason.
 
 The HTTP server applies per-process fixed-window limits using the remote peer IP (not untrusted X-Forwarded-For): registration 3 requests/hour, login 5 requests/minute, and refresh 30 requests/minute. Rejected requests receive HTTP 429 and Retry-After. This is a protective baseline, not a distributed limiter: before horizontally scaling or public launch, move counters to shared Redis or an equivalent atomic store and configure trusted-proxy IP handling.
+
+
+## Messenger API
+
+Authenticated chat endpoints:
+
+- `POST /v1/chats/direct` with `{ "recipient": "username-or-user-uuid" }` opens or reuses a direct conversation. Username lookup is limited to public, searchable profiles; recipient message privacy and user blocks are enforced.
+- `GET /v1/chats` returns the signed-in user's inbox, last message and unread count.
+- `GET /v1/chats/{id}/messages?limit=50&before=<RFC3339 timestamp>` returns cursor-bounded history; the caller must be a conversation member.
+- `POST /v1/chats/{id}/messages` accepts `client_message_id` and `body`. Repeated identical submissions are idempotent; reusing the ID with a different body returns `409`.
+- `POST /v1/chats/{id}/read` updates the read receipts for incoming messages.
+
+This first delivery slice supports text in direct conversations. Group creation, attachments/media uploads, WebSocket live delivery, push notifications, typing/presence and background delivery workers remain separate implementation steps.
