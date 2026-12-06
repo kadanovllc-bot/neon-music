@@ -111,7 +111,7 @@ Authenticated chat endpoints:
 - `POST /v1/chats/{id}/messages` accepts `client_message_id` and `body`. Repeated identical submissions are idempotent; reusing the ID with a different body returns `409`.
 - `POST /v1/chats/{id}/read` updates the read receipts for incoming messages.
 
-This first delivery slice supports text in direct conversations. Group creation, attachments/media uploads, WebSocket live delivery, push notifications, typing/presence and background delivery workers remain separate implementation steps.
+This first delivery slice supports text in direct conversations. Group creation, attachments/media uploads, WebSocket live delivery, and typing/presence remain separate implementation steps. The durable notification outbox and Huawei Push Kit worker are implemented; live push delivery requires valid server credentials and registered HMS device tokens.
 
 
 ## Device registration
@@ -120,7 +120,7 @@ This first delivery slice supports text in direct conversations. Group creation,
 - `GET /v1/me/devices` lists active devices without exposing push tokens.
 - `DELETE /v1/me/devices/{id}` revokes the caller's device and clears its stored push token.
 
-Token storage and device revocation are implemented; actual provider delivery workers and HMS/FCM credentials are not yet configured.
+Token storage and device revocation are implemented. The Huawei provider worker is available but remains disabled until its three server credentials are configured and a device has registered an HMS token.
 
 
 ## Durable background notification queue
