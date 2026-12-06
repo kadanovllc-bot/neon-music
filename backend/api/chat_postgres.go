@@ -1,0 +1,134 @@
+package main
+
+import (
+ "context"
+ "database/sql"
+ "errors"
+ "fmt"
+ "time"
+)
+
+var (
+ errChatNotFound = errors.New("chat not found")
+ errChatBlocked = errors.New("chat blocked")
+ errChatInvalid = errors.New("chat request invalid")
+ errChatIdempotencyConflict = errors.New("message idempotency conflict")
+)
+type chatSummary struct {
+ ID string \`json:"id"\`
+ Type string \`json:"type"\`
+ Title string \`json:"title,omitempty"\`
+ OtherUserID string \`json:"other_user_id,omitempty"\`
+ OtherDisplayName string \`json:"other_display_name,omitempty"\`
+ LastMessage string \`json:"last_message,omitempty"\`
+ LastMessageAt string \`json:"last_message_at,omitempty"\`
+ UnreadCount int64 \`json:"unread_count"\`
+}
+type chatMessage struct {
+ ID string \`json:"id"\`
+ ConversationID string \`json:"conversation_id"\`
+ SenderID string \`json:"sender_id"\`
+ Body string \`json:"body"\`
+ Kind string \`json:"kind"\`
+ ClientMessageID string \`json:"client_message_id,omitempty"\`
+ ReplyToMessageID string \`json:"reply_to_message_id,omitempty"\`
+ CreatedAt string \`json:"created_at"\`
+}
+type postgresChatStore struct{db *sql.DB}
+func newPostgresChatStore(db *sql.DB)*postgresChatStore{return &postgresChatStore{db:db}}
+
+func(s *postgresChatStore)CreateDirect(ctx context.Context,userID,recipientID string)(string,error){
+ if s==nil||s.db==nil{return "",errors.New("chat database unavailable")}
+ if userID==recipientID||recipientID==""{return "",errChatInvalid}
+ tx,err:=s.db.BeginTx(ctx,nil);if err!=nil{return "",err};defer func(){_=tx.Rollback()}()
+ rows,err:=tx.QueryContext(ctx,\`SELECT id::text,status FROM users WHERE id IN ($1::uuid,$2::uuid) ORDER BY id FOR UPDATE\`,userID,recipientID)
+ if err!=nil{return "",err};found:=0;active:=true
+ for rows.Next(){var id,status string;if err:=rows.Scan(&id,&status);err!=nil{rows.Close();return "",err};found++;if status!="active"{active=false}}
+ if err:=rows.Err();err!=nil{rows.Close();return "",err};rows.Close()
+ if found!=2||!active{return "",errChatNotFound}
+ var blocked bool
+ if err:=tx.QueryRowContext(ctx,\`SELECT EXISTS(SELECT 1 FROM user_blocks WHERE (blocker_user_id=$1::uuid AND blocked_user_id=$2::uuid) OR (blocker_user_id=$2::uuid AND blocked_user_id=$1::uuid))\`,userID,recipientID).Scan(&blocked);err!=nil{return "",err}
+ if blocked{return "",errChatBlocked}
+ var conversationID string
+ err=tx.QueryRowContext(ctx,\`
+ SELECT c.id::text FROM conversations c
+ JOIN conversation_members a ON a.conversation_id=c.id AND a.user_id=$1::uuid
+ JOIN conversation_members b ON b.conversation_id=c.id AND b.user_id=$2::uuid
+ WHERE c.conversation_type='direct'
+ AND (SELECT count(*) FROM conversation_members cm WHERE cm.conversation_id=c.id)=2
+ ORDER BY c.created_at LIMIT 1
+ \`,userID,recipientID).Scan(&conversationID)
+ if err!=nil&&!errors.Is(err,sql.ErrNoRows){return "",err}
+ if errors.Is(err,sql.ErrNoRows){
+  if err=tx.QueryRowContext(ctx,\`INSERT INTO conversations(conversation_type,created_by) VALUES('direct',$1::uuid) RETURNING id::text\`,userID).Scan(&conversationID);err!=nil{return "",err}
+  if _,err=tx.ExecContext(ctx,\`INSERT INTO conversation_members(conversation_id,user_id,role) VALUES($1::uuid,$2::uuid,'owner'),($1::uuid,$3::uuid,'member')\`,conversationID,userID,recipientID);err!=nil{return "",err}
+ }
+ if err=tx.Commit();err!=nil{return "",err};return conversationID,nil
+}
+func(s *postgresChatStore)ListChats(ctx context.Context,userID string)([]chatSummary,error){
+ if s==nil||s.db==nil{return nil,errors.New("chat database unavailable")}
+ rows,err:=s.db.QueryContext(ctx,\`
+ SELECT c.id::text,c.conversation_type,COALESCE(c.title,''),
+ COALESCE(other.user_id::text,''),COALESCE(other.display_name,''),
+ COALESCE(last.body,''),COALESCE(last.created_at::text,''),
+ (SELECT count(*) FROM message_receipts mr JOIN messages um ON um.id=mr.message_id WHERE mr.user_id=$1::uuid AND mr.read_at IS NULL AND um.conversation_id=c.id)
+ FROM conversation_members mine JOIN conversations c ON c.id=mine.conversation_id
+ LEFT JOIN LATERAL (
+  SELECT u.id AS user_id,u.display_name FROM conversation_members cm JOIN users u ON u.id=cm.user_id
+  WHERE cm.conversation_id=c.id AND cm.user_id<>$1::uuid ORDER BY cm.joined_at LIMIT 1
+ ) other ON true
+ LEFT JOIN LATERAL (
+  SELECT m.body,m.created_at FROM messages m WHERE m.conversation_id=c.id AND m.deleted_at IS NULL ORDER BY m.created_at DESC,m.id DESC LIMIT 1
+ ) last ON true
+ WHERE mine.user_id=$1::uuid AND mine.is_archived=false
+ ORDER BY mine.is_pinned DESC,COALESCE(last.created_at,c.created_at) DESC
+ LIMIT 200
+ \`,userID)
+ if err!=nil{return nil,err};defer rows.Close()
+ items:=make([]chatSummary,0)
+ for rows.Next(){var v chatSummary;var lastAt sql.NullString;if err:=rows.Scan(&v.ID,&v.Type,&v.Title,&v.OtherUserID,&v.OtherDisplayName,&v.LastMessage,&lastAt,&v.UnreadCount);err!=nil{return nil,err};if lastAt.Valid{v.LastMessageAt=lastAt.String};items=append(items,v)}
+ return items,rows.Err()
+}
+func(s *postgresChatStore)ListMessages(ctx context.Context,userID,conversationID,before string,limit int)([]chatMessage,error){
+ if s==nil||s.db==nil{return nil,errors.New("chat database unavailable")}
+ var member bool
+ if err:=s.db.QueryRowContext(ctx,\`SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1::uuid AND user_id=$2::uuid)\`,conversationID,userID).Scan(&member);err!=nil{return nil,err};if !member{return nil,errChatNotFound}
+ if limit<1||limit>100{limit=50}
+ query:=\`SELECT id::text,conversation_id::text,sender_id::text,body,message_kind,COALESCE(client_message_id,''),COALESCE(reply_to_message_id::text,''),created_at::text FROM messages WHERE conversation_id=$1::uuid AND deleted_at IS NULL\`
+ args:=[]any{conversationID}
+ if before!=""{args=append(args,before);query+=fmt.Sprintf(" AND created_at < $%d::timestamptz",len(args))}
+ args=append(args,limit);query+=fmt.Sprintf(" ORDER BY created_at DESC,id DESC LIMIT $%d",len(args))
+ rows,err:=s.db.QueryContext(ctx,query,args...);if err!=nil{return nil,err};defer rows.Close()
+ items:=make([]chatMessage,0)
+ for rows.Next(){var v chatMessage;if err:=rows.Scan(&v.ID,&v.ConversationID,&v.SenderID,&v.Body,&v.Kind,&v.ClientMessageID,&v.ReplyToMessageID,&v.CreatedAt);err!=nil{return nil,err};items=append(items,v)}
+ return items,rows.Err()
+}
+func(s *postgresChatStore)SendMessage(ctx context.Context,userID,conversationID,clientID,body string,now time.Time)(chatMessage,error){
+ if s==nil||s.db==nil{return chatMessage{},errors.New("chat database unavailable")}
+ if len(body)==0||len(body)>10000||len(clientID)==0||len(clientID)>100{return chatMessage{},errChatInvalid}
+ tx,err:=s.db.BeginTx(ctx,nil);if err!=nil{return chatMessage{},err};defer func(){_=tx.Rollback()}()
+ var member bool
+ if err=tx.QueryRowContext(ctx,\`SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1::uuid AND user_id=$2::uuid)\`,conversationID,userID).Scan(&member);err!=nil{return chatMessage{},err};if !member{return chatMessage{},errChatNotFound}
+ var msg chatMessage
+ err=tx.QueryRowContext(ctx,\`
+ INSERT INTO messages(conversation_id,sender_id,body,message_kind,client_message_id,created_at)
+ VALUES($1::uuid,$2::uuid,$3,'text',$4,$5)
+ ON CONFLICT(sender_id,client_message_id) WHERE client_message_id IS NOT NULL DO NOTHING
+ RETURNING id::text,conversation_id::text,sender_id::text,body,message_kind,client_message_id,created_at::text
+ \`,conversationID,userID,body,clientID,now).Scan(&msg.ID,&msg.ConversationID,&msg.SenderID,&msg.Body,&msg.Kind,&msg.ClientMessageID,&msg.CreatedAt)
+ if errors.Is(err,sql.ErrNoRows){
+  err=tx.QueryRowContext(ctx,\`SELECT id::text,conversation_id::text,sender_id::text,body,message_kind,client_message_id,created_at::text FROM messages WHERE sender_id=$1::uuid AND client_message_id=$2\`,userID,clientID).Scan(&msg.ID,&msg.ConversationID,&msg.SenderID,&msg.Body,&msg.Kind,&msg.ClientMessageID,&msg.CreatedAt)
+  if err!=nil{return chatMessage{},err};if msg.ConversationID!=conversationID||msg.Body!=body{return chatMessage{},errChatIdempotencyConflict}
+ }else if err!=nil{return chatMessage{},err}else{
+  _,err=tx.ExecContext(ctx,\`INSERT INTO message_receipts(message_id,user_id) SELECT $1::uuid,cm.user_id FROM conversation_members cm WHERE cm.conversation_id=$2::uuid AND cm.user_id<>$3::uuid ON CONFLICT DO NOTHING\`,msg.ID,conversationID,userID)
+  if err!=nil{return chatMessage{},err}
+ }
+ if err=tx.Commit();err!=nil{return chatMessage{},err};return msg,nil
+}
+func(s *postgresChatStore)MarkRead(ctx context.Context,userID,conversationID string,now time.Time)error{
+ if s==nil||s.db==nil{return errors.New("chat database unavailable")}
+ result,err:=s.db.ExecContext(ctx,\`UPDATE conversation_members SET last_read_at=$3 WHERE conversation_id=$1::uuid AND user_id=$2::uuid\`,conversationID,userID,now)
+ if err!=nil{return err};n,err:=result.RowsAffected();if err!=nil{return err};if n==0{return errChatNotFound}
+ _,err=s.db.ExecContext(ctx,\`UPDATE message_receipts mr SET delivered_at=COALESCE(mr.delivered_at,$3),read_at=COALESCE(mr.read_at,$3) FROM messages m WHERE mr.message_id=m.id AND mr.user_id=$2::uuid AND m.conversation_id=$1::uuid AND m.sender_id<>$2::uuid\`,conversationID,userID,now)
+ return err
+}
