@@ -61,6 +61,10 @@ func TestPostgresAccountStoreRequiresDatabase(t *testing.T) {
 	if !errors.Is(err, errAccountDatabaseUnavailable) {
 		t.Fatalf("Register error = %v", err)
 	}
+	_, err = store.Authenticate(context.Background(), "user@example.com", "a sufficiently long password", "test", time.Unix(1_800_000_000, 0))
+	if !errors.Is(err, errAccountDatabaseUnavailable) {
+		t.Fatalf("Authenticate error = %v", err)
+	}
 }
 
 func TestAccountWriteErrorHidesUniqueConflict(t *testing.T) {
