@@ -70,4 +70,4 @@ HMS is one Android delivery adapter, not the app-wide notification system. The A
 
 The Flutter authentication client now registers the native platform correctly (Android, iOS, or desktop). The backend rejects mismatched combinations such as an iOS device submitting an FCM token. A user can keep multiple active devices and tokens.
 
-Implementation status must remain explicit: provider-aware storage and dispatch are in place; HMS has a sender. FCM/APNs senders and native FCM/APNs token acquisition are still separate tasks and are not represented as working merely because the database accepts those provider labels.
+Implementation status must remain explicit: provider-aware storage and dispatch are in place; HMS, FCM HTTP v1 and APNs token-auth server senders are implemented. Native token acquisition callbacks and provider-specific app entitlements/configuration remain separate tasks; accepting a token in the database does not prove that the device can receive notifications.
