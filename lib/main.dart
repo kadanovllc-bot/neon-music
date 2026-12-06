@@ -1120,7 +1120,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
       content:SizedBox(width:double.maxFinite,child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:nameController,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(hintText:'Название группы',hintStyle:TextStyle(color:muted,fontSize:10))),
         const SizedBox(height:10),Align(alignment:Alignment.centerLeft,child:Text('Добавить участников',style:TextStyle(color:muted,fontSize:10,fontWeight:FontWeight.w700))),
-        SizedBox(height:220,child:ListView(children:chats.keys.map((person)=>CheckboxListTile(dense:true,contentPadding:EdgeInsets.zero,activeColor:teal,value:selected.contains(person),title:Text(person,style:TextStyle(color:ink,fontSize:10)),onChanged:(v)=>refresh((){if(v==true)selected.add(person);else selected.remove(person);}))).toList())),
+        SizedBox(height:220,child:ListView(children:chats.keys.where((person)=>!EfirAuthService.instance.isSignedIn||!EfirAuthService.isConfigured||remoteUserIds.containsKey(person)).map((person)=>CheckboxListTile(dense:true,contentPadding:EdgeInsets.zero,activeColor:teal,value:selected.contains(person),title:Text(person,style:TextStyle(color:ink,fontSize:10)),onChanged:(v)=>refresh((){if(v==true)selected.add(person);else selected.remove(person);}))).toList())),
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:Text('Отмена',style:TextStyle(color:muted))),TextButton(onPressed:()=>Navigator.pop(dialog,{'name':nameController.text.trim(),'members':selected.toList()}),child:Text('Создать',style:TextStyle(color:teal)))],
     )));
