@@ -17,6 +17,13 @@ import 'podcasts.dart';
 import 'music_catalog.dart';
 
 final GlobalKey<NavigatorState> efirNavigatorKey = GlobalKey<NavigatorState>();
+/// Conversation ID received from a push/deep-link entry point.
+final ValueNotifier<String?> efirPendingNotificationChat = ValueNotifier<String?>(null);
+void openEfirChatFromNotification(String conversationId) {
+ final id=conversationId.trim();
+ if(id.isEmpty)return;
+ efirPendingNotificationChat.value=id;
+}
 
 Color bg=Color(0xFFD8DADB), surface=Color(0xFFF0F2F3), tile=Color(0xFFE8ECEE);
 Color ink=Color(0xFF203643), muted=Color(0xFF788991), teal=Color(0xFF5B858B), line=Color(0xFFD0D6D9);
@@ -192,16 +199,22 @@ class _EfirHomeState extends State<EfirHome>{
  Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
  @override void initState(){
   super.initState();
+  efirPendingNotificationChat.addListener(_onPendingNotificationChat);
   _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null){current=i;_schedulePlaybackSave();if(mounted)setState((){});}});
   _positionSubscription=audio.positionStream.listen((_)=>_schedulePlaybackSave());
   unawaited(_restoreLibrary());
  }
  @override void dispose(){
+  efirPendingNotificationChat.removeListener(_onPendingNotificationChat);
   _persistTimer?.cancel();
   unawaited(_persistPlaybackState());
   _indexSubscription?.cancel();_positionSubscription?.cancel();
   // Keep the process-wide player alive for background playback.
   super.dispose();
+ }
+ void _onPendingNotificationChat(){
+  if(efirPendingNotificationChat.value==null)return;
+  if(mounted)setState(()=>tab=3);
  }
  Future<void> _restoreLibrary() async {
   try {
@@ -821,10 +834,27 @@ class _ChatsPageState extends State<ChatsPage> {
   final remoteChatIds=<String,String>{};
   final groupMembers=<String,List<String>>{};
 
+  bool _openingNotificationChat=false;
   @override
   void initState() {
     super.initState();
-    _loadChats().then((_)=>_loadRemoteChats());
+    efirPendingNotificationChat.addListener(_consumePendingNotificationChat);
+    _loadChats().then((_)=>_loadRemoteChats()).then((_)=>_consumePendingNotificationChat());
+  }
+
+  Future<void> _consumePendingNotificationChat() async {
+    final id=efirPendingNotificationChat.value;
+    if(id==null||id.isEmpty||_openingNotificationChat||!mounted)return;
+    final match=remoteChatIds.entries.where((entry)=>entry.value==id).toList();
+    if(match.isEmpty)return;
+    _openingNotificationChat=true;
+    try {
+      efirPendingNotificationChat.value=null;
+      await openChat(match.first.key);
+    } catch(e) {
+      debugPrint('Эфир notification chat navigation: $e');
+      if(efirPendingNotificationChat.value==null)efirPendingNotificationChat.value=id;
+    } finally { _openingNotificationChat=false; }
   }
 
   Future<void> _loadRemoteChats() async {
@@ -842,6 +872,7 @@ class _ChatsPageState extends State<ChatsPage> {
         }
       });
       await _saveChats();
+      await _consumePendingNotificationChat();
     } catch (e) { debugPrint('Эфир remote chats: $e'); }
   }
 
@@ -885,6 +916,7 @@ class _ChatsPageState extends State<ChatsPage> {
 
   @override
   void dispose() {
+    efirPendingNotificationChat.removeListener(_consumePendingNotificationChat);
     searchController.dispose();
     super.dispose();
   }
