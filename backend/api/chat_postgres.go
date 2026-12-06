@@ -36,8 +36,8 @@ type chatMessage struct {
 	ClientMessageID  string `json:"client_message_id,omitempty"`
 	ReplyToMessageID string `json:"reply_to_message_id,omitempty"`
 	CreatedAt        string `json:"created_at"`
- DeliveredAt      string `json:"delivered_at,omitempty"`
- ReadAt            string `json:"read_at,omitempty"`
+	DeliveredAt      string `json:"delivered_at,omitempty"`
+	ReadAt           string `json:"read_at,omitempty"`
 }
 type chatStore interface {
 	CreateDirect(context.Context, string, string) (string, error)
