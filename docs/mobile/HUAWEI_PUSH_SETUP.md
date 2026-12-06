@@ -27,9 +27,19 @@ Do not commit the AppGallery Connect file or signing keystore to this public rep
 
 The Go API now supports authenticated device registration, token upsert, listing devices without exposing tokens, and device revocation. Supported provider labels include `hms`, `fcm`, `apns` and `webpush`. The app client exposes methods to register and revoke devices.
 
+## Chat notification deep-link contract
+
+The Flutter app now handles both cold-start and warm app links using this URI format:
+
+`efir://chat/{conversation_id}`
+
+The Android APK workflow registers the `efir` scheme and `chat` host in the generated activity manifest. On receipt, the app queues the conversation ID, switches to the Chats tab, waits for the remote inbox to load, and opens the matching conversation. Unknown IDs are not routed to a different chat.
+
+This is the navigation endpoint only; it does not claim that an HMS notification has been received or opened yet. A device-side HMS notification callback must forward the notification's conversation ID using the same URI contract.
+
 ## Remaining integration
 
-After the owner supplies the matching AppGallery Connect config and confirms the package ID/signing fingerprint, integrate `huawei_push`, obtain the HMS token, register it through `POST /v1/me/devices`, handle foreground/background messages, and route notification taps into the matching chat. Then configure a server-side Huawei OAuth client and Push Kit sender worker; server credentials must remain in secret storage and must never be embedded in the APK.
+After the owner supplies the matching AppGallery Connect config and confirms the package ID/signing fingerprint, integrate `huawei_push`, obtain the HMS token, register it through `POST /v1/me/devices`, and handle foreground/background messages. Configure notification tap actions to open `efir://chat/{conversation_id}`. Then configure a server-side Huawei OAuth client and Push Kit sender worker; server credentials must remain in secret storage and must never be embedded in the APK.
 
 Official references:
 - Huawei Flutter Push Kit integration guide: https://developer.huawei.com/consumer/en/doc/HMS-Plugin-Guides-V1/integrate-plugin-0000001050418527-V1/
