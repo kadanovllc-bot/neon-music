@@ -49,17 +49,17 @@ func(f *fakeNotificationStore)ClaimPending(context.Context,string,int,time.Time)
 func(f *fakeNotificationStore)MarkDelivered(context.Context,string,string,time.Time)error{f.delivered++;return nil}
 func(f *fakeNotificationStore)Retry(_ context.Context,_,_ string,_ time.Time,lastError string,_ int)error{f.retried++;f.retryError=lastError;return nil}
 func(f *fakeNotificationStore)ReleaseExpiredLeases(context.Context,time.Time,time.Duration)(int64,error){return 0,nil}
-type fakePushTokens struct{tokens []string;err error}
-func(f fakePushTokens)PushTokensForUser(context.Context,string)([]string,error){return f.tokens,f.err}
+type fakePushTokens struct{tokens map[string][]string;err error}
+func(f fakePushTokens)PushTokensForUser(context.Context,string)(map[string][]string,error){return f.tokens,f.err}
 type fakePushSender struct{err error;calls int}
 func(f *fakePushSender)Send(context.Context,[]string,string,string)error{f.calls++;return f.err}
 func TestProcessNotificationWithoutTokensCompletesQueueItem(t *testing.T){
  store:=&fakeNotificationStore{};sender:=&fakePushSender{}
- processNotificationJob(context.Background(),store,fakePushTokens{},sender,"worker",notificationJob{ID:"event-1",RecipientUserID:"user-1"})
+ processNotificationJob(context.Background(),store,fakePushTokens{},pushSenderRegistry{"hms":sender},"worker",notificationJob{ID:"event-1",RecipientUserID:"user-1"})
  if store.delivered!=1||store.retried!=0||sender.calls!=0{t.Fatalf("store=%+v sender=%+v",store,sender)}
 }
 func TestProcessNotificationRetriesProviderFailure(t *testing.T){
  store:=&fakeNotificationStore{};sender:=&fakePushSender{err:errors.New("temporary provider failure")}
- processNotificationJob(context.Background(),store,fakePushTokens{tokens:[]string{"hms-token"}},sender,"worker",notificationJob{ID:"event-2",RecipientUserID:"user-2"})
+ processNotificationJob(context.Background(),store,fakePushTokens{tokens:map[string][]string{"hms":{"hms-token"}}},pushSenderRegistry{"hms":sender},"worker",notificationJob{ID:"event-2",RecipientUserID:"user-2"})
  if store.delivered!=0||store.retried!=1||sender.calls!=1||store.retryError==""{t.Fatalf("store=%+v sender=%+v",store,sender)}
 }
