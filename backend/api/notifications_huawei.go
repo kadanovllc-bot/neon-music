@@ -15,17 +15,26 @@ import (
  "time"
 )
 
-type pushTokenStore interface{PushTokensForUser(context.Context,string)([]string,error)}
-func(s *postgresDeviceStore)PushTokensForUser(ctx context.Context,userID string)([]string,error){
+type pushTokenStore interface{PushTokensForUser(context.Context,string)(map[string][]string,error)}
+func(s *postgresDeviceStore)PushTokensForUser(ctx context.Context,userID string)(map[string][]string,error){
  if s==nil||s.db==nil{return nil,errors.New("device database unavailable")}
- rows,err:=s.db.QueryContext(ctx,`SELECT push_token FROM user_devices WHERE user_id=$1::uuid AND platform='android' AND push_provider='hms' AND push_token IS NOT NULL AND revoked_at IS NULL ORDER BY last_seen_at DESC LIMIT 20`,userID)
+ rows,err:=s.db.QueryContext(ctx,`SELECT push_provider,push_token FROM user_devices WHERE user_id=$1::uuid AND push_token IS NOT NULL AND revoked_at IS NULL AND push_provider IN ('hms','fcm','apns','webpush') ORDER BY last_seen_at DESC LIMIT 80`,userID)
  if err!=nil{return nil,err};defer rows.Close()
- tokens:=make([]string,0,4)
- for rows.Next(){var token string;if err:=rows.Scan(&token);err!=nil{return nil,err};if token=strings.TrimSpace(token);token!=""{tokens=append(tokens,token)}}
+ tokens:=make(map[string][]string)
+ for rows.Next(){var provider,token string;if err:=rows.Scan(&provider,&token);err!=nil{return nil,err};provider=strings.TrimSpace(provider);token=strings.TrimSpace(token);if provider!=""&&token!=""{tokens[provider]=append(tokens[provider],token)}}
  return tokens,rows.Err()
 }
 
 type pushSender interface{Send(context.Context,[]string,string,string)error}
+type pushSenderRegistry map[string]pushSender
+func(r pushSenderRegistry)SendToUser(ctx context.Context,tokens map[string][]string,title,body string)error{
+ for provider,providerTokens:=range tokens{
+  sender:=r[provider]
+  if sender==nil{return fmt.Errorf("push provider %s is not configured",provider)}
+  if err:=sender.Send(ctx,providerTokens,title,body);err!=nil{return fmt.Errorf("%s push delivery failed: %w",provider,err)}
+ }
+ return nil
+}
 type huaweiPushConfig struct{AppID,ClientID,ClientSecret string}
 type huaweiPushSender struct{
  config huaweiPushConfig
@@ -82,14 +91,14 @@ func(s *huaweiPushSender)Send(ctx context.Context,tokens []string,title,body str
  return nil
 }
 
-func processNotificationJob(ctx context.Context,store notificationStore,devices pushTokenStore,sender pushSender,workerID string,job notificationJob){
+func processNotificationJob(ctx context.Context,store notificationStore,devices pushTokenStore,senders pushSenderRegistry,workerID string,job notificationJob){
  jobCtx,cancel:=context.WithTimeout(ctx,25*time.Second);defer cancel()
  tokens,err:=devices.PushTokensForUser(jobCtx,job.RecipientUserID)
- if err==nil&&len(tokens)>0{err=sender.Send(jobCtx,tokens,"Эфир","Новое сообщение")}
+ if err==nil&&len(tokens)>0{err=senders.SendToUser(jobCtx,tokens,"Эфир","Новое сообщение")}
  if err==nil{err=store.MarkDelivered(jobCtx,job.ID,workerID,time.Now().UTC())}
  if err!=nil{if retryErr:=store.Retry(jobCtx,job.ID,workerID,time.Now().UTC(),err.Error(),8);retryErr!=nil{slogWarn("notification retry failed",retryErr)}}
 }
-func runNotificationWorker(ctx context.Context,store notificationStore,devices pushTokenStore,sender pushSender,workerID string){
+func runNotificationWorker(ctx context.Context,store notificationStore,devices pushTokenStore,senders pushSenderRegistry,workerID string){
  ticker:=time.NewTicker(2*time.Second);defer ticker.Stop()
  for{
   if _,err:=store.ReleaseExpiredLeases(ctx,time.Now().UTC(),2*time.Minute);err!=nil{slogWarn("notification lease recovery failed",err)}
@@ -102,7 +111,7 @@ func runNotificationWorker(ctx context.Context,store notificationStore,devices p
     if ctx.Err()!=nil{select{case <-semaphore:default:};break}
     current:=job
     workers.Add(1)
-    go func(){defer workers.Done();defer func(){<-semaphore}();processNotificationJob(ctx,store,devices,sender,workerID,current)}()
+    go func(){defer workers.Done();defer func(){<-semaphore}();processNotificationJob(ctx,store,devices,senders,workerID,current)}()
    }
    workers.Wait()
   }
