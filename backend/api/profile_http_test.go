@@ -30,7 +30,7 @@ func TestProfileGetReturnsAuthenticatedProfile(t *testing.T){
 func TestProfilePutValidatesAndUpdates(t *testing.T){
  store:=&fakeProfileStore{}
  auth:=&authHTTP{profiles:store}
- body:=strings.NewReader(\`{"username":"New_User","display_name":"New name","bio":"About me","website_url":"https://example.com","profile_visibility":"members","searchable_by_username":true}\`)
+ body:=strings.NewReader(`{"username":"New_User","display_name":"New name","bio":"About me","website_url":"https://example.com","profile_visibility":"members","searchable_by_username":true}`)
  req:=profileRequestContext(httptest.NewRequest(http.MethodPut,"/v1/me/profile",body))
  res:=httptest.NewRecorder();auth.putProfile(res,req)
  if res.Code!=http.StatusOK{t.Fatalf("status=%d body=%s",res.Code,res.Body.String())}
@@ -38,13 +38,13 @@ func TestProfilePutValidatesAndUpdates(t *testing.T){
 }
 func TestProfilePutRejectsUnknownFields(t *testing.T){
  auth:=&authHTTP{profiles:&fakeProfileStore{}}
- req:=profileRequestContext(httptest.NewRequest(http.MethodPut,"/v1/me/profile",strings.NewReader(\`{"username":"efir_user","display_name":"Name","is_admin":true}\`)))
+ req:=profileRequestContext(httptest.NewRequest(http.MethodPut,"/v1/me/profile",strings.NewReader(`{"username":"efir_user","display_name":"Name","is_admin":true}`)))
  res:=httptest.NewRecorder();auth.putProfile(res,req)
  if res.Code!=http.StatusBadRequest{t.Fatalf("status=%d body=%s",res.Code,res.Body.String())}
 }
 func TestProfilePutMapsUsernameConflict(t *testing.T){
  auth:=&authHTTP{profiles:&fakeProfileStore{putErr:errAccountConflict}}
- req:=profileRequestContext(httptest.NewRequest(http.MethodPut,"/v1/me/profile",strings.NewReader(\`{"username":"efir_user","display_name":"Name","profile_visibility":"public"}\`)))
+ req:=profileRequestContext(httptest.NewRequest(http.MethodPut,"/v1/me/profile",strings.NewReader(`{"username":"efir_user","display_name":"Name","profile_visibility":"public"}`)))
  res:=httptest.NewRecorder();auth.putProfile(res,req)
  if res.Code!=http.StatusConflict{t.Fatalf("status=%d body=%s",res.Code,res.Body.String())}
 }
@@ -56,7 +56,7 @@ func TestProfileGetMapsMissingProfile(t *testing.T){
 }
 func TestProfilePutMapsInvalidProfile(t *testing.T){
  auth:=&authHTTP{profiles:&fakeProfileStore{putErr:errProfileInvalid}}
- req:=profileRequestContext(httptest.NewRequest(http.MethodPut,"/v1/me/profile",strings.NewReader(\`{"username":"x","display_name":"Name","profile_visibility":"public"}\`)))
+ req:=profileRequestContext(httptest.NewRequest(http.MethodPut,"/v1/me/profile",strings.NewReader(`{"username":"x","display_name":"Name","profile_visibility":"public"}`)))
  res:=httptest.NewRecorder();auth.putProfile(res,req)
  if res.Code!=http.StatusBadRequest{t.Fatalf("status=%d",res.Code)}
 }
