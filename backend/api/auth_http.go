@@ -381,7 +381,12 @@ func (a *authHTTP) putProfile(w http.ResponseWriter, r *http.Request) {
 		a.writeError(w, r, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	updated, err := a.profiles.UpdateProfile(r.Context(), claims.Subject, userProfile{Username: input.Username, DisplayName: input.DisplayName, Bio: input.Bio, WebsiteURL: input.WebsiteURL, ProfileVisibility: input.ProfileVisibility, SearchableByUsername: input.SearchableByUsername}, time.Now().UTC())
+	normalized, validationErr := validateProfileInput(profileInput{Username: input.Username, DisplayName: input.DisplayName, Bio: input.Bio, WebsiteURL: input.WebsiteURL})
+	if validationErr != nil {
+		a.writeError(w, r, http.StatusBadRequest, "invalid_profile")
+		return
+	}
+	updated, err := a.profiles.UpdateProfile(r.Context(), claims.Subject, userProfile{Username: normalized.Username, DisplayName: normalized.DisplayName, Bio: normalized.Bio, WebsiteURL: normalized.WebsiteURL, ProfileVisibility: input.ProfileVisibility, SearchableByUsername: input.SearchableByUsername}, time.Now().UTC())
 	switch {
 	case errors.Is(err, errProfileInvalid):
 		a.writeError(w, r, http.StatusBadRequest, "invalid_profile")
