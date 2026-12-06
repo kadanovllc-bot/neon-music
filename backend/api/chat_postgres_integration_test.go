@@ -53,7 +53,7 @@ func TestPostgresChatRepositoryIntegration(t *testing.T) {
 	if err != nil || membersOnlyID != conversationID {
 		t.Fatalf("existing conversation should remain available to members: id=%s err=%v", membersOnlyID, err)
 	}
-	sent, err := store.SendMessage(ctx, first.UserID, conversationID, "client-"+suffix, "hello from Efir", now)
+	sent, err := store.SendMessage(ctx, first.UserID, conversationID, "client-"+suffix, "hello from Efir", "", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestPostgresChatRepositoryIntegration(t *testing.T) {
 		t.Fatalf("expected reaction removal, got %d remaining", reactionCount)
 	}
 
-	duplicate, err := store.SendMessage(ctx, first.UserID, conversationID, "client-"+suffix, "hello from Efir", now.Add(time.Second))
+	duplicate, err := store.SendMessage(ctx, first.UserID, conversationID, "client-"+suffix, "hello from Efir", "", now.Add(time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestPostgresChatRepositoryIntegration(t *testing.T) {
 	if !foundJob {
 		t.Fatalf("notification outbox did not lease message %s", sent.ID)
 	}
-	if _, err := store.SendMessage(ctx, first.UserID, conversationID, "client-"+suffix, "different payload", now); !errors.Is(err, errChatIdempotencyConflict) {
+	if _, err := store.SendMessage(ctx, first.UserID, conversationID, "client-"+suffix, "different payload", "", now); !errors.Is(err, errChatIdempotencyConflict) {
 		t.Fatalf("idempotency conflict error=%v", err)
 	}
 	inbox, err := store.ListChats(ctx, second.UserID)
@@ -162,7 +162,7 @@ func TestPostgresChatRepositoryIntegration(t *testing.T) {
 	if _, err := store.CreateDirect(ctx, first.UserID, second.UserID); !errors.Is(err, errChatBlocked) {
 		t.Fatalf("nobody policy direct creation error=%v", err)
 	}
-	if _, err := store.SendMessage(ctx, first.UserID, conversationID, "nobody-"+suffix, "privacy blocked", now); !errors.Is(err, errChatBlocked) {
+	if _, err := store.SendMessage(ctx, first.UserID, conversationID, "nobody-"+suffix, "privacy blocked", "", now); !errors.Is(err, errChatBlocked) {
 		t.Fatalf("nobody policy send error=%v", err)
 	}
 	if _, err := db.ExecContext(ctx, `UPDATE user_privacy_settings SET allow_direct_messages='everyone' WHERE user_id=$1::uuid`, second.UserID); err != nil {
@@ -175,7 +175,7 @@ func TestPostgresChatRepositoryIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	groupMessage, err := store.SendMessage(ctx, first.UserID, groupID, "group-client-"+suffix, "Привет группе", now.Add(3*time.Second))
+	groupMessage, err := store.SendMessage(ctx, first.UserID, groupID, "group-client-"+suffix, "Привет группе", "", now.Add(3*time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestPostgresChatRepositoryIntegration(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `INSERT INTO user_blocks(blocker_user_id,blocked_user_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING`, first.UserID, second.UserID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SendMessage(ctx, first.UserID, conversationID, "blocked-"+suffix, "blocked message", now); !errors.Is(err, errChatBlocked) {
+	if _, err := store.SendMessage(ctx, first.UserID, conversationID, "blocked-"+suffix, "blocked message", "", now); !errors.Is(err, errChatBlocked) {
 		t.Fatalf("blocked send error=%v", err)
 	}
 }
