@@ -34,7 +34,8 @@ double wallpaperDim=0.28;
 double interfaceTextScale=1.0;
 double cardCornerRadius=12.0;
 Timer? efirSleepTimer;
-String catalogHeroTitle='Лучшая музыка\nдля тебя';
+String catalogHeroTitle='Лучшая музыка
+для тебя';
 bool showCatalogGenres=true, showCatalogPlaylists=true, showCatalogLocalMusic=true;
 const String efirRemoteConfigUrl='https://raw.githubusercontent.com/kadanovllc-bot/neon-music/main/config/efir_remote_config.json';
 String efirSleepLabel='Выключен';
@@ -588,7 +589,8 @@ class _ShortsPageState extends State<ShortsPage>{
  VideoPlayerController? _video;
  Timer? _seekTimer;
  static const images=['assets/mountain_cover.jpg','assets/deep_vibes.jpg','assets/chill_morning.jpg'];
- static const captions=['В каждом мгновении\nсвоя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
+ static const captions=['В каждом мгновении
+своя музыка ♫','Открой новые ощущения','Музыка для твоего дня'];
  int get _count=>images.length+videoPaths.length;
  bool get _isVideo=>index>=images.length;
  String get _caption=>_isVideo?'Моё видео':captions[index];
@@ -794,7 +796,8 @@ class _ShortsPageState extends State<ShortsPage>{
   input.dispose();
  }
  Future<void> _share() async {
-  await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: ${_caption.replaceAll('\n',' ')}'));
+  await Clipboard.setData(ClipboardData(text:'Эфир — Shorts: ${_caption.replaceAll('
+',' ')}'));
   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Текст публикации скопирован')));
  }
  void _save(){
@@ -1513,7 +1516,8 @@ class ChatPage extends StatefulWidget {
   final VoidCallback? onChanged;
   final String? conversationId;
   final Map<int,String> remoteMessageIds;
-  final Future<List<String>> Function()? onRefreshRemote;\n  final Future<void> Function(int,String)? onEditRemote;
+  final Future<List<String>> Function()? onRefreshRemote;
+  final Future<void> Function(int,String)? onEditRemote;
   final Future<void> Function(int)? onDeleteRemote;
   const ChatPage({super.key, required this.name, required this.messages, required this.onSend, this.onChanged, this.conversationId, this.remoteMessageIds=const {},this.onRefreshRemote,this.onEditRemote,this.onDeleteRemote});
   @override
@@ -1522,7 +1526,9 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState2 extends State<ChatPage> {
   final input = TextEditingController();
-  Timer? _draftTimer;\n  Timer? _messageRefreshTimer;\n  bool _refreshingRemoteMessages=false;
+  Timer? _draftTimer;
+  Timer? _messageRefreshTimer;
+  bool _refreshingRemoteMessages=false;
   final Map<int, String> reactions = {};
   String? replyTo;
   int? pinnedIndex;
@@ -1643,8 +1649,11 @@ class _ChatPageState2 extends State<ChatPage> {
 
   Future<void> _exportChat() async {
     try {
-      final transcript=widget.messages.asMap().entries.map((e)=>'${e.key+1}. ${e.value}').join('\n');
-      await Share.share('Переписка: ${widget.name}\n\n$transcript',subject:'Экспорт чата — ${widget.name}');
+      final transcript=widget.messages.asMap().entries.map((e)=>'${e.key+1}. ${e.value}').join('
+');
+      await Share.share('Переписка: ${widget.name}
+
+$transcript',subject:'Экспорт чата — ${widget.name}');
     } catch(e) {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось экспортировать переписку.')));
       debugPrint('Chat export: $e');
@@ -1710,7 +1719,8 @@ class _ChatPageState2 extends State<ChatPage> {
   void _send() {
     final value = input.text.trim();
     if (value.isEmpty) return;
-    widget.onSend('Вы: ' + (replyTo == null ? value : '↪ Ответ на: ' + replyTo! + '\n' + value));
+    widget.onSend('Вы: ' + (replyTo == null ? value : '↪ Ответ на: ' + replyTo! + '
+' + value));
     _draftTimer?.cancel();
     input.clear();
     unawaited(SharedPreferences.getInstance().then((prefs)=>prefs.remove(_draftKey)));
@@ -1724,7 +1734,8 @@ class _ChatPageState2 extends State<ChatPage> {
       if (result == null || result.files.isEmpty) return;
       final file = result.files.single;
       final size = file.size > 0 ? ' · ' + (file.size / 1024).toStringAsFixed(0) + ' КБ' : '';
-      final path = file.path == null ? '' : '\n' + file.path!;
+      final path = file.path == null ? '' : '
+' + file.path!;
       widget.onSend('Вы: 📎 ' + file.name + size + path);
       _changed();
     } catch (e) {
@@ -1767,7 +1778,8 @@ class _ChatPageState2 extends State<ChatPage> {
       context: context, backgroundColor: surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
       builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Padding(padding: const EdgeInsets.all(14), child: Text(message.split('\n').first, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600))),
+        Padding(padding: const EdgeInsets.all(14), child: Text(message.split('
+').first, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600))),
         _actionTile(sheet, 'reply', Icons.reply_rounded, 'Ответить'),
         _actionTile(sheet, 'copy', Icons.copy_rounded, 'Копировать'),
         _actionTile(sheet, 'edit', Icons.edit_outlined, 'Изменить'),
@@ -1779,7 +1791,8 @@ class _ChatPageState2 extends State<ChatPage> {
     );
     if (!mounted || action == null) return;
     switch (action) {
-      case 'reply': setState(() => replyTo = message.split('\n').last); break;
+      case 'reply': setState(() => replyTo = message.split('
+').last); break;
       case 'copy':
         await Clipboard.setData(ClipboardData(text: message));
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Текст скопирован')));
@@ -1897,8 +1910,10 @@ class _ChatPageState2 extends State<ChatPage> {
         actions: selectedMessages.isNotEmpty ? [
           Center(child:Text(selectedMessages.length.toString(),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700))),
           IconButton(tooltip:'Выбрать все',onPressed:()=>setState(()=>selectedMessages.addAll(List.generate(widget.messages.length,(i)=>i))),icon:Icon(Icons.select_all,color:teal)),
-          IconButton(tooltip:'Копировать выбранное',onPressed:()async{final ids=selectedMessages.toList()..sort();await Clipboard.setData(ClipboardData(text:ids.map((i)=>widget.messages[i]).join('\n')));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Выбранные сообщения скопированы')));},icon:Icon(Icons.copy,color:teal)),
-          IconButton(tooltip:'Переслать выбранное',onPressed:(){final ids=selectedMessages.toList()..sort();Share.share(ids.map((i)=>widget.messages[i]).join('\n'));},icon:Icon(Icons.forward,color:teal)),
+          IconButton(tooltip:'Копировать выбранное',onPressed:()async{final ids=selectedMessages.toList()..sort();await Clipboard.setData(ClipboardData(text:ids.map((i)=>widget.messages[i]).join('
+')));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Выбранные сообщения скопированы')));},icon:Icon(Icons.copy,color:teal)),
+          IconButton(tooltip:'Переслать выбранное',onPressed:(){final ids=selectedMessages.toList()..sort();Share.share(ids.map((i)=>widget.messages[i]).join('
+'));},icon:Icon(Icons.forward,color:teal)),
           IconButton(tooltip:'Удалить выбранное',onPressed:_deleteSelectedMessages,icon:Icon(Icons.delete_outline,color:Colors.redAccent)),
           IconButton(tooltip:'Отменить выделение',onPressed:()=>setState(()=>selectedMessages.clear()),icon:Icon(Icons.close,color:muted)),
         ] : [
@@ -2311,10 +2326,12 @@ class EfirEditorPage extends StatefulWidget {
 }
 class _EfirEditorPageState extends State<EfirEditorPage>{
  final titleController=TextEditingController();
- @override void initState(){super.initState();titleController.text=catalogHeroTitle.replaceAll('\n',' ');}
+ @override void initState(){super.initState();titleController.text=catalogHeroTitle.replaceAll('
+',' ');}
  @override void dispose(){titleController.dispose();super.dispose();}
  Future<void> save() async {
-  catalogHeroTitle=titleController.text.trim().isEmpty?'Лучшая музыка\nдля тебя':titleController.text.trim();
+  catalogHeroTitle=titleController.text.trim().isEmpty?'Лучшая музыка
+для тебя':titleController.text.trim();
   await saveEditorConfig();
   themeRevision.value++;
   if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Изменения сохранены на устройстве')));
