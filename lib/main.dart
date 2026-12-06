@@ -1081,7 +1081,11 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
           remoteMessageIds.clear();
           for(var i=0;i<latest.length;i++){remoteMessageIds[i]=latest[i].id;}
           await EfirAuthService.instance.markChatRead(conversationId);
-          final visible=latest.map((m)=>m.senderId==currentUser?'Вы: ${m.body}':m.body).toList();
+          final visible=latest.map((m){
+            if(m.senderId!=currentUser)return m.body;
+            final receipt=m.readAt.isNotEmpty?' ✓✓ Прочитано':m.deliveredAt.isNotEmpty?' ✓✓':' ✓';
+            return 'Вы: ${m.body}$receipt';
+          }).toList();
           // Keep locally queued outgoing messages visible until the server accepts them.
           final prefs=await SharedPreferences.getInstance();
           final raw=prefs.getString('efir_pending_messages_v1');
