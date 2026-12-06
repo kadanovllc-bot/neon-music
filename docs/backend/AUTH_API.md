@@ -126,3 +126,8 @@ Token storage and device revocation are implemented; actual provider delivery wo
 ## Durable background notification queue
 
 Accepted direct messages now enqueue one `notification_outbox` event per eligible recipient in the same PostgreSQL transaction as the message and delivery receipt. Muted chats and users with messages disabled are excluded. The outbox is durable and idempotent; a provider worker must still claim, deliver, retry and mark events after HMS Push Kit credentials are configured.
+
+
+### Huawei delivery worker configuration
+
+The API process starts its background outbox worker only when `EFIR_HMS_APP_ID`, `EFIR_HMS_CLIENT_ID` and `EFIR_HMS_CLIENT_SECRET` are all set in the server environment. The worker fetches active HMS tokens from `user_devices`, sends a privacy-preserving generic notification, and retries transient failures. Without credentials it remains disabled; queued events remain durable. Credentials must be configured in the backend secret manager, never in the mobile app.
