@@ -186,7 +186,22 @@ func (s *fcmPushSender) Send(ctx context.Context, tokens []string, title, body s
 			return readErr
 		}
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
-			return fmt.Errorf("FCM send returned HTTP %d: %s", res.StatusCode, strings.TrimSpace(string(response)))
+			var providerError struct {
+				Error struct {
+					Status string `json:"status"`
+					Details []struct { ErrorCode string `json:"errorCode"` } `json:"details"`
+				} `json:"error"`
+			}
+			_ = json.Unmarshal(response, &providerError)
+			if providerError.Error.Status == "NOT_FOUND" || res.StatusCode == http.StatusNotFound {
+				return &pushTokenInvalidError{Provider: "fcm", Token: token}
+			}
+			for _, detail := range providerError.Error.Details {
+				if detail.ErrorCode == "UNREGISTERED" {
+					return &pushTokenInvalidError{Provider: "fcm", Token: token}
+				}
+			}
+			return fmt.Errorf("FCM send returned HTTP %d", res.StatusCode)
 		}
 	}
 	return nil
@@ -314,7 +329,12 @@ func (s *apnsPushSender) Send(ctx context.Context, tokens []string, title, body 
 			return readErr
 		}
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
-			return fmt.Errorf("APNs send returned HTTP %d: %s", res.StatusCode, strings.TrimSpace(string(response)))
+			var providerError struct { Reason string `json:"reason"` }
+			_ = json.Unmarshal(response, &providerError)
+			if res.StatusCode == http.StatusGone || providerError.Reason == "Unregistered" || providerError.Reason == "BadDeviceToken" {
+				return &pushTokenInvalidError{Provider: "apns", Token: deviceToken}
+			}
+			return fmt.Errorf("APNs send returned HTTP %d", res.StatusCode)
 		}
 	}
 	return nil
