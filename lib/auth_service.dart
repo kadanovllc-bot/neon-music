@@ -126,6 +126,25 @@ class EfirAuthService {
  Future<Map<String,dynamic>> registerCurrentDevice({String? pushToken,String? pushProvider})async{
   return _request('POST','/v1/me/devices',{'platform':_platformName,'device_label':_deviceLabel,'app_version':'1.2.9+12',if(pushToken!=null)'push_token':pushToken,if(pushProvider!=null)'push_provider':pushProvider});
  }
+ Future<Map<String,dynamic>> registerPushToken({required String token,required String provider})async{
+  if(!isSignedIn)throw const EfirAuthException('Войдите в аккаунт, чтобы включить уведомления.');
+  final value=token.trim();
+  final channel=provider.trim().toLowerCase();
+  if(value.isEmpty)throw const EfirAuthException('Сервис уведомлений не вернул токен устройства.');
+  final supported=Platform.isAndroid
+   ? channel=='fcm'||channel=='hms'
+   : Platform.isIOS&&channel=='apns';
+  if(!supported)throw const EfirAuthException('Этот канал уведомлений не поддерживается на данном устройстве.');
+  return registerCurrentDevice(pushToken:value,pushProvider:channel);
+ }
+ static Map<String,dynamic>? decodeChatEventData(List<String> dataLines){
+  if(dataLines.isEmpty)return null;
+  try{
+   final decoded=jsonDecode(dataLines.join('\n'));
+   if(decoded is Map<String,dynamic>)return decoded;
+  }catch(_){/* Ignore malformed SSE payloads. */}
+  return null;
+ }
  Future<List<Map<String,dynamic>>> listDevices()async{
   final data=await _request('GET','/v1/me/devices',null);
   return ((data['devices'] as List?)??[]).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
@@ -193,9 +212,9 @@ class EfirAuthService {
     await for(final line in response.transform(utf8.decoder).transform(const LineSplitter())){
      if(line.isEmpty){
       if(dataLines.isNotEmpty){
-       final payload=dataLines.join('\\n');
+       final decoded=decodeChatEventData(dataLines);
        dataLines=[];
-       try{
+       if(decoded!=null)yield decoded;
         final decoded=jsonDecode(payload);
         if(decoded is Map<String,dynamic>)yield decoded;
        }catch(_){/* Ignore malformed event and keep stream alive. */}
