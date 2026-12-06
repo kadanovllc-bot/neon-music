@@ -18,6 +18,7 @@ var (
 	errAccountDatabaseUnavailable = errors.New("account database unavailable")
 	errAccountRegistrationInvalid = errors.New("account registration is invalid")
 	errAccountConflict             = errors.New("account email or username is already registered")
+	errInvalidCredentials          = errors.New("invalid email or password")
 	usernamePattern                = regexp.MustCompile(`^[a-z0-9_]{3,32}$`)
 )
 
@@ -139,6 +140,53 @@ func (s *postgresAccountStore) Register(
 			RefreshToken: refreshToken, ExpiresAt: expiresAt,
 		},
 	}, nil
+}
+
+// Authenticate verifies an active password identity and creates a fresh
+// device session. Public callers receive one generic error for unknown,
+// blocked, or incorrectly authenticated accounts.
+func (s *postgresAccountStore) Authenticate(
+	ctx context.Context, email, password, deviceLabel string, now time.Time,
+) (registeredAccount, error) {
+	if s == nil || s.db == nil {
+		return registeredAccount{}, errAccountDatabaseUnavailable
+	}
+	email = strings.ToLower(strings.TrimSpace(email))
+	deviceLabel = strings.TrimSpace(deviceLabel)
+	parsedEmail, parseErr := mail.ParseAddress(email)
+	if parseErr != nil || parsedEmail.Address != email ||
+		len(email) > 320 || len(password) < 12 || len(password) > 1024 ||
+		len(deviceLabel) > 120 {
+		return registeredAccount{}, errInvalidCredentials
+	}
+
+	var userID, status, passwordHash, algorithm string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT u.id::text, u.status, a.password_hash, a.password_hash_algorithm
+		FROM users u
+		JOIN auth_identities a ON a.user_id = u.id
+		WHERE lower(u.email) = $1 AND a.provider = 'password'
+		LIMIT 1
+	`, email).Scan(&userID, &status, &passwordHash, &algorithm)
+	if errors.Is(err, sql.ErrNoRows) {
+		return registeredAccount{}, errInvalidCredentials
+	}
+	if err != nil {
+		return registeredAccount{}, fmt.Errorf("load password identity: %w", err)
+	}
+	if status != "active" || algorithm != "argon2id" {
+		return registeredAccount{}, errInvalidCredentials
+	}
+	valid, err := verifyPasswordHash(password, passwordHash)
+	if err != nil || !valid {
+		return registeredAccount{}, errInvalidCredentials
+	}
+
+	session, err := newPostgresSessionStore(s.db).CreateSession(ctx, userID, deviceLabel, now)
+	if err != nil {
+		return registeredAccount{}, fmt.Errorf("create login session: %w", err)
+	}
+	return registeredAccount{UserID: userID, Session: session}, nil
 }
 
 func normalizeAccountRegistration(input accountRegistration) (accountRegistration, error) {
