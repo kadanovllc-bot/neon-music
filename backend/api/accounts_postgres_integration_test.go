@@ -86,6 +86,35 @@ func TestPostgresAccountRegistrationIntegration(t *testing.T) {
 			privacyCount, notificationCount, preferenceCount)
 	}
 
+
+	// Login accepts normalized email casing and issues a distinct session.
+	loggedIn, err := store.Authenticate(ctx, "  EFIR-"+suffix+"@EXAMPLE.TEST ", input.Password, "Second device", now.Add(time.Minute))
+	if err != nil {
+		t.Fatalf("Authenticate valid credentials: %v", err)
+	}
+	if loggedIn.UserID != created.UserID || loggedIn.Session.SessionID == created.Session.SessionID ||
+		loggedIn.Session.RefreshToken == "" || loggedIn.Session.FamilyID == "" {
+		t.Fatalf("login did not issue a separate session: %#v", loggedIn)
+	}
+	for _, attempt := range []struct {
+		email, password string
+	}{
+		{input.Email, "incorrect password value"},
+		{"missing-" + suffix + "@example.test", input.Password},
+	} {
+		_, loginErr := store.Authenticate(ctx, attempt.email, attempt.password, "CI", now.Add(2*time.Minute))
+		if !errors.Is(loginErr, errInvalidCredentials) {
+			t.Fatalf("Authenticate(%q) error = %v, want generic invalid credentials", attempt.email, loginErr)
+		}
+	}
+	var activeSessions int
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM user_sessions WHERE user_id = $1::uuid AND revoked_at IS NULL", created.UserID).Scan(&activeSessions); err != nil {
+		t.Fatalf("count login sessions: %v", err)
+	}
+	if activeSessions != 2 {
+		t.Fatalf("active sessions = %d, want registration + login sessions", activeSessions)
+	}
+
 	// A profile-name conflict occurs after the users and auth rows have been
 	// inserted. The transaction must roll all of them back.
 	duplicate := input
