@@ -51,6 +51,7 @@ func (a *authHTTP) routes(mux *http.ServeMux) {
 	}
 	if a.chats != nil {
 		mux.Handle("POST /v1/chats/direct", a.limiter.middleware("chat-create", 20, time.Minute, a.writeError, protected(http.HandlerFunc(a.createDirectChat))))
+		mux.Handle("POST /v1/chats/groups", a.limiter.middleware("group-create", 10, time.Minute, a.writeError, protected(http.HandlerFunc(a.createGroupChat))))
 		mux.Handle("GET /v1/chats", protected(http.HandlerFunc(a.listChats)))
 		mux.Handle("GET /v1/chats/{id}/messages", protected(http.HandlerFunc(a.listChatMessages)))
 		mux.Handle("POST /v1/chats/{id}/messages", a.limiter.middleware("chat-send", 60, time.Minute, a.writeError, protected(http.HandlerFunc(a.sendChatMessage))))
@@ -435,4 +436,20 @@ func (a *authHTTP) revokeDevice(w http.ResponseWriter,r *http.Request){
  if errors.Is(err,errDeviceNotFound){a.writeError(w,r,http.StatusNotFound,"device_not_found");return}
  if err!=nil{a.writeError(w,r,http.StatusInternalServerError,"internal_error");return}
  writeJSON(w,http.StatusOK,map[string]string{"status":"device_revoked"})
+}
+
+func (a *authHTTP) createGroupChat(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ var input struct{Title string `json:"title"`;Members []string `json:"members"`}
+ if !decodeStrictJSON(w,r,&input,16<<10){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
+ input.Title=strings.TrimSpace(input.Title)
+ if input.Title==""||len(input.Title)>120||len(input.Members)<1||len(input.Members)>99{a.writeError(w,r,http.StatusBadRequest,"invalid_group");return}
+ id,err:=a.chats.CreateGroup(r.Context(),claims.Subject,input.Title,input.Members)
+ switch{
+ case errors.Is(err,errChatInvalid):a.writeError(w,r,http.StatusBadRequest,"invalid_group")
+ case errors.Is(err,errChatNotFound):a.writeError(w,r,http.StatusNotFound,"member_not_found")
+ case errors.Is(err,errChatBlocked):a.writeError(w,r,http.StatusForbidden,"group_member_blocked")
+ case err!=nil:a.writeError(w,r,http.StatusInternalServerError,"internal_error")
+ default:writeJSON(w,http.StatusCreated,map[string]string{"conversation_id":id})
+ }
 }
