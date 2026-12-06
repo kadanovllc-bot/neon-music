@@ -43,6 +43,7 @@ type chatStore interface {
  ListMessages(context.Context,string,string,string,int)([]chatMessage,error)
  SendMessage(context.Context,string,string,string,string,string,time.Time)(chatMessage,error)
  MarkRead(context.Context,string,string,time.Time)error
+ SetReaction(context.Context,string,string,string,string,bool)error
 }
 type postgresChatStore struct{db *sql.DB}
 func newPostgresChatStore(db *sql.DB)*postgresChatStore{return &postgresChatStore{db:db}}
@@ -210,4 +211,33 @@ func (s *postgresChatStore) CreateGroup(ctx context.Context, creatorID, title st
  }
  if err=tx.Commit();err!=nil{return "",err}
  return conversationID,nil
+}
+
+func validChatReaction(value string) bool {
+ switch value {
+ case "👍","❤️","😂","😮","😢","👏","🔥":
+  return true
+ default:
+  return false
+ }
+}
+
+func (s *postgresChatStore) SetReaction(ctx context.Context,userID,conversationID,messageID,reaction string,enabled bool) error {
+ if s==nil||s.db==nil{return errors.New("chat database unavailable")}
+ if !isUUIDString(conversationID)||!isUUIDString(messageID)||!validChatReaction(reaction){return errChatInvalid}
+ var member bool
+ err:=s.db.QueryRowContext(ctx,`SELECT EXISTS(
+  SELECT 1 FROM conversation_members cm
+  JOIN messages m ON m.conversation_id=cm.conversation_id
+  WHERE cm.conversation_id=$1::uuid AND cm.user_id=$2::uuid AND m.id=$3::uuid AND m.deleted_at IS NULL
+ )`,conversationID,userID,messageID).Scan(&member)
+ if err!=nil{return err}
+ if !member{return errChatNotFound}
+ if enabled {
+  _,err=s.db.ExecContext(ctx,`INSERT INTO message_reactions(message_id,user_id,reaction)
+   VALUES($1::uuid,$2::uuid,$3) ON CONFLICT(message_id,user_id,reaction) DO NOTHING`,messageID,userID,reaction)
+ } else {
+  _,err=s.db.ExecContext(ctx,`DELETE FROM message_reactions WHERE message_id=$1::uuid AND user_id=$2::uuid AND reaction=$3`,messageID,userID,reaction)
+ }
+ return err
 }
