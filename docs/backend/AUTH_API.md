@@ -1,6 +1,6 @@
 # Efir authentication API contract
 
-Status: initial HTTP authentication routes and PostgreSQL repositories are implemented. Production readiness still requires rate limiting, deployment secrets, live PostgreSQL CI coverage for all routes, and end-to-end Flutter integration.
+Status: initial HTTP authentication routes, PostgreSQL repositories, per-process request throttling, and device-session management are implemented. Production readiness still requires distributed rate limiting, deployment secrets, complete live PostgreSQL CI coverage, and end-to-end Flutter integration.
 
 ## Baseline rules
 
@@ -12,7 +12,7 @@ Status: initial HTTP authentication routes and PostgreSQL repositories are imple
 - Hash passwords with Argon2id using parameters benchmarked on the target server. Existing bcrypt hashes may be supported during migration; record the algorithm in auth_identities.password_hash_algorithm.
 - Never log passwords, access tokens, refresh tokens, or push tokens.
 
-## Planned endpoints
+## Endpoint contract
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -91,7 +91,7 @@ The PostgreSQL account repository supports password login: it normalizes email, 
 - POST /v1/auth/logout: requires a bearer access token and revokes that token's session.
 - Protected preference routes now use the same bearer authentication middleware.
 
-Configure DATABASE_URL and ACCESS_TOKEN_SECRET in the deployment environment. ACCESS_TOKEN_SECRET must be a cryptographically random secret of at least 32 bytes. Never commit it, return it to clients, or reuse a database password as the signing key. Without it, the service stays in health-only/auth-disabled mode. Access tokens live 15 minutes; refresh tokens live 30 days and are stored only as SHA-256 digests. The current HTTP handlers enforce bounded JSON bodies and reject unknown/trailing JSON fields. Rate limiting and abuse controls must be added before public production exposure.
+Configure DATABASE_URL and ACCESS_TOKEN_SECRET in the deployment environment. ACCESS_TOKEN_SECRET must be a cryptographically random secret of at least 32 bytes. Never commit it, return it to clients, or reuse a database password as the signing key. Without it, the service stays in health-only/auth-disabled mode. Access tokens live 15 minutes; refresh tokens live 30 days and are stored only as SHA-256 digests. The current HTTP handlers enforce bounded JSON bodies and reject unknown/trailing JSON fields. The current per-process rate limiter is a baseline; distributed rate limiting and abuse controls are required before public production exposure.
 
 
 ## Device sessions and request throttling
