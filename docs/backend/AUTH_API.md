@@ -68,3 +68,10 @@ Expected status codes: 400 invalid request; 401 missing or invalid authenticatio
 ## Readiness boundary
 
 This document and migration define the contract and data model only. Registration, login, email or phone verification, token signing, rate limiting, PostgreSQL integration, and the Flutter client must be implemented and tested separately before accounts can be described as operational.
+
+
+## Implemented foundation (not yet live authentication)
+
+The Go API now contains an Argon2id password-hash helper and verification tests. The current policy uses a 16-byte random salt, 64 MiB memory, 3 iterations, parallelism 2, and a 32-byte derived key. Encoded hashes carry their algorithm parameters. Verification rejects malformed hashes and parameters outside the configured policy before allocating Argon2 memory.
+
+This helper is not yet called by registration or login routes. No authentication endpoint is exposed, no access-token signing key is configured, and no refresh-token lifecycle is active. The next implementation step is a transactional PostgreSQL account/session repository plus signed short-lived access tokens and one-time refresh rotation. Do not treat the API as an account service until those routes and integration tests are complete.
