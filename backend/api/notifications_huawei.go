@@ -217,7 +217,7 @@ func processNotificationJob(ctx context.Context, store notificationStore, device
 	defer cancel()
 	tokens, err := devices.PushTokensForUser(jobCtx, job.RecipientUserID)
 	if err == nil && len(tokens) > 0 {
-		err = senders.SendToUser(jobCtx, tokens, "Эфир", "Новое сообщение", devices.RevokePushToken)
+		err = senders.SendToUser(jobCtx, tokens, "Эфир", "Новое сообщение", func(provider, token string) error { return devices.RevokePushToken(jobCtx, provider, token) })
 	}
 	if err == nil {
 		err = store.MarkDelivered(jobCtx, job.ID, workerID, time.Now().UTC())
