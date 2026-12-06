@@ -24,3 +24,8 @@ If the variable is unset, the account screen remains available but network sign-
 - Temporary network failures do not erase stored credentials.
 - Users can list active devices, revoke another device, log out, or revoke all sessions.
 - The API currently supports email/password registration and login. Email verification, password recovery, and phone-number login are not yet implemented.
+
+
+## Profile data
+
+When signed in, the account settings screen loads the server profile and saves username, display name and biography through `/v1/me/profile`. If the server is unavailable, the current values remain saved locally and the UI reports that server synchronization did not complete.
