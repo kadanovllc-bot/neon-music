@@ -20,6 +20,7 @@ type authHTTP struct {
 	tokens   *accessTokenManager
 	profiles profileStore
 	chats chatStore
+	devices deviceStore
 	limiter  *fixedWindowLimiter
 }
 
@@ -43,6 +44,11 @@ func (a *authHTTP) routes(mux *http.ServeMux) {
 	mux.Handle("POST /v1/auth/logout", protected(http.HandlerFunc(a.logout)))
 	mux.Handle("POST /v1/auth/logout-all", protected(http.HandlerFunc(a.logoutAll)))
 	mux.Handle("GET /v1/me/sessions", protected(http.HandlerFunc(a.listSessions)))
+	if a.devices != nil {
+		mux.Handle("GET /v1/me/devices", protected(http.HandlerFunc(a.listDevices)))
+		mux.Handle("POST /v1/me/devices", protected(http.HandlerFunc(a.registerDevice)))
+		mux.Handle("DELETE /v1/me/devices/{id}", protected(http.HandlerFunc(a.revokeDevice)))
+	}
 	if a.chats != nil {
 		mux.Handle("POST /v1/chats/direct", protected(http.HandlerFunc(a.createDirectChat)))
 		mux.Handle("GET /v1/chats", protected(http.HandlerFunc(a.listChats)))
@@ -400,4 +406,33 @@ func (a *authHTTP) markChatRead(w http.ResponseWriter,r *http.Request){
  id:=r.PathValue("id");if !isUUIDString(id){a.writeError(w,r,http.StatusBadRequest,"invalid_chat");return}
  err:=a.chats.MarkRead(r.Context(),claims.Subject,id,time.Now().UTC())
  if errors.Is(err,errChatNotFound){a.writeError(w,r,http.StatusNotFound,"chat_not_found");return};if err!=nil{a.writeError(w,r,http.StatusInternalServerError,"internal_error");return};writeJSON(w,http.StatusOK,map[string]string{"status":"read"})
+}
+
+
+func (a *authHTTP) listDevices(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ items,err:=a.devices.ListDevices(r.Context(),claims.Subject);if err!=nil{a.writeError(w,r,http.StatusInternalServerError,"internal_error");return};writeJSON(w,http.StatusOK,map[string]any{"devices":items})
+}
+func (a *authHTTP) registerDevice(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ var input struct{
+  DeviceLabel string `json:"device_label"`
+  Platform string `json:"platform"`
+  PushToken string `json:"push_token"`
+  PushProvider string `json:"push_provider"`
+  AppVersion string `json:"app_version"`
+ }
+ if !decodeStrictJSON(w,r,&input,8<<10){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
+ device,err:=a.devices.RegisterDevice(r.Context(),claims.Subject,deviceRegistration{DeviceLabel:input.DeviceLabel,Platform:input.Platform,PushToken:input.PushToken,PushProvider:input.PushProvider,AppVersion:input.AppVersion},time.Now().UTC())
+ if errors.Is(err,errDeviceInvalid){a.writeError(w,r,http.StatusBadRequest,"invalid_device")}
+ if err!=nil&&!errors.Is(err,errDeviceInvalid){a.writeError(w,r,http.StatusInternalServerError,"internal_error");return}
+ if err==nil{writeJSON(w,http.StatusOK,device)}
+}
+func (a *authHTTP) revokeDevice(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ id:=r.PathValue("id");if !isUUIDString(id){a.writeError(w,r,http.StatusBadRequest,"invalid_device");return}
+ err:=a.devices.RevokeDevice(r.Context(),claims.Subject,id,time.Now().UTC())
+ if errors.Is(err,errDeviceNotFound){a.writeError(w,r,http.StatusNotFound,"device_not_found");return}
+ if err!=nil{a.writeError(w,r,http.StatusInternalServerError,"internal_error");return}
+ writeJSON(w,http.StatusOK,map[string]string{"status":"device_revoked"})
 }
