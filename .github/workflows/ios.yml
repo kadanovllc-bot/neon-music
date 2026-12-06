@@ -11,6 +11,10 @@ on:
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 
+concurrency:
+  group: efir-ios-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
