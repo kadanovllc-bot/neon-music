@@ -21,7 +21,7 @@ func TestHuaweiPushSenderGetsTokenAndSendsNotification(t *testing.T){
    pushCalls++;if r.Header.Get("Authorization")!="Bearer access-token"{t.Fatal("missing bearer token")}
    var payload struct{ValidateOnly bool `json:"validate_only"`;Message struct{Notification map[string]string `json:"notification"`;Token []string `json:"token"`} `json:"message"`}
    if err:=json.NewDecoder(r.Body).Decode(&payload);err!=nil{t.Fatal(err)}
-   if payload.ValidateOnly||payload.Message.Notification["title"]!="Эфир"||len(payload.Message.Token)!=2{t.Fatalf("unexpected push payload: %+v",payload)}
+   if payload.ValidateOnly||payload.Message.Notification["title"]!="Эфир"||len(payload.Message.Token)!=(3-pushCalls){t.Fatalf("unexpected push payload: %+v",payload)}
    w.Header().Set("Content-Type","application/json");_,_=w.Write([]byte(`{"code":"80000000","msg":"success"}`))
   default:http.NotFound(w,r)
   }
