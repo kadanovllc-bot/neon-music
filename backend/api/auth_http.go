@@ -359,9 +359,11 @@ func isUUIDString(value string) bool {
 }
 func (a *authHTTP) createDirectChat(w http.ResponseWriter,r *http.Request){
  claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
- var input struct{RecipientUserID string `json:"recipient_user_id"`}
- if !decodeStrictJSON(w,r,&input,4<<10)||!isUUIDString(input.RecipientUserID){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
- id,err:=a.chats.CreateDirect(r.Context(),claims.Subject,input.RecipientUserID)
+ var input struct{Recipient string `json:"recipient"`}
+ if !decodeStrictJSON(w,r,&input,4<<10){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
+ input.Recipient=strings.TrimSpace(input.Recipient)
+ if input.Recipient==""||(!isUUIDString(input.Recipient)&&!profileUsernamePattern.MatchString(strings.ToLower(input.Recipient))){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
+ id,err:=a.chats.CreateDirect(r.Context(),claims.Subject,input.Recipient)
  switch{case errors.Is(err,errChatInvalid):a.writeError(w,r,http.StatusBadRequest,"invalid_chat")
  case errors.Is(err,errChatNotFound):a.writeError(w,r,http.StatusNotFound,"user_not_found")
  case errors.Is(err,errChatBlocked):a.writeError(w,r,http.StatusForbidden,"chat_not_allowed")
