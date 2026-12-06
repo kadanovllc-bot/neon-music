@@ -45,6 +45,14 @@ func TestPostgresChatRepositoryIntegration(t *testing.T){
  if _,err:=store.SendMessage(ctx,first.UserID,conversationID,"nobody-"+suffix,"privacy blocked",now);!errors.Is(err,errChatBlocked){t.Fatalf("nobody policy send error=%v",err)}
  if _,err:=db.ExecContext(ctx,`UPDATE user_privacy_settings SET allow_direct_messages='everyone' WHERE user_id=$1::uuid`,second.UserID);err!=nil{t.Fatal(err)}
  if _,err:=store.ListMessages(ctx,"550e8400-e29b-41d4-a716-446655440000",conversationID,"",50);!errors.Is(err,errChatNotFound){t.Fatalf("non-member access error=%v",err)}
+ groupID,err:=store.CreateGroup(ctx,first.UserID,"Музыкальная команда",[]string{second.UserID});if err!=nil{t.Fatal(err)}
+ groupMessage,err:=store.SendMessage(ctx,first.UserID,groupID,"group-client-"+suffix,"Привет группе",now.Add(3*time.Second));if err!=nil{t.Fatal(err)}
+ if groupMessage.ConversationID!=groupID{t.Fatalf("group message conversation=%s want=%s",groupMessage.ConversationID,groupID)}
+ groupInbox,err:=store.ListChats(ctx,second.UserID);if err!=nil{t.Fatal(err)}
+ foundGroup:=false
+ for _,item:=range groupInbox{if item.ID==groupID&&item.Type=="group"&&item.Title=="Музыкальная команда"{foundGroup=true}}
+ if !foundGroup{t.Fatalf("group not visible in member inbox: %+v",groupInbox)}
+ if _,err:=store.CreateGroup(ctx,first.UserID,"Дублирующая группа",[]string{second.UserID,second.UserID});!errors.Is(err,errChatInvalid){t.Fatalf("duplicate group member error=%v",err)}
  if _,err:=db.ExecContext(ctx,`INSERT INTO user_blocks(blocker_user_id,blocked_user_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING`,first.UserID,second.UserID);err!=nil{t.Fatal(err)}
  if _,err:=store.SendMessage(ctx,first.UserID,conversationID,"blocked-"+suffix,"blocked message",now);!errors.Is(err,errChatBlocked){t.Fatalf("blocked send error=%v",err)}
 }
