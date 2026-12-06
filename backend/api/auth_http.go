@@ -15,14 +15,14 @@ import (
 )
 
 type authHTTP struct {
-	accounts *postgresAccountStore
-	sessions *postgresSessionStore
-	tokens   *accessTokenManager
-	profiles profileStore
-	chats    chatStore
-	devices  deviceStore
-	limiter  *fixedWindowLimiter
-	eventHub *chatEventHub
+	accounts  *postgresAccountStore
+	sessions  *postgresSessionStore
+	tokens    *accessTokenManager
+	profiles  profileStore
+	chats     chatStore
+	devices   deviceStore
+	limiter   *fixedWindowLimiter
+	eventHub  *chatEventHub
 	eventOnce sync.Once
 }
 
@@ -761,15 +761,14 @@ func (a *authHTTP) deleteChatMessage(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-
 type chatLiveEvent struct {
-	Type string `json:"type"`
-	ConversationID string `json:"conversation_id"`
-	Message chatMessage `json:"message"`
+	Type           string      `json:"type"`
+	ConversationID string      `json:"conversation_id"`
+	Message        chatMessage `json:"message"`
 }
 
 type chatEventHub struct {
-	mu sync.Mutex
+	mu          sync.Mutex
 	subscribers map[string]map[chan chatLiveEvent]struct{}
 }
 
@@ -780,7 +779,9 @@ func newChatEventHub() *chatEventHub {
 func (h *chatEventHub) subscribe(userID string) (chan chatLiveEvent, func()) {
 	ch := make(chan chatLiveEvent, 16)
 	h.mu.Lock()
-	if h.subscribers[userID] == nil { h.subscribers[userID] = make(map[chan chatLiveEvent]struct{}) }
+	if h.subscribers[userID] == nil {
+		h.subscribers[userID] = make(map[chan chatLiveEvent]struct{})
+	}
 	h.subscribers[userID][ch] = struct{}{}
 	h.mu.Unlock()
 	var once sync.Once
@@ -788,7 +789,9 @@ func (h *chatEventHub) subscribe(userID string) (chan chatLiveEvent, func()) {
 		once.Do(func() {
 			h.mu.Lock()
 			delete(h.subscribers[userID], ch)
-			if len(h.subscribers[userID]) == 0 { delete(h.subscribers, userID) }
+			if len(h.subscribers[userID]) == 0 {
+				delete(h.subscribers, userID)
+			}
 			close(ch)
 			h.mu.Unlock()
 		})
@@ -801,24 +804,42 @@ func (h *chatEventHub) publish(userIDs []string, event chatLiveEvent) {
 	defer h.mu.Unlock()
 	for _, userID := range userIDs {
 		for ch := range h.subscribers[userID] {
-			select { case ch <- event: default:
-				select { case <-ch: default: }
-				select { case ch <- event: default: }
+			select {
+			case ch <- event:
+			default:
+				select {
+				case <-ch:
+				default:
+				}
+				select {
+				case ch <- event:
+				default:
+				}
 			}
 		}
 	}
 }
 
 func (a *authHTTP) events() *chatEventHub {
-	a.eventOnce.Do(func() { if a.eventHub == nil { a.eventHub = newChatEventHub() } })
+	a.eventOnce.Do(func() {
+		if a.eventHub == nil {
+			a.eventHub = newChatEventHub()
+		}
+	})
 	return a.eventHub
 }
 
 func (a *authHTTP) streamChatEvents(w http.ResponseWriter, r *http.Request) {
 	claims, ok := accessClaimsFromContext(r.Context())
-	if !ok { a.writeError(w, r, http.StatusUnauthorized, "unauthorized"); return }
+	if !ok {
+		a.writeError(w, r, http.StatusUnauthorized, "unauthorized")
+		return
+	}
 	flusher, ok := w.(http.Flusher)
-	if !ok { a.writeError(w, r, http.StatusInternalServerError, "stream_unsupported"); return }
+	if !ok {
+		a.writeError(w, r, http.StatusInternalServerError, "stream_unsupported")
+		return
+	}
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache, no-transform")
 	w.Header().Set("Connection", "keep-alive")
@@ -831,15 +852,24 @@ func (a *authHTTP) streamChatEvents(w http.ResponseWriter, r *http.Request) {
 	defer heartbeat.Stop()
 	for {
 		select {
-		case <-r.Context().Done(): return
+		case <-r.Context().Done():
+			return
 		case event, open := <-ch:
-			if !open { return }
+			if !open {
+				return
+			}
 			payload, err := json.Marshal(event)
-			if err != nil { continue }
-			if _, err := w.Write([]byte("event: " + event.Type + "\ndata: " + string(payload) + "\n\n")); err != nil { return }
+			if err != nil {
+				continue
+			}
+			if _, err := w.Write([]byte("event: " + event.Type + "\ndata: " + string(payload) + "\n\n")); err != nil {
+				return
+			}
 			flusher.Flush()
 		case <-heartbeat.C:
-			if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil { return }
+			if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil {
+				return
+			}
 			flusher.Flush()
 		}
 	}

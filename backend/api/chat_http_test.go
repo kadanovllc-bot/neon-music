@@ -37,7 +37,9 @@ func (f *fakeChatStore) CreateGroup(_ context.Context, _ string, title string, m
 	f.groupMembers = members
 	return f.groupID, f.groupErr
 }
-func (f *fakeChatStore) ListMemberIDs(context.Context, string) ([]string, error) { return []string{"user-1","user-2"}, nil }
+func (f *fakeChatStore) ListMemberIDs(context.Context, string) ([]string, error) {
+	return []string{"user-1", "user-2"}, nil
+}
 func (f *fakeChatStore) ListChats(context.Context, string) ([]chatSummary, error) {
 	return f.items, nil
 }
@@ -213,7 +215,6 @@ func TestDeleteChatMessageHandler(t *testing.T) {
 		t.Fatalf("status=%d body=%s", res.Code, res.Body.String())
 	}
 }
-
 
 func TestChatEventHubPublishesOnlyToSubscribedUserIDs(t *testing.T) {
 	hub := newChatEventHub()
