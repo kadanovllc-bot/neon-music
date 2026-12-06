@@ -95,10 +95,10 @@ class EfirAuthService {
  Future<void> _ensureCurrentDeviceRegistered()async{
   if(!isSignedIn||!isConfigured)return;
   final registered=await _storage.read(key:_deviceRegisteredKey);
-  if(registered=='true')return;
+  if(registered==_userId)return;
   try{
    await registerCurrentDevice();
-   await _storage.write(key:_deviceRegisteredKey,value:'true');
+   await _storage.write(key:_deviceRegisteredKey,value:_userId);
   }catch(_){/* Retry on the next successful session restore or login. */}
  }
  Future<void> registerCurrentDevice({String? pushToken,String? pushProvider})async{
