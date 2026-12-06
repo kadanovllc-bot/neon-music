@@ -51,6 +51,7 @@ class EfirAuthService {
   if(Platform.isMacOS||Platform.isWindows||Platform.isLinux)return 'desktop';
   return 'web';
  }
+ static String get currentDeviceLabel => _deviceLabel;
  static String get _deviceLabel {
   if(Platform.isIOS)return 'iPhone / iPad';
   if(Platform.isAndroid)return 'Android';
