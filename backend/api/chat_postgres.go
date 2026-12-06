@@ -44,6 +44,8 @@ type chatStore interface {
  SendMessage(context.Context,string,string,string,string,string,time.Time)(chatMessage,error)
  MarkRead(context.Context,string,string,time.Time)error
  SetReaction(context.Context,string,string,string,string,bool)error
+ EditMessage(context.Context,string,string,string,string,time.Time)error
+ DeleteMessage(context.Context,string,string,string,time.Time)error
 }
 type postgresChatStore struct{db *sql.DB}
 func newPostgresChatStore(db *sql.DB)*postgresChatStore{return &postgresChatStore{db:db}}
@@ -240,4 +242,27 @@ func (s *postgresChatStore) SetReaction(ctx context.Context,userID,conversationI
   _,err=s.db.ExecContext(ctx,`DELETE FROM message_reactions WHERE message_id=$1::uuid AND user_id=$2::uuid AND reaction=$3`,messageID,userID,reaction)
  }
  return err
+}
+
+func(s *postgresChatStore)EditMessage(ctx context.Context,userID,conversationID,messageID,body string,now time.Time)error{
+ if s==nil||s.db==nil{return errors.New("chat database unavailable")}
+ body=strings.TrimSpace(body)
+ if !isUUIDString(conversationID)||!isUUIDString(messageID)||len(body)==0||len(body)>10000{return errChatInvalid}
+ result,err:=s.db.ExecContext(ctx,`UPDATE messages m SET body=$4,edited_at=$5
+  WHERE m.id=$1::uuid AND m.conversation_id=$2::uuid AND m.sender_id=$3::uuid
+   AND m.deleted_at IS NULL
+   AND EXISTS(SELECT 1 FROM conversation_members cm WHERE cm.conversation_id=m.conversation_id AND cm.user_id=$3::uuid)`,
+  messageID,conversationID,userID,body,now)
+ if err!=nil{return err};n,err:=result.RowsAffected();if err!=nil{return err};if n==0{return errChatNotFound};return nil
+}
+func(s *postgresChatStore)DeleteMessage(ctx context.Context,userID,conversationID,messageID string,now time.Time)error{
+ if s==nil||s.db==nil{return errors.New("chat database unavailable")}
+ if !isUUIDString(conversationID)||!isUUIDString(messageID){return errChatInvalid}
+ result,err:=s.db.ExecContext(ctx,`UPDATE messages m SET deleted_at=$4,body='Сообщение удалено'
+  WHERE m.id=$1::uuid AND m.conversation_id=$2::uuid AND m.sender_id=$3::uuid
+   AND m.deleted_at IS NULL
+   AND EXISTS(SELECT 1 FROM conversation_members cm WHERE cm.conversation_id=m.conversation_id AND cm.user_id=$3::uuid)`,
+  messageID,conversationID,userID,now)
+ if err!=nil{return err};n,err:=result.RowsAffected();if err!=nil{return err};if n==0{return errChatNotFound}
+ _,err=s.db.ExecContext(ctx,`DELETE FROM message_reactions WHERE message_id=$1::uuid`,messageID);return err
 }
