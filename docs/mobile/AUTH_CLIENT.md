@@ -33,9 +33,9 @@ When signed in, the account settings screen loads the server profile and saves u
 
 ## Messenger synchronization
 
-The chat screen now restores the signed-in account, fetches the server inbox, loads message history when a direct chat is opened, sends text messages with client-generated idempotency IDs, and marks incoming messages as read. Local drafts and local history remain available as a fallback. Live WebSocket updates and push notifications are not yet enabled, so remote messages appear on the next inbox/history refresh rather than instantly while the chat is closed.
+The chat screen restores the signed-in account, fetches the server inbox, loads message history when a direct chat is opened, sends text messages with client-generated idempotency IDs, and marks incoming messages as read. Inbox refresh is single-flight and lifecycle-aware. If sending fails, the message is persisted in a local outbox and retried after the connection/session is restored; the same idempotency ID is reused so a timed-out request does not create duplicates. Live WebSocket updates are not yet enabled, so remote messages appear on the next inbox/history refresh.
 
 
 ## Device registration
 
-The client exposes methods to register, list and revoke devices. Automatic registration is intentionally held until HMS Push Kit is integrated, so the app does not create duplicate tokenless device records. Actual push notifications require an HMS token and provider configuration.
+The client automatically registers device metadata after login/session restoration and exposes methods to list and revoke devices. It records Android, iOS or desktop correctly. Native push-token acquisition and registration are still pending; actual notifications require the platform SDK, a token, and server credentials for the selected provider.
