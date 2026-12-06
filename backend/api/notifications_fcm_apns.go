@@ -193,9 +193,6 @@ func (s *fcmPushSender) Send(ctx context.Context, tokens []string, title, body s
 				} `json:"error"`
 			}
 			_ = json.Unmarshal(response, &providerError)
-			if providerError.Error.Status == "NOT_FOUND" || res.StatusCode == http.StatusNotFound {
-				return &pushTokenInvalidError{Provider: "fcm", Token: token}
-			}
 			for _, detail := range providerError.Error.Details {
 				if detail.ErrorCode == "UNREGISTERED" {
 					return &pushTokenInvalidError{Provider: "fcm", Token: token}
