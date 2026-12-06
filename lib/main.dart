@@ -72,7 +72,7 @@ Future<void> saveAppearance() async {
 Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
  efirEqualizer=AndroidEqualizer();
- efirAudioPlayer=AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:[efirEqualizer]));
+ efirAudioPlayer=AudioPlayer(handleInterruptions:true,audioPipeline:AudioPipeline(androidAudioEffects:Platform.isAndroid?[efirEqualizer]:[]));
  try { final prefs=await SharedPreferences.getInstance(); applyPalette(prefs.getInt('efir_theme')??0,prefs.getInt('efir_accent')??0); final wp=prefs.getString('efir_wallpaper')??''; wallpaperPath=wp.isEmpty?null:wp; wallpaperDim=prefs.getDouble('efir_wallpaper_dim')??0.28; interfaceTextScale=prefs.getDouble('efir_text_scale')??1.0; cardCornerRadius=prefs.getDouble('efir_card_radius')??12.0; } catch (_) {}
  try { await JustAudioBackground.init(androidNotificationChannelId:'ru.efir.music.playback',androidNotificationChannelName:'Эфир',androidNotificationChannelDescription:'Музыка и подкасты',androidNotificationOngoing:true,androidStopForegroundOnPause:true).timeout(Duration(seconds:6)); } catch(e){debugPrint('Audio init: $e');}
  await ShorebirdUpdater.initialize(
@@ -350,7 +350,9 @@ class _EfirHomeState extends State<EfirHome>{
    try{await audio.setLoopMode(next);loop=next;await _persistLibrary();if(mounted)setState((){});}
    catch(e){debugPrint('Loop mode error: $e');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось изменить повтор: $e')));}
   },
-  onEqualizer:()=>open(EqualizerPage(equalizer:efirEqualizer))));
+  onEqualizer:()=>Platform.isAndroid
+   ? open(EqualizerPage(equalizer:efirEqualizer))
+   : ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Эквалайзер доступен на Android.')))));
  @override Widget build(BuildContext c){
   final pages=<Widget>[
    CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
