@@ -1,6 +1,6 @@
 # Efir authentication API contract
 
-Status: implementation contract only. These endpoints are not yet exposed by the HTTP server and do not provide live authentication. The PostgreSQL registration repository and session primitives are implemented but are not yet wired to routes.
+Status: initial HTTP authentication routes and PostgreSQL repositories are implemented. Production readiness still requires rate limiting, deployment secrets, live PostgreSQL CI coverage for all routes, and end-to-end Flutter integration.
 
 ## Baseline rules
 
@@ -74,10 +74,21 @@ This document defines the API contract and readiness boundary. The transactional
 
 The Go API now contains an Argon2id password-hash helper, a PostgreSQL login repository that verifies active password identities and creates a separate device session, signed short-lived access-token primitives (HS256), and opaque refresh-token generation with SHA-256 digest verification. Access-token signing requires a runtime secret of at least 32 bytes; no secret is stored in the repository. The PostgreSQL session store now implements transactional session creation, refresh rotation, expiry handling, single-session revocation, and family-wide revocation when a previously rotated refresh token is reused. Unit tests cover token validation and refresh-token hashing. The current policy uses a 16-byte random salt, 64 MiB memory, 3 iterations, parallelism 2, and a 32-byte derived key. Encoded hashes carry their algorithm parameters. Verification rejects malformed hashes and parameters outside the configured policy before allocating Argon2 memory.
 
-These primitives and repository methods are not yet wired to registration, login, refresh, or logout routes. No authentication endpoint is exposed and no access-token signing key is configured. The PostgreSQL session adapter has not yet been exercised against a live database in CI. Do not treat the API as an account service until the routes, middleware, rate limiting, and end-to-end integration tests are complete.
+Registration, login, refresh, and logout HTTP routes are now mounted when PostgreSQL and ACCESS_TOKEN_SECRET are configured. The bearer middleware verifies the HS256 token and checks the corresponding PostgreSQL session is still active and unexpired. Preference routes use the same middleware. The main process deliberately leaves authentication routes disabled when ACCESS_TOKEN_SECRET is absent; configured secrets shorter than 32 bytes stop startup. The API is not yet production-ready: rate limiting, email verification, account recovery, full live-PostgreSQL HTTP integration tests, and Flutter client integration remain outstanding.
 
 
 The current registration repository validates and normalizes email, username, display name, password length, and device label. It hashes the password with the configured Argon2id helper, then creates the user, password identity, profile, default privacy settings, default notification settings, preference document, and initial refresh session in one PostgreSQL transaction. Only the refresh-token digest is persisted. Unique-constraint conflicts are mapped to a generic account-conflict result. The repository is not mounted as an HTTP endpoint; database-backed integration coverage is still required.
 
 
-The PostgreSQL account repository now supports password login: it normalizes the email, accepts only active users with an Argon2id password identity, compares the submitted password using the bounded verifier, and returns a generic invalid-credentials error for unknown accounts, blocked accounts, unsupported hash algorithms, and incorrect passwords. Successful login creates a new device session and returns the raw refresh token once. This repository method is covered by the PostgreSQL integration test but is not exposed as an HTTP route yet.
+The PostgreSQL account repository supports password login: it normalizes email, accepts only active users with an Argon2id password identity, and returns a generic invalid-credentials result for unknown, blocked, or incorrectly authenticated accounts. Successful login creates a new device session.
+
+
+## HTTP route implementation
+
+- POST /v1/auth/register: accepts email, username, display_name, password, and optional device_label; returns a token pair and user ID.
+- POST /v1/auth/login: accepts email, password, and optional device_label; returns a token pair.
+- POST /v1/auth/refresh: accepts refresh_token and optional device_label; rotates the refresh token and returns a new pair. Reuse detection revokes the token family.
+- POST /v1/auth/logout: requires a bearer access token and revokes that token's session.
+- Protected preference routes now use the same bearer authentication middleware.
+
+Configure DATABASE_URL and ACCESS_TOKEN_SECRET in the deployment environment. ACCESS_TOKEN_SECRET must be a cryptographically random secret of at least 32 bytes. Never commit it, return it to clients, or reuse a database password as the signing key. Without it, the service stays in health-only/auth-disabled mode. Access tokens live 15 minutes; refresh tokens live 30 days and are stored only as SHA-256 digests. The current HTTP handlers enforce bounded JSON bodies and reject unknown/trailing JSON fields. Rate limiting and abuse controls must be added before public production exposure.
