@@ -149,6 +149,11 @@ func TestPostgresChatRepositoryIntegration(t *testing.T) {
 	if !deliveredAt.Valid || !readAt.Valid {
 		t.Fatalf("expected delivered and read receipt: delivered=%v read=%v", deliveredAt, readAt)
 	}
+	senderView, err := store.ListMessages(ctx, first.UserID, conversationID, "", 50)
+	if err != nil { t.Fatal(err) }
+	if len(senderView) != 1 || senderView[0].DeliveredAt == "" || senderView[0].ReadAt == "" {
+		t.Fatalf("sender history missing receipt status: %+v", senderView)
+	}
 	inbox, err = store.ListChats(ctx, second.UserID)
 	if err != nil {
 		t.Fatal(err)
