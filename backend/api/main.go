@@ -185,6 +185,7 @@ func main() {
 	var auth *authHTTP
 	if db != nil {
 		store = newPostgresPreferenceStore(db)
+		deviceRepository = newPostgresDeviceStore(db)
 		secret := strings.TrimSpace(os.Getenv("ACCESS_TOKEN_SECRET"))
 		if secret == "" {
 			slog.Warn("ACCESS_TOKEN_SECRET is not configured; authentication routes are disabled")
@@ -194,7 +195,6 @@ func main() {
 				slog.Error("invalid ACCESS_TOKEN_SECRET", "error", err)
 				os.Exit(1)
 			}
-			deviceRepository = newPostgresDeviceStore(db)
 			auth = &authHTTP{
 				profiles: newPostgresProfileStore(db),
 				chats: newPostgresChatStore(db),
