@@ -148,8 +148,8 @@ class EfirAuthService {
   final data=await _request('GET','/v1/chats/$conversationId/messages?$query',null);
   return ((data['messages'] as List?)??[]).whereType<Map>().map((e)=>EfirChatMessage.fromJson(Map<String,dynamic>.from(e))).toList().reversed.toList();
  }
- Future<EfirChatMessage> sendMessage(String conversationId,String body,String clientMessageId)async{
-  final data=await _request('POST','/v1/chats/$conversationId/messages',{'body':body,'client_message_id':clientMessageId});
+ Future<EfirChatMessage> sendMessage(String conversationId,String body,String clientMessageId,{String? replyToMessageId})async{
+  final data=await _request('POST','/v1/chats/$conversationId/messages',{'body':body,'client_message_id':clientMessageId,if(replyToMessageId!=null)'reply_to_message_id':replyToMessageId});
   return EfirChatMessage.fromJson(data);
  }
  Future<void> markChatRead(String conversationId)async{await _request('POST','/v1/chats/$conversationId/read',<String,dynamic>{});}
