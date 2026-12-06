@@ -91,3 +91,9 @@ func TestPushDeliveryRevokesExpiredProviderToken(t *testing.T){
  if len(tokens.revoked)!=1||tokens.revoked[0]!="fcm:expired-fcm-token"{t.Fatalf("invalid token was not revoked: %+v",tokens.revoked)}
  if sender.calls!=1{t.Fatalf("sender calls=%d",sender.calls)}
 }
+
+func TestDeviceRegistrationRejectsUnimplementedWebPushProvider(t *testing.T) {
+ store := &postgresDeviceStore{}
+ _, err := store.RegisterDevice(context.Background(), "00000000-0000-0000-0000-000000000001", deviceRegistration{Platform:"web", PushProvider:"webpush", PushToken:"web-token"}, time.Now())
+ if !errors.Is(err, errDeviceInvalid) { t.Fatalf("expected web push to remain unavailable until its sender is implemented, got %v", err) }
+}
