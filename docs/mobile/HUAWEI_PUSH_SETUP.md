@@ -1,0 +1,37 @@
+# Huawei Push Kit setup for Эфир
+
+## Why Huawei Push Kit
+
+The target phone for the first device test is Huawei Pura 70. The app should use HMS Push Kit on Huawei devices rather than assume Google Firebase Messaging is present.
+
+The Flutter plugin currently published by Huawei is `huawei_push 6.15.0+300`. It supports token events, foreground message events, notification-open events and a registered background-message callback.
+
+## Required AppGallery Connect setup
+
+Before adding the plugin to the release APK, the app owner must:
+
+1. Create/select the Эфир Android app in AppGallery Connect.
+2. Confirm the final Android application ID/package name used by the APK.
+3. Enable Push Kit for that app.
+4. Register the signing certificate fingerprint used for the APK (debug and release certificates are different).
+5. Download the matching `agconnect-services.json` file from Project settings → General information.
+6. Keep the release keystore and its passwords outside the public repository.
+
+The Huawei Flutter integration guide requires `agconnect-services.json` under `android/app/`, Huawei Maven repositories and the AGConnect Gradle plugin. Our Android workflows regenerate the Android project from the Flutter source archive, so these changes must be applied by the workflow patch step rather than relying on a manually edited generated directory.
+
+## Secure CI configuration
+
+Do not commit the AppGallery Connect file or signing keystore to this public repository. Once supplied, store the config as a protected GitHub Actions secret (for example, base64-encoded `AGCONNECT_SERVICES_JSON_BASE64`) and decode it into `android/app/agconnect-services.json` during the build. Store the keystore and signing values as separate Actions secrets.
+
+## Already implemented server side
+
+The Go API now supports authenticated device registration, token upsert, listing devices without exposing tokens, and device revocation. Supported provider labels include `hms`, `fcm`, `apns` and `webpush`. The app client exposes methods to register and revoke devices.
+
+## Remaining integration
+
+After the owner supplies the matching AppGallery Connect config and confirms the package ID/signing fingerprint, integrate `huawei_push`, obtain the HMS token, register it through `POST /v1/me/devices`, handle foreground/background messages, and route notification taps into the matching chat. Then configure a server-side Huawei OAuth client and Push Kit sender worker; server credentials must remain in secret storage and must never be embedded in the APK.
+
+Official references:
+- Huawei Flutter Push Kit integration guide: https://developer.huawei.com/consumer/en/doc/HMS-Plugin-Guides-V1/integrate-plugin-0000001050418527-V1/
+- Huawei Push Kit Flutter package: https://pub.dev/packages/huawei_push
+- Huawei Push Kit package example: https://pub.dev/packages/huawei_push/example
