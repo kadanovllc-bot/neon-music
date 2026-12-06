@@ -106,6 +106,7 @@ The HTTP server applies per-process fixed-window limits using the remote peer IP
 Authenticated chat endpoints:
 
 - `POST /v1/chats/direct` with `{ "recipient": "username-or-user-uuid" }` opens or reuses a direct conversation. Username lookup is limited to public, searchable profiles; recipient message privacy and user blocks are enforced.
+- `POST /v1/chats/groups` with `{ "title": "Group name", "members": ["username-or-user-uuid"] }` creates a group with 1–99 invited members plus the creator. Members must be active, publicly searchable when addressed by username, and not blocked by or blocking the creator. Creation is transactional.
 - `GET /v1/chats` returns the signed-in user's inbox, last message and unread count.
 - `GET /v1/chats/{id}/messages?limit=50&before=<RFC3339 timestamp>` returns cursor-bounded history; the caller must be a conversation member.
 - `POST /v1/chats/{id}/messages` accepts `client_message_id` and `body`. Repeated identical submissions are idempotent; reusing the ID with a different body returns `409`.
