@@ -14,8 +14,8 @@ import (
 const maxJSONBodyBytes = 1 << 20
 
 var (
-	errEmptyJSONBody       = errors.New("request body is required")
-	errInvalidJSON         = errors.New("request body must contain one JSON object")
+	errEmptyJSONBody = errors.New("request body is required")
+	errInvalidJSON   = errors.New("request body must contain one JSON object")
 )
 
 type profileInput struct {
