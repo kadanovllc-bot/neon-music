@@ -43,6 +43,7 @@ type chatStore interface {
 	CreateDirect(context.Context, string, string) (string, error)
 	CreateGroup(context.Context, string, string, []string) (string, error)
 	ListChats(context.Context, string) ([]chatSummary, error)
+	ListMemberIDs(context.Context, string) ([]string, error)
 	ListMessages(context.Context, string, string, string, int) ([]chatMessage, error)
 	SendMessage(context.Context, string, string, string, string, string, time.Time) (chatMessage, error)
 	MarkRead(context.Context, string, string, time.Time) error
@@ -188,6 +189,16 @@ func (s *postgresChatStore) ListChats(ctx context.Context, userID string) ([]cha
 	}
 	return items, rows.Err()
 }
+func (s *postgresChatStore) ListMemberIDs(ctx context.Context, conversationID string) ([]string, error) {
+	if s == nil || s.db == nil { return nil, errors.New("chat database unavailable") }
+	rows, err := s.db.QueryContext(ctx, `SELECT user_id::text FROM conversation_members WHERE conversation_id=$1::uuid ORDER BY joined_at`, conversationID)
+	if err != nil { return nil, err }
+	defer rows.Close()
+	ids := make([]string, 0, 8)
+	for rows.Next() { var id string; if err := rows.Scan(&id); err != nil { return nil, err }; ids = append(ids, id) }
+	return ids, rows.Err()
+}
+
 func (s *postgresChatStore) ListMessages(ctx context.Context, userID, conversationID, before string, limit int) ([]chatMessage, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("chat database unavailable")
