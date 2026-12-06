@@ -1,0 +1,26 @@
+# Flutter authentication client
+
+The Flutter client in `lib/auth_service.dart` talks to the Go API authentication routes.
+
+## Configure the API endpoint
+
+Set the repository Actions variable `EFIR_API_BASE_URL` to the HTTPS origin of the deployed API, for example `https://api.example.invalid` (replace this example with the real deployment host). The APK and Frozen UI workflows pass this value using Flutter's `--dart-define`.
+
+For local builds:
+
+```sh
+flutter build apk --release --dart-define=EFIR_API_BASE_URL=https://YOUR-API-HOST
+```
+
+Do not put database credentials, token-signing secrets, or other server secrets in this variable or in the APK. The app only needs the public HTTPS API origin. The server must separately be configured with `DATABASE_URL` and `ACCESS_TOKEN_SECRET`.
+
+If the variable is unset, the account screen remains available but network sign-in controls are disabled. This avoids shipping a made-up or insecure endpoint.
+
+## Client behavior
+
+- Access and refresh tokens are stored with Android encrypted secure storage, not SharedPreferences.
+- On opening the account screen, the client attempts to rotate the stored refresh token and restore the session.
+- A 401 from a protected endpoint triggers one refresh attempt and one retry.
+- Temporary network failures do not erase stored credentials.
+- Users can list active devices, revoke another device, log out, or revoke all sessions.
+- The API currently supports email/password registration and login. Email verification, password recovery, and phone-number login are not yet implemented.
