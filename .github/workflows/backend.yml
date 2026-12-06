@@ -109,4 +109,4 @@ jobs:
             END IF;
           END $verify$;
           SQL
-          psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT 'user_preference_group_revisions'::regclass, 'user_preference_device_cursors'::regclass, 'notification_outbox'::regclass, 'efir_check_preference_cursor_device_owner'::regprocedure;"
+          psql -h localhost -U efir_test -d efir_test -v ON_ERROR_STOP=1 -c "SELECT 'user_preference_group_revisions'::regclass, 'user_preference_device_cursors'::regclass, 'notification_outbox'::regclass, to_regprocedure('efir_check_preference_cursor_device_owner()');"
