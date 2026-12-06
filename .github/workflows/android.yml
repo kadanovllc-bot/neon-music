@@ -104,9 +104,11 @@ jobs:
           echo "No Dart errors or warnings. Informational lints do not block the build."
 
       - name: Build release APK
+        env:
+          EFIR_API_BASE_URL: ${{ vars.EFIR_API_BASE_URL }}
         run: |
           cd "$PROJECT_DIR"
-          flutter build apk --release
+          flutter build apk --release --dart-define=EFIR_API_BASE_URL="$EFIR_API_BASE_URL"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
