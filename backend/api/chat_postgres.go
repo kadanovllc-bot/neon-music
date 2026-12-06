@@ -147,7 +147,7 @@ func(s *postgresChatStore)SendMessage(ctx context.Context,userID,conversationID,
   _,err=tx.ExecContext(ctx,`
    INSERT INTO notification_outbox(event_type,recipient_user_id,message_id,payload)
    SELECT 'chat.message',cm.user_id,$1::uuid,
-          jsonb_build_object('conversation_id',$2::text,'sender_id',$3::text,'preview',left($4::text,160))
+          jsonb_build_object('conversation_id',$2::text,'sender_id',$3::text,'preview','Новое сообщение')
    FROM conversation_members cm
    LEFT JOIN user_notification_preferences np ON np.user_id=cm.user_id
    WHERE cm.conversation_id=$2::uuid AND cm.user_id<>$3::uuid
