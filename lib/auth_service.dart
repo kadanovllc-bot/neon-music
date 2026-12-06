@@ -45,6 +45,20 @@ class EfirAuthService {
  static const apiBaseUrl=String.fromEnvironment('EFIR_API_BASE_URL',defaultValue:'');
  static bool get isConfigured=>apiBaseUrl.trim().startsWith('https://')||apiBaseUrl.trim().startsWith('http://10.');
  static const _storage=FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
+ static String get _platformName {
+  if(Platform.isIOS)return 'ios';
+  if(Platform.isAndroid)return 'android';
+  if(Platform.isMacOS||Platform.isWindows||Platform.isLinux)return 'desktop';
+  return 'web';
+ }
+ static String get _deviceLabel {
+  if(Platform.isIOS)return 'iPhone / iPad';
+  if(Platform.isAndroid)return 'Android';
+  if(Platform.isMacOS)return 'macOS';
+  if(Platform.isWindows)return 'Windows';
+  if(Platform.isLinux)return 'Linux';
+  return 'Web';
+ }
  static const _accessKey='efir_auth_access_v1',_refreshKey='efir_auth_refresh_v1',_userKey='efir_auth_user_v1',_deviceRegisteredKey='efir_device_registered_v1';
  final HttpClient _client=HttpClient()..connectionTimeout=const Duration(seconds:8);
  String? _accessToken,_refreshToken,_userId;
@@ -75,7 +89,7 @@ class EfirAuthService {
   final token=_refreshToken;
   if(token==null)return Future.error(const EfirAuthException('Сеанс истёк. Войдите снова.'));
   final future=()async{
-   final data=await _request('POST','/v1/auth/refresh',{'refresh_token':token,'device_label':'Android'},auth:false,retry:false);
+   final data=await _request('POST','/v1/auth/refresh',{'refresh_token':token,'device_label':_deviceLabel},auth:false,retry:false);
    if(_refreshToken==token)await _saveTokens(data);
   }();
   _refreshInFlight=future;
@@ -109,7 +123,7 @@ class EfirAuthService {
   }catch(_){/* Retry on the next successful session restore or login. */}
  }
  Future<Map<String,dynamic>> registerCurrentDevice({String? pushToken,String? pushProvider})async{
-  return _request('POST','/v1/me/devices',{'platform':'android','device_label':'Android','app_version':'1.2.9+12',if(pushToken!=null)'push_token':pushToken,if(pushProvider!=null)'push_provider':pushProvider});
+  return _request('POST','/v1/me/devices',{'platform':_platformName,'device_label':_deviceLabel,'app_version':'1.2.9+12',if(pushToken!=null)'push_token':pushToken,if(pushProvider!=null)'push_provider':pushProvider});
  }
  Future<List<Map<String,dynamic>>> listDevices()async{
   final data=await _request('GET','/v1/me/devices',null);
