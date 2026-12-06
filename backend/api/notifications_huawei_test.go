@@ -49,18 +49,19 @@ func(f *fakeNotificationStore)ClaimPending(context.Context,string,int,time.Time)
 func(f *fakeNotificationStore)MarkDelivered(context.Context,string,string,time.Time)error{f.delivered++;return nil}
 func(f *fakeNotificationStore)Retry(_ context.Context,_,_ string,_ time.Time,lastError string,_ int)error{f.retried++;f.retryError=lastError;return nil}
 func(f *fakeNotificationStore)ReleaseExpiredLeases(context.Context,time.Time,time.Duration)(int64,error){return 0,nil}
-type fakePushTokens struct{tokens map[string][]string;err error}
-func(f fakePushTokens)PushTokensForUser(context.Context,string)(map[string][]string,error){return f.tokens,f.err}
+type fakePushTokens struct{tokens map[string][]string;err error;revoked []string}
+func(f *fakePushTokens)PushTokensForUser(context.Context,string)(map[string][]string,error){return f.tokens,f.err}
+func(f *fakePushTokens)RevokePushToken(_ context.Context,provider,token string)error{f.revoked=append(f.revoked,provider+":"+token);return nil}
 type fakePushSender struct{err error;calls int}
 func(f *fakePushSender)Send(context.Context,[]string,string,string)error{f.calls++;return f.err}
 func TestProcessNotificationWithoutTokensCompletesQueueItem(t *testing.T){
  store:=&fakeNotificationStore{};sender:=&fakePushSender{}
- processNotificationJob(context.Background(),store,fakePushTokens{},pushSenderRegistry{"hms":sender},"worker",notificationJob{ID:"event-1",RecipientUserID:"user-1"})
+ processNotificationJob(context.Background(),store,&fakePushTokens{},pushSenderRegistry{"hms":sender},"worker",notificationJob{ID:"event-1",RecipientUserID:"user-1"})
  if store.delivered!=1||store.retried!=0||sender.calls!=0{t.Fatalf("store=%+v sender=%+v",store,sender)}
 }
 func TestProcessNotificationRetriesProviderFailure(t *testing.T){
  store:=&fakeNotificationStore{};sender:=&fakePushSender{err:errors.New("temporary provider failure")}
- processNotificationJob(context.Background(),store,fakePushTokens{tokens:map[string][]string{"hms":{"hms-token"}}},pushSenderRegistry{"hms":sender},"worker",notificationJob{ID:"event-2",RecipientUserID:"user-2"})
+ processNotificationJob(context.Background(),store,&fakePushTokens{tokens:map[string][]string{"hms":{"hms-token"}}},pushSenderRegistry{"hms":sender},"worker",notificationJob{ID:"event-2",RecipientUserID:"user-2"})
  if store.delivered!=0||store.retried!=1||sender.calls!=1||store.retryError==""{t.Fatalf("store=%+v sender=%+v",store,sender)}
 }
 
@@ -74,4 +75,19 @@ func TestPushSenderRegistryRoutesByProvider(t *testing.T) {
  if err := registry.SendToUser(context.Background(), map[string][]string{"fcm": {"fcm-token"}}, "Эфир", "Новое сообщение"); err == nil {
   t.Fatal("expected an error for an unconfigured provider")
  }
+}
+
+type invalidTokenSender struct { provider string; calls int }
+func (s *invalidTokenSender) Send(_ context.Context,tokens []string,_,_ string)error{
+ s.calls++
+ if len(tokens)>0{return &pushTokenInvalidError{Provider:s.provider,Token:tokens[0]}}
+ return nil
+}
+func TestPushDeliveryRevokesExpiredProviderToken(t *testing.T){
+ tokens:=&fakePushTokens{tokens:map[string][]string{"fcm":{"expired-fcm-token"}}}
+ sender:=&invalidTokenSender{provider:"fcm"}
+ err:= (pushSenderRegistry{"fcm":sender}).SendToUser(context.Background(),tokens.tokens,"Эфир","Новое сообщение",tokens.RevokePushToken)
+ if err!=nil{t.Fatal(err)}
+ if len(tokens.revoked)!=1||tokens.revoked[0]!="fcm:expired-fcm-token"{t.Fatalf("invalid token was not revoked: %+v",tokens.revoked)}
+ if sender.calls!=1{t.Fatalf("sender calls=%d",sender.calls)}
 }
