@@ -22,6 +22,8 @@ type authHTTP struct {
 	chats    chatStore
 	devices  deviceStore
 	limiter  *fixedWindowLimiter
+	eventHub *chatEventHub
+	eventOnce sync.Once
 }
 
 type authTokenResponse struct {
@@ -53,6 +55,7 @@ func (a *authHTTP) routes(mux *http.ServeMux) {
 		mux.Handle("POST /v1/chats/direct", a.limiter.middleware("chat-create", 20, time.Minute, a.writeError, protected(http.HandlerFunc(a.createDirectChat))))
 		mux.Handle("POST /v1/chats/groups", a.limiter.middleware("group-create", 10, time.Minute, a.writeError, protected(http.HandlerFunc(a.createGroupChat))))
 		mux.Handle("GET /v1/chats", protected(http.HandlerFunc(a.listChats)))
+		mux.Handle("GET /v1/events", protected(http.HandlerFunc(a.streamChatEvents)))
 		mux.Handle("GET /v1/chats/{id}/messages", protected(http.HandlerFunc(a.listChatMessages)))
 		mux.Handle("POST /v1/chats/{id}/messages", a.limiter.middleware("chat-send", 60, time.Minute, a.writeError, protected(http.HandlerFunc(a.sendChatMessage))))
 		mux.Handle("POST /v1/chats/{id}/read", protected(http.HandlerFunc(a.markChatRead)))
@@ -535,6 +538,11 @@ func (a *authHTTP) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		a.writeError(w, r, http.StatusInternalServerError, "internal_error")
 	default:
+		if a.chats != nil {
+			if members, memberErr := a.chats.ListMemberIDs(r.Context(), id); memberErr == nil {
+				a.events().publish(members, chatLiveEvent{Type: "chat.message", ConversationID: id, Message: msg})
+			}
+		}
 		writeJSON(w, http.StatusCreated, msg)
 	}
 }
@@ -750,5 +758,89 @@ func (a *authHTTP) deleteChatMessage(w http.ResponseWriter, r *http.Request) {
 		a.writeError(w, r, http.StatusInternalServerError, "internal_error")
 	default:
 		writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+	}
+}
+
+
+type chatLiveEvent struct {
+	Type string `json:"type"`
+	ConversationID string `json:"conversation_id"`
+	Message chatMessage `json:"message"`
+}
+
+type chatEventHub struct {
+	mu sync.Mutex
+	subscribers map[string]map[chan chatLiveEvent]struct{}
+}
+
+func newChatEventHub() *chatEventHub {
+	return &chatEventHub{subscribers: make(map[string]map[chan chatLiveEvent]struct{})}
+}
+
+func (h *chatEventHub) subscribe(userID string) (chan chatLiveEvent, func()) {
+	ch := make(chan chatLiveEvent, 16)
+	h.mu.Lock()
+	if h.subscribers[userID] == nil { h.subscribers[userID] = make(map[chan chatLiveEvent]struct{}) }
+	h.subscribers[userID][ch] = struct{}{}
+	h.mu.Unlock()
+	var once sync.Once
+	cancel := func() {
+		once.Do(func() {
+			h.mu.Lock()
+			delete(h.subscribers[userID], ch)
+			if len(h.subscribers[userID]) == 0 { delete(h.subscribers, userID) }
+			close(ch)
+			h.mu.Unlock()
+		})
+	}
+	return ch, cancel
+}
+
+func (h *chatEventHub) publish(userIDs []string, event chatLiveEvent) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, userID := range userIDs {
+		for ch := range h.subscribers[userID] {
+			select { case ch <- event: default:
+				select { case <-ch: default: }
+				select { case ch <- event: default: }
+			}
+		}
+	}
+}
+
+func (a *authHTTP) events() *chatEventHub {
+	a.eventOnce.Do(func() { if a.eventHub == nil { a.eventHub = newChatEventHub() } })
+	return a.eventHub
+}
+
+func (a *authHTTP) streamChatEvents(w http.ResponseWriter, r *http.Request) {
+	claims, ok := accessClaimsFromContext(r.Context())
+	if !ok { a.writeError(w, r, http.StatusUnauthorized, "unauthorized"); return }
+	flusher, ok := w.(http.Flusher)
+	if !ok { a.writeError(w, r, http.StatusInternalServerError, "stream_unsupported"); return }
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache, no-transform")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	ch, cancel := a.events().subscribe(claims.Subject)
+	defer cancel()
+	_, _ = w.Write([]byte("retry: 3000\n\n"))
+	flusher.Flush()
+	heartbeat := time.NewTicker(20 * time.Second)
+	defer heartbeat.Stop()
+	for {
+		select {
+		case <-r.Context().Done(): return
+		case event, open := <-ch:
+			if !open { return }
+			payload, err := json.Marshal(event)
+			if err != nil { continue }
+			if _, err := w.Write([]byte("event: " + event.Type + "\ndata: " + string(payload) + "\n\n")); err != nil { return }
+			flusher.Flush()
+		case <-heartbeat.C:
+			if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil { return }
+			flusher.Flush()
+		}
 	}
 }
