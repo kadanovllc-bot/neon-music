@@ -121,3 +121,8 @@ This first delivery slice supports text in direct conversations. Group creation,
 - `DELETE /v1/me/devices/{id}` revokes the caller's device and clears its stored push token.
 
 Token storage and device revocation are implemented; actual provider delivery workers and HMS/FCM credentials are not yet configured.
+
+
+## Durable background notification queue
+
+Accepted direct messages now enqueue one `notification_outbox` event per eligible recipient in the same PostgreSQL transaction as the message and delivery receipt. Muted chats and users with messages disabled are excluded. The outbox is durable and idempotent; a provider worker must still claim, deliver, retry and mark events after HMS Push Kit credentials are configured.
