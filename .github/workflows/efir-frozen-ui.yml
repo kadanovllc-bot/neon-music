@@ -143,9 +143,11 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/efir-main-before.sha"
 
       - name: Build release APK
+        env:
+          EFIR_API_BASE_URL: ${{ vars.EFIR_API_BASE_URL }}
         run: |
           cd "$PROJECT_DIR"
-          flutter build apk --release
+          flutter build apk --release --dart-define=EFIR_API_BASE_URL="$EFIR_API_BASE_URL"
 
       - name: Verify frontend source after build
         run: |
