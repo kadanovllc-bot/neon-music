@@ -45,7 +45,7 @@ class EfirAuthService {
  static const apiBaseUrl=String.fromEnvironment('EFIR_API_BASE_URL',defaultValue:'');
  static bool get isConfigured=>apiBaseUrl.trim().startsWith('https://')||apiBaseUrl.trim().startsWith('http://10.');
  static const _storage=FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
- static const _accessKey='efir_auth_access_v1',_refreshKey='efir_auth_refresh_v1',_userKey='efir_auth_user_v1';
+ static const _accessKey='efir_auth_access_v1',_refreshKey='efir_auth_refresh_v1',_userKey='efir_auth_user_v1',_deviceRegisteredKey='efir_device_registered_v1';
  final HttpClient _client=HttpClient()..connectionTimeout=const Duration(seconds:8);
  String? _accessToken,_refreshToken,_userId;
  Future<void>? _refreshInFlight;
@@ -66,7 +66,7 @@ class EfirAuthService {
   _refreshToken=await _storage.read(key:_refreshKey);
   _userId=await _storage.read(key:_userKey);
   if(_refreshToken==null)return;
-  try{await _refreshTokens();}
+  try{await _refreshTokens();await _ensureCurrentDeviceRegistered();}
   on EfirAuthException catch(e){if(e.message=='Сеанс истёк. Войдите снова.')await _clearTokens();rethrow;}
  }
  Future<void> _refreshTokens(){
@@ -84,15 +84,25 @@ class EfirAuthService {
  Future<void> login({required String email,required String password,required String deviceLabel})async{
   final data=await _request('POST','/v1/auth/login',{'email':email,'password':password,'device_label':deviceLabel},auth:false);
   await _saveTokens(data);
+  await _ensureCurrentDeviceRegistered();
  }
  Future<void> register({required String email,required String password,required String username,required String displayName,required String deviceLabel})async{
   final data=await _request('POST','/v1/auth/register',{'email':email,'password':password,'username':username,'display_name':displayName,'device_label':deviceLabel},auth:false);
   await _saveTokens(data);
-  try{await registerCurrentDevice();}catch(_){}
+  await _ensureCurrentDeviceRegistered();
  }
 
+ Future<void> _ensureCurrentDeviceRegistered()async{
+  if(!isSignedIn||!isConfigured)return;
+  final registered=await _storage.read(key:_deviceRegisteredKey);
+  if(registered=='true')return;
+  try{
+   await registerCurrentDevice();
+   await _storage.write(key:_deviceRegisteredKey,value:'true');
+  }catch(_){/* Retry on the next successful session restore or login. */}
+ }
  Future<void> registerCurrentDevice({String? pushToken,String? pushProvider})async{
-  await _request('POST','/v1/me/devices',{'platform':'android','device_label':'Android',if(pushToken!=null)'push_token':pushToken,if(pushProvider!=null)'push_provider':pushProvider});
+  await _request('POST','/v1/me/devices',{'platform':'android','device_label':'Android','app_version':'1.2.9+12',if(pushToken!=null)'push_token':pushToken,if(pushProvider!=null)'push_provider':pushProvider});
  }
  Future<List<Map<String,dynamic>>> listDevices()async{
   final data=await _request('GET','/v1/me/devices',null);
