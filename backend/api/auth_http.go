@@ -392,9 +392,9 @@ func (a *authHTTP) listChatMessages(w http.ResponseWriter,r *http.Request){
 func (a *authHTTP) sendChatMessage(w http.ResponseWriter,r *http.Request){
  claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
  id:=r.PathValue("id");if !isUUIDString(id){a.writeError(w,r,http.StatusBadRequest,"invalid_chat");return}
- var input struct{ClientMessageID string `json:"client_message_id"`;Body string `json:"body"`}
+ var input struct{ClientMessageID string `json:"client_message_id"`;Body string `json:"body"`;ReplyToMessageID string `json:"reply_to_message_id"`}
  if !decodeStrictJSON(w,r,&input,16<<10){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
- msg,err:=a.chats.SendMessage(r.Context(),claims.Subject,id,input.ClientMessageID,input.Body,time.Now().UTC())
+ msg,err:=a.chats.SendMessage(r.Context(),claims.Subject,id,input.ClientMessageID,input.Body,input.ReplyToMessageID,time.Now().UTC())
  switch{case errors.Is(err,errChatInvalid):a.writeError(w,r,http.StatusBadRequest,"invalid_message")
  case errors.Is(err,errChatNotFound):a.writeError(w,r,http.StatusNotFound,"chat_not_found")
  case errors.Is(err,errChatBlocked):a.writeError(w,r,http.StatusForbidden,"chat_not_allowed")
