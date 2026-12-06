@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -104,7 +103,4 @@ func TestPostgresAccountRegistrationIntegration(t *testing.T) {
 		t.Fatalf("failed registration left %d partial user rows", partialRows)
 	}
 
-	// Keep database/sql imported explicitly to make the expected driver
-	// contract clear to this integration test.
-	_ = (*sql.DB)(nil)
 }
