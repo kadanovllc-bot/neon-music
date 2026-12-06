@@ -82,14 +82,14 @@ func(s *huaweiPushSender)Send(ctx context.Context,tokens []string,title,body str
  return nil
 }
 
-func processNotificationJob(ctx context.Context,store *postgresNotificationStore,devices pushTokenStore,sender pushSender,workerID string,job notificationJob){
+func processNotificationJob(ctx context.Context,store notificationStore,devices pushTokenStore,sender pushSender,workerID string,job notificationJob){
  jobCtx,cancel:=context.WithTimeout(ctx,25*time.Second);defer cancel()
  tokens,err:=devices.PushTokensForUser(jobCtx,job.RecipientUserID)
  if err==nil&&len(tokens)>0{err=sender.Send(jobCtx,tokens,"Эфир","Новое сообщение")}
  if err==nil{err=store.MarkDelivered(jobCtx,job.ID,workerID,time.Now().UTC())}
  if err!=nil{if retryErr:=store.Retry(jobCtx,job.ID,workerID,time.Now().UTC(),err.Error(),8);retryErr!=nil{slogWarn("notification retry failed",retryErr)}}
 }
-func runNotificationWorker(ctx context.Context,store *postgresNotificationStore,devices pushTokenStore,sender pushSender,workerID string){
+func runNotificationWorker(ctx context.Context,store notificationStore,devices pushTokenStore,sender pushSender,workerID string){
  ticker:=time.NewTicker(2*time.Second);defer ticker.Stop()
  for{
   if _,err:=store.ReleaseExpiredLeases(ctx,time.Now().UTC(),2*time.Minute);err!=nil{slogWarn("notification lease recovery failed",err)}
