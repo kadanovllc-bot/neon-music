@@ -66,6 +66,9 @@ func(s *postgresChatStore)CreateDirect(ctx context.Context,userID,recipientID st
  var blocked bool
  if err:=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM user_blocks WHERE (blocker_user_id=$1::uuid AND blocked_user_id=$2::uuid) OR (blocker_user_id=$2::uuid AND blocked_user_id=$1::uuid))`,userID,recipientID).Scan(&blocked);err!=nil{return "",err}
  if blocked{return "",errChatBlocked}
+ var directPolicy string
+ if err:=tx.QueryRowContext(ctx,`SELECT COALESCE(allow_direct_messages,'everyone') FROM user_privacy_settings WHERE user_id=$1::uuid`,recipientID).Scan(&directPolicy);err!=nil&&!errors.Is(err,sql.ErrNoRows){return "",err}
+ if directPolicy!=""&&directPolicy!="everyone"{return "",errChatBlocked}
  var conversationID string
  err=tx.QueryRowContext(ctx,`
  SELECT c.id::text FROM conversations c
