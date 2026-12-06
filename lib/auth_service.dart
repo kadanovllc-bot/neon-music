@@ -221,6 +221,13 @@ class EfirAuthService {
      }
      if(line.startsWith('data:'))dataLines.add(line.substring(5).trimLeft());
     }
+    // A server may close a clean stream without a trailing blank line.
+    // Dispatch its final complete data payload before reconnecting.
+    if(dataLines.isNotEmpty){
+     final decoded=decodeChatEventData(dataLines);
+     dataLines=[];
+     if(decoded!=null)yield decoded;
+    }
     stableConnection=DateTime.now().difference(connectedAt)>=const Duration(seconds:30);
    }catch(error){
     // Reconnect below after a transient transport or server failure.
