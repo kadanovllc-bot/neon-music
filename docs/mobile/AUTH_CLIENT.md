@@ -38,4 +38,4 @@ The chat screen restores the signed-in account, fetches the server inbox, loads 
 
 ## Device registration
 
-The client automatically registers device metadata after login/session restoration and exposes methods to list and revoke devices. It records Android, iOS or desktop correctly. Native push-token acquisition and registration are still pending; actual notifications require the platform SDK, a token, and server credentials for the selected provider.
+The client automatically registers device metadata after login/session restoration and exposes methods to list and revoke devices. It records Android, iOS or desktop correctly. Native push-token acquisition and refresh callbacks are still pending; the auth service provides the authenticated registration call once a platform SDK supplies a token. Actual notifications also require server credentials for the selected provider.
