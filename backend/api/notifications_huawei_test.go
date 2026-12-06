@@ -92,8 +92,7 @@ func TestPushDeliveryRevokesExpiredProviderToken(t *testing.T){
  if sender.calls!=1{t.Fatalf("sender calls=%d",sender.calls)}
 }
 
-func TestDeviceRegistrationRejectsUnimplementedWebPushProvider(t *testing.T) {
- store := &postgresDeviceStore{}
- _, err := store.RegisterDevice(context.Background(), "00000000-0000-0000-0000-000000000001", deviceRegistration{Platform:"web", PushProvider:"webpush", PushToken:"web-token"}, time.Now())
- if !errors.Is(err, errDeviceInvalid) { t.Fatalf("expected web push to remain unavailable until its sender is implemented, got %v", err) }
+func TestPushRegistryRejectsUnimplementedWebPushProvider(t *testing.T) {
+ err := (pushSenderRegistry{}).SendToUser(context.Background(), map[string][]string{"webpush": {"web-token"}}, "Эфир", "Новое сообщение")
+ if err == nil { t.Fatal("expected unsupported web push provider to be rejected") }
 }
