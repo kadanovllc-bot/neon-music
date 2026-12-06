@@ -194,6 +194,7 @@ func main() {
 				os.Exit(1)
 			}
 			auth = &authHTTP{
+				profiles: newPostgresProfileStore(db),
 				accounts: newPostgresAccountStore(db),
 				sessions: newPostgresSessionStore(db),
 				tokens: tokens,
