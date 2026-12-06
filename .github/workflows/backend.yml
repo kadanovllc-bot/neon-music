@@ -76,7 +76,7 @@ jobs:
         working-directory: backend/api
         env:
           DATABASE_URL: postgres://efir_test:efir_test_password@localhost:5432/efir_test?sslmode=disable
-        run: go test ./... -run 'TestPostgres(AccountRegistration|Session|Preference).*Integration' -count=1
+        run: go test ./... -run 'TestPostgres(AccountRegistration|Session|Preference|Profile).*Integration' -count=1
       - name: Verify expected schema objects
         env:
           PGPASSWORD: efir_test_password
