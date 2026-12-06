@@ -99,7 +99,7 @@ func runNotificationWorker(ctx context.Context,store notificationStore,devices p
    semaphore:=make(chan struct{},8)
    for _,job:=range jobs{
     select{case semaphore<-struct{}{}:case <-ctx.Done():break}
-    if ctx.Err()!=nil{break}
+    if ctx.Err()!=nil{select{case <-semaphore:default:};break}
     current:=job
     workers.Add(1)
     go func(){defer workers.Done();defer func(){<-semaphore}();processNotificationJob(ctx,store,devices,sender,workerID,current)}()
