@@ -196,6 +196,7 @@ func main() {
 			auth = &authHTTP{
 				profiles: newPostgresProfileStore(db),
 				chats: newPostgresChatStore(db),
+				devices: newPostgresDeviceStore(db),
 				accounts: newPostgresAccountStore(db),
 				sessions: newPostgresSessionStore(db),
 				tokens: tokens,
