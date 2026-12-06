@@ -21,26 +21,26 @@ func TestChatUUIDValidation(t *testing.T){
 }
 func TestCreateDirectChatHandler(t *testing.T){
  store:=&fakeChatStore{directID:"550e8400-e29b-41d4-a716-446655440000"};a:=&authHTTP{chats:store}
- req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/direct",strings.NewReader(\`{"recipient":"550e8400-e29b-41d4-a716-446655440001"}\`)))
+ req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/direct",strings.NewReader(`{"recipient":"550e8400-e29b-41d4-a716-446655440001"}`)))
  res:=httptest.NewRecorder();a.createDirectChat(res,req)
  if res.Code!=http.StatusOK||!strings.Contains(res.Body.String(),store.directID){t.Fatalf("status=%d body=%s",res.Code,res.Body.String())}
 }
 func TestCreateDirectChatRejectsInvalidUserID(t *testing.T){
  a:=&authHTTP{chats:&fakeChatStore{}}
- req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/direct",strings.NewReader(\`{"recipient":"bad"}\`)))
+ req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/direct",strings.NewReader(`{"recipient":"bad"}`)))
  res:=httptest.NewRecorder();a.createDirectChat(res,req)
  if res.Code!=http.StatusBadRequest{t.Fatalf("status=%d",res.Code)}
 }
 func TestSendChatMessageHandler(t *testing.T){
  store:=&fakeChatStore{};a:=&authHTTP{chats:store}
- req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/550e8400-e29b-41d4-a716-446655440000/messages",strings.NewReader(\`{"client_message_id":"client-1","body":"hello"}\`)))
+ req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/550e8400-e29b-41d4-a716-446655440000/messages",strings.NewReader(`{"client_message_id":"client-1","body":"hello"}`)))
  req.SetPathValue("id","550e8400-e29b-41d4-a716-446655440000")
  res:=httptest.NewRecorder();a.sendChatMessage(res,req)
  if res.Code!=http.StatusCreated||!strings.Contains(res.Body.String(),"\\\"body\\\":\\\"hello\\\""){t.Fatalf("status=%d body=%s",res.Code,res.Body.String())}
 }
 func TestSendChatMessageMapsIdempotencyConflict(t *testing.T){
  a:=&authHTTP{chats:&fakeChatStore{sendErr:errChatIdempotencyConflict}}
- req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/550e8400-e29b-41d4-a716-446655440000/messages",strings.NewReader(\`{"client_message_id":"client-1","body":"hello"}\`)))
+ req:=chatRequestContext(httptest.NewRequest(http.MethodPost,"/v1/chats/550e8400-e29b-41d4-a716-446655440000/messages",strings.NewReader(`{"client_message_id":"client-1","body":"hello"}`)))
  req.SetPathValue("id","550e8400-e29b-41d4-a716-446655440000")
  res:=httptest.NewRecorder();a.sendChatMessage(res,req)
  if res.Code!=http.StatusConflict{t.Fatalf("status=%d",res.Code)}
