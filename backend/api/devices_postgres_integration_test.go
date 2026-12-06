@@ -34,4 +34,7 @@ func TestPostgresDeviceRepositoryIntegration(t *testing.T){
  if _,err:=store.RegisterDevice(ctx,account.UserID,deviceRegistration{Platform:"ios",PushProvider:"fcm",PushToken:"wrong-platform-token"},now);err!=errDeviceInvalid{t.Fatalf("cross-platform provider error=%v",err)}
  if _,err:=store.RegisterDevice(ctx,account.UserID,deviceRegistration{Platform:"ios",PushProvider:"apns",PushToken:"apns-token-"+suffix},now);err!=nil{t.Fatalf("valid APNs registration failed: %v",err)}
  if _,err:=store.RegisterDevice(ctx,account.UserID,deviceRegistration{Platform:"android",PushProvider:"fcm",PushToken:"fcm-token-"+suffix},now);err!=nil{t.Fatalf("valid FCM registration failed: %v",err)}
+ if err:=store.RevokePushToken(ctx,"fcm","fcm-token-"+suffix);err!=nil{t.Fatalf("revoke invalid FCM token: %v",err)}
+ tokens,err=store.PushTokensForUser(ctx,account.UserID);if err!=nil{t.Fatal(err)}
+ if len(tokens["fcm"])!=0{t.Fatalf("invalid FCM token remained active: %+v",tokens["fcm"])}
 }
