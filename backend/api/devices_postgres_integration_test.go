@@ -31,4 +31,7 @@ func TestPostgresDeviceRepositoryIntegration(t *testing.T){
  if len(items)!=0{t.Fatalf("revoked device still active: %+v",items)}
  if _,err:=store.RegisterDevice(ctx,account.UserID,deviceRegistration{DeviceLabel:"Huawei Pura 70",Platform:"android",PushProvider:"hms",PushToken:token},now.Add(3*time.Minute));err!=nil{t.Fatal(err)}
  if _,err:=store.RegisterDevice(ctx,account.UserID,deviceRegistration{Platform:"unknown"},now);err!=errDeviceInvalid{t.Fatalf("invalid platform error=%v",err)}
+ if _,err:=store.RegisterDevice(ctx,account.UserID,deviceRegistration{Platform:"ios",PushProvider:"fcm",PushToken:"wrong-platform-token"},now);err!=errDeviceInvalid{t.Fatalf("cross-platform provider error=%v",err)}
+ if _,err:=store.RegisterDevice(ctx,account.UserID,deviceRegistration{Platform:"ios",PushProvider:"apns",PushToken:"apns-token-"+suffix},now);err!=nil{t.Fatalf("valid APNs registration failed: %v",err)}
+ if _,err:=store.RegisterDevice(ctx,account.UserID,deviceRegistration{Platform:"android",PushProvider:"fcm",PushToken:"fcm-token-"+suffix},now);err!=nil{t.Fatalf("valid FCM registration failed: %v",err)}
 }
