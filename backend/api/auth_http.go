@@ -376,7 +376,8 @@ func (a *authHTTP) listChatMessages(w http.ResponseWriter,r *http.Request){
  claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
  id:=r.PathValue("id");if !isUUIDString(id){a.writeError(w,r,http.StatusBadRequest,"invalid_chat");return}
  limit:=50;if raw:=r.URL.Query().Get("limit");raw!=""{n,err:=strconv.Atoi(raw);if err!=nil{a.writeError(w,r,http.StatusBadRequest,"invalid_request");return};limit=n}
- items,err:=a.chats.ListMessages(r.Context(),claims.Subject,id,r.URL.Query().Get("before"),limit)
+ before:=r.URL.Query().Get("before");if before!=""{if _,err:=time.Parse(time.RFC3339Nano,before);err!=nil{a.writeError(w,r,http.StatusBadRequest,"invalid_cursor");return}}
+ items,err:=a.chats.ListMessages(r.Context(),claims.Subject,id,before,limit)
  if errors.Is(err,errChatNotFound){a.writeError(w,r,http.StatusNotFound,"chat_not_found");return};if err!=nil{a.writeError(w,r,http.StatusInternalServerError,"internal_error");return};writeJSON(w,http.StatusOK,map[string]any{"messages":items})
 }
 func (a *authHTTP) sendChatMessage(w http.ResponseWriter,r *http.Request){
@@ -387,6 +388,7 @@ func (a *authHTTP) sendChatMessage(w http.ResponseWriter,r *http.Request){
  msg,err:=a.chats.SendMessage(r.Context(),claims.Subject,id,input.ClientMessageID,input.Body,time.Now().UTC())
  switch{case errors.Is(err,errChatInvalid):a.writeError(w,r,http.StatusBadRequest,"invalid_message")
  case errors.Is(err,errChatNotFound):a.writeError(w,r,http.StatusNotFound,"chat_not_found")
+ case errors.Is(err,errChatBlocked):a.writeError(w,r,http.StatusForbidden,"chat_not_allowed")
  case errors.Is(err,errChatIdempotencyConflict):a.writeError(w,r,http.StatusConflict,"message_id_conflict")
  case err!=nil:a.writeError(w,r,http.StatusInternalServerError,"internal_error")
  default:writeJSON(w,http.StatusCreated,msg)}
