@@ -8,8 +8,8 @@ import (
  "testing"
  "time"
 )
-type fakeDeviceStore struct{registered userDevice;items []userDevice;registerErr,revokeErr error}
-func(f *fakeDeviceStore)RegisterDevice(_ context.Context,_ string,_ deviceRegistration,_ time.Time)(userDevice,error){return f.registered,f.registerErr}
+type fakeDeviceStore struct{registered userDevice;items []userDevice;input deviceRegistration;registerErr,revokeErr error}
+func(f *fakeDeviceStore)RegisterDevice(_ context.Context,_ string,input deviceRegistration,_ time.Time)(userDevice,error){f.input=input;return f.registered,f.registerErr}
 func(f *fakeDeviceStore)ListDevices(context.Context,string)([]userDevice,error){return f.items,nil}
 func(f *fakeDeviceStore)RevokeDevice(context.Context,string,string,time.Time)error{return f.revokeErr}
 func TestRegisterDeviceHandler(t *testing.T){
@@ -31,4 +31,14 @@ func TestRevokeDeviceMapsMissing(t *testing.T){
  req.SetPathValue("id","550e8400-e29b-41d4-a716-446655440000")
  res:=httptest.NewRecorder();a.revokeDevice(res,req)
  if res.Code!=http.StatusNotFound{t.Fatalf("status=%d",res.Code)}
+}
+
+func TestRegisterDevicePassesProviderAndPlatform(t *testing.T) {
+ store:=&fakeDeviceStore{registered:userDevice{ID:"ios-1",Platform:"ios"}}
+ a:=&authHTTP{devices:store}
+ body:=`{"platform":"ios","device_label":"iPhone","push_provider":"apns","push_token":"apns-device-token","app_version":"2.0"}`
+ req:=profileRequestContext(httptest.NewRequest(http.MethodPost,"/v1/me/devices",strings.NewReader(body)))
+ res:=httptest.NewRecorder();a.registerDevice(res,req)
+ if res.Code!=http.StatusOK{t.Fatalf("status=%d body=%s",res.Code,res.Body.String())}
+ if store.input.Platform!="ios"||store.input.PushProvider!="apns"||store.input.PushToken!="apns-device-token"{t.Fatalf("provider registration payload lost: %+v",store.input)}
 }
