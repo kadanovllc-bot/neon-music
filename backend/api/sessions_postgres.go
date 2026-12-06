@@ -180,6 +180,26 @@ func (s *postgresSessionStore) RotateRefreshToken(
 	}, nil
 }
 
+// IsSessionActive confirms that a signed access token still belongs to a
+// non-revoked, non-expired server-side session.
+func (s *postgresSessionStore) IsSessionActive(ctx context.Context, userID, sessionID string, now time.Time) (bool, error) {
+	if s == nil || s.db == nil {
+		return false, errSessionDatabaseUnavailable
+	}
+	var active bool
+	err := s.db.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM user_sessions
+			WHERE id = $1::uuid AND user_id = $2::uuid
+			  AND revoked_at IS NULL AND expires_at > $3
+		)
+	`, sessionID, userID, now).Scan(&active)
+	if err != nil {
+		return false, fmt.Errorf("check active session: %w", err)
+	}
+	return active, nil
+}
+
 // RevokeSession revokes a single active session belonging to the user.
 func (s *postgresSessionStore) RevokeSession(
 	ctx context.Context, userID, sessionID, reason string, now time.Time,
