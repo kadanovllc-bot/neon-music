@@ -29,3 +29,8 @@ If the variable is unset, the account screen remains available but network sign-
 ## Profile data
 
 When signed in, the account settings screen loads the server profile and saves username, display name and biography through `/v1/me/profile`. If the server is unavailable, the current values remain saved locally and the UI reports that server synchronization did not complete.
+
+
+## Messenger synchronization
+
+The chat screen now restores the signed-in account, fetches the server inbox, loads message history when a direct chat is opened, sends text messages with client-generated idempotency IDs, and marks incoming messages as read. Local drafts and local history remain available as a fallback. Live WebSocket updates and push notifications are not yet enabled, so remote messages appear on the next inbox/history refresh rather than instantly while the chat is closed.
