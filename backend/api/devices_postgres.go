@@ -68,3 +68,14 @@ func(s *postgresDeviceStore)RevokeDevice(ctx context.Context,userID,deviceID str
  result,err:=s.db.ExecContext(ctx,`UPDATE user_devices SET revoked_at=$3,push_token=NULL WHERE id=$1::uuid AND user_id=$2::uuid AND revoked_at IS NULL`,deviceID,userID,now)
  if err!=nil{return err};n,err:=result.RowsAffected();if err!=nil{return err};if n==0{return errDeviceNotFound};return nil
 }
+
+func (s *postgresDeviceStore) RevokePushToken(ctx context.Context, provider, token string) error {
+ if s == nil || s.db == nil { return errors.New("device database unavailable") }
+ provider = strings.TrimSpace(strings.ToLower(provider))
+ token = strings.TrimSpace(token)
+ if provider == "" || token == "" { return errDeviceInvalid }
+ _, err := s.db.ExecContext(ctx, `UPDATE user_devices
+  SET revoked_at=NOW(), push_token=NULL
+  WHERE push_provider=$1 AND push_token=$2 AND revoked_at IS NULL`, provider, token)
+ return err
+}
