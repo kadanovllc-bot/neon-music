@@ -1,6 +1,6 @@
 # Efir authentication API contract
 
-Status: implementation contract only. These endpoints are not yet connected to PostgreSQL and do not provide live authentication.
+Status: implementation contract only. These endpoints are not yet exposed by the HTTP server and do not provide live authentication. The PostgreSQL registration repository and session primitives are implemented but are not yet wired to routes.
 
 ## Baseline rules
 
@@ -67,7 +67,7 @@ Expected status codes: 400 invalid request; 401 missing or invalid authenticatio
 
 ## Readiness boundary
 
-This document and migration define the contract and data model only. Registration, login, email or phone verification, token signing, rate limiting, PostgreSQL integration, and the Flutter client must be implemented and tested separately before accounts can be described as operational.
+This document defines the API contract and readiness boundary. The transactional PostgreSQL registration repository has been implemented, but it has not yet been exercised against a live database in CI. Login, email or phone verification, route wiring, authentication middleware, rate limiting, and the Flutter client remain incomplete. Accounts must not be described as operational until end-to-end integration tests pass.
 
 
 ## Implemented foundation (not yet live authentication)
@@ -75,3 +75,6 @@ This document and migration define the contract and data model only. Registratio
 The Go API now contains an Argon2id password-hash helper, signed short-lived access-token primitives (HS256), and opaque refresh-token generation with SHA-256 digest verification. Access-token signing requires a runtime secret of at least 32 bytes; no secret is stored in the repository. The PostgreSQL session store now implements transactional session creation, refresh rotation, expiry handling, single-session revocation, and family-wide revocation when a previously rotated refresh token is reused. Unit tests cover token validation and refresh-token hashing. The current policy uses a 16-byte random salt, 64 MiB memory, 3 iterations, parallelism 2, and a 32-byte derived key. Encoded hashes carry their algorithm parameters. Verification rejects malformed hashes and parameters outside the configured policy before allocating Argon2 memory.
 
 These primitives and repository methods are not yet wired to registration, login, refresh, or logout routes. No authentication endpoint is exposed and no access-token signing key is configured. The PostgreSQL session adapter has not yet been exercised against a live database in CI. Do not treat the API as an account service until the routes, middleware, rate limiting, and end-to-end integration tests are complete.
+
+
+The current registration repository validates and normalizes email, username, display name, password length, and device label. It hashes the password with the configured Argon2id helper, then creates the user, password identity, profile, default privacy settings, default notification settings, preference document, and initial refresh session in one PostgreSQL transaction. Only the refresh-token digest is persisted. Unique-constraint conflicts are mapped to a generic account-conflict result. The repository is not mounted as an HTTP endpoint; database-backed integration coverage is still required.
