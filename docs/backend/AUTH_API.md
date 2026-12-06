@@ -98,7 +98,7 @@ Configure DATABASE_URL and ACCESS_TOKEN_SECRET in the deployment environment. AC
 
 Authenticated users can list up to 100 active sessions, including device label, creation time, last activity, expiry, and an indicator for the current session. A user can revoke another session by ID; the current session cannot be deleted through that endpoint. POST /v1/auth/logout-all revokes all active sessions, including the current one, with the security_reset reason.
 
-The HTTP server applies per-process fixed-window limits using the remote peer IP (not untrusted X-Forwarded-For): registration 3 requests/hour, login 5 requests/minute, and refresh 30 requests/minute. Rejected requests receive HTTP 429 and Retry-After. This is a protective baseline, not a distributed limiter: before horizontally scaling or public launch, move counters to shared Redis or an equivalent atomic store and configure trusted-proxy IP handling.
+The HTTP server applies per-process fixed-window limits using the remote peer IP (not untrusted X-Forwarded-For): registration 3 requests/hour, login 5 requests/minute, refresh 30 requests/minute, device registration 20 requests/hour, device revocation 30 requests/minute, direct-chat creation 20 requests/minute, and message sending 60 requests/minute. Rejected requests receive HTTP 429 and Retry-After. This is a protective baseline, not a distributed limiter: before horizontally scaling or public launch, move counters to shared Redis or an equivalent atomic store and configure trusted-proxy IP handling.
 
 
 ## Messenger API
@@ -111,7 +111,7 @@ Authenticated chat endpoints:
 - `POST /v1/chats/{id}/messages` accepts `client_message_id` and `body`. Repeated identical submissions are idempotent; reusing the ID with a different body returns `409`.
 - `POST /v1/chats/{id}/read` updates the read receipts for incoming messages.
 
-This first delivery slice supports text in direct conversations. Group creation, attachments/media uploads, WebSocket live delivery, and typing/presence remain separate implementation steps. The durable notification outbox and provider-aware dispatch worker are implemented. The worker groups a user’s active device tokens by provider and routes each group through its registered adapter. HMS has a working sender; FCM and APNs sender adapters and their server credentials are still required before Android-with-Google and iOS push delivery can be enabled.
+This delivery slice supports text in direct conversations. Group creation, attachments/media uploads, WebSocket live delivery, and typing/presence remain separate implementation steps. The durable notification outbox and provider-aware dispatch worker are implemented. The worker groups a user’s active device tokens by provider and routes them through HMS, FCM HTTP v1 and APNs adapters. Actual delivery requires server credentials and native token registration for each platform.
 
 
 ## Device registration
@@ -120,7 +120,7 @@ This first delivery slice supports text in direct conversations. Group creation,
 - `GET /v1/me/devices` lists active devices without exposing push tokens.
 - `DELETE /v1/me/devices/{id}` revokes the caller's device and clears its stored push token.
 
-Token storage and device revocation are implemented. The Huawei provider worker is available but remains disabled until its three server credentials are configured and a device has registered an HMS token.
+Token storage, platform/provider validation, device revocation, and automatic invalid-token cleanup are implemented. The provider worker remains disabled until at least one provider has valid server credentials and a device has registered a token for that provider.
 
 
 ## Durable background notification queue
@@ -130,7 +130,7 @@ Accepted direct messages now enqueue one `notification_outbox` event per eligibl
 
 ### Huawei delivery worker configuration
 
-The API process starts its background outbox worker only when `EFIR_HMS_APP_ID`, `EFIR_HMS_CLIENT_ID` and `EFIR_HMS_CLIENT_SECRET` are all set in the server environment. The worker fetches active HMS tokens from `user_devices`, sends a privacy-preserving generic notification, and retries transient failures. Without credentials it remains disabled; queued events remain durable. Credentials must be configured in the backend secret manager, never in the mobile app.
+The API process starts its background outbox worker when at least one provider is configured. The worker fetches active tokens grouped by provider, sends a privacy-preserving generic notification, revokes expired FCM/APNs registrations, and retries transient failures with bounded exponential backoff. Without provider credentials it remains disabled; queued events remain durable. Credentials must be configured in the backend secret manager, never in the mobile app.
 
 
 ## Cross-platform push routing status
@@ -143,7 +143,7 @@ The device API accepts only valid platform/provider pairs:
 
 The database enforces the same matrix. Device tokens are grouped by provider during delivery, and a user may have several active devices across platforms. The Flutter auth client now records the actual native platform instead of labelling every installation as Android.
 
-Current implementation boundary: the provider registry and grouped token routing are active, and the Huawei HMS sender is implemented. FCM and APNs sender adapters, native token acquisition callbacks, and their provider credentials are not yet implemented/configured. Do not treat push delivery as cross-platform complete until those adapters and device-side SDK integrations pass provider sandbox tests.
+Current implementation boundary: the provider registry, grouped token routing, HMS sender, FCM HTTP v1 sender, and APNs JWT sender are implemented. Expired FCM/APNs tokens are detected and revoked from the active device registry. Native HMS/FCM/APNs token acquisition, platform entitlements/config files, and server credentials still need to be integrated and tested on physical devices before push delivery is considered complete.
 
 
 ### Provider credentials
@@ -153,3 +153,6 @@ Current implementation boundary: the provider registry and grouped token routing
 - APNs: `EFIR_APNS_TEAM_ID`, `EFIR_APNS_KEY_ID`, `EFIR_APNS_BUNDLE_ID`, `EFIR_APNS_PRIVATE_KEY` (PEM), optional `EFIR_APNS_USE_SANDBOX=true` for development.
 
 All credentials are backend-only secrets. Never add them to Flutter build arguments, app resources, or the public repository. FCM uses a short-lived OAuth 2.0 access token from the service account. APNs uses ES256 provider JWT authentication; tokens are refreshed before the one-hour validity boundary.
+
+
+The Flutter chat client persists failed outbound messages in a local outbox and retries them after session/network recovery. Client-generated idempotency IDs are retained across retries. The inbox refresh prevents overlapping requests and pauses while the app is not resumed.
