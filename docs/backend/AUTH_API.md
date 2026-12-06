@@ -144,3 +144,12 @@ The device API accepts only valid platform/provider pairs:
 The database enforces the same matrix. Device tokens are grouped by provider during delivery, and a user may have several active devices across platforms. The Flutter auth client now records the actual native platform instead of labelling every installation as Android.
 
 Current implementation boundary: the provider registry and grouped token routing are active, and the Huawei HMS sender is implemented. FCM and APNs sender adapters, native token acquisition callbacks, and their provider credentials are not yet implemented/configured. Do not treat push delivery as cross-platform complete until those adapters and device-side SDK integrations pass provider sandbox tests.
+
+
+### Provider credentials
+
+- HMS: `EFIR_HMS_APP_ID`, `EFIR_HMS_CLIENT_ID`, `EFIR_HMS_CLIENT_SECRET`.
+- FCM: `EFIR_FCM_SERVICE_ACCOUNT_JSON` containing the Firebase service-account JSON. The service account needs permission to send FCM messages for the target Firebase project.
+- APNs: `EFIR_APNS_TEAM_ID`, `EFIR_APNS_KEY_ID`, `EFIR_APNS_BUNDLE_ID`, `EFIR_APNS_PRIVATE_KEY` (PEM), optional `EFIR_APNS_USE_SANDBOX=true` for development.
+
+All credentials are backend-only secrets. Never add them to Flutter build arguments, app resources, or the public repository. FCM uses a short-lived OAuth 2.0 access token from the service account. APNs uses ES256 provider JWT authentication; tokens are refreshed before the one-hour validity boundary.
