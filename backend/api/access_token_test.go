@@ -63,3 +63,19 @@ func TestAccessTokenRejectsMissingIdentity(t *testing.T) {
 		t.Fatalf("expected missing subject rejection, got %v", err)
 	}
 }
+
+
+func TestRefreshTokenIsOpaqueAndVerifiable(t *testing.T) {
+	first, err := generateRefreshToken()
+	if err != nil { t.Fatal(err) }
+	second, err := generateRefreshToken()
+	if err != nil { t.Fatal(err) }
+	if first == second { t.Fatal("refresh tokens must be unique") }
+	digest, err := hashRefreshToken(first)
+	if err != nil { t.Fatal(err) }
+	if len(digest) != 64 { t.Fatalf("unexpected digest length: %d", len(digest)) }
+	if !verifyRefreshToken(first, digest) { t.Fatal("valid refresh token was rejected") }
+	if verifyRefreshToken(second, digest) { t.Fatal("different refresh token was accepted") }
+	if verifyRefreshToken("malformed", digest) { t.Fatal("malformed refresh token was accepted") }
+	if verifyRefreshToken(first, "not-a-hash") { t.Fatal("malformed stored digest was accepted") }
+}
