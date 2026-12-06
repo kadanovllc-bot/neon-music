@@ -215,9 +215,6 @@ class EfirAuthService {
        final decoded=decodeChatEventData(dataLines);
        dataLines=[];
        if(decoded!=null)yield decoded;
-        final decoded=jsonDecode(payload);
-        if(decoded is Map<String,dynamic>)yield decoded;
-       }catch(_){/* Ignore malformed event and keep stream alive. */}
       }
       continue;
      }
