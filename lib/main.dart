@@ -853,6 +853,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
   };
   final unreadCounts=<String,int>{};
   final remoteChatIds=<String,String>{};
+  final remoteUserIds=<String,String>{};
   final groupMembers=<String,List<String>>{};
 
   bool _openingNotificationChat=false;
@@ -917,8 +918,10 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         for (final item in remote) {
-          final name = item.otherDisplayName.isNotEmpty ? item.otherDisplayName : (item.otherUsername.isNotEmpty ? item.otherUsername : item.id);
+          final name = item.type=='group'&&item.title.isNotEmpty ? item.title : (item.otherDisplayName.isNotEmpty ? item.otherDisplayName : (item.otherUsername.isNotEmpty ? item.otherUsername : item.id));
           remoteChatIds[name] = item.id;
+          if(item.type=='direct'&&item.otherUserId.isNotEmpty)remoteUserIds[name]=item.otherUserId;
+          if(item.type=='group')groupMembers.putIfAbsent(name,()=>[]);
           if (!chats.containsKey(name) || chats[name]!.isEmpty) {
             chats[name] = item.lastMessage.isEmpty ? <String>[] : <String>[item.lastMessage];
           } else if (chats[name]!.length == 1 && item.lastMessage.isNotEmpty) {
@@ -1127,8 +1130,26 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
     final members=List<String>.from(result['members'] as List);
     if(groupName.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Укажите название группы.')));return;}
     if(chats.containsKey(groupName)){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Чат с таким названием уже существует.')));return;}
-    setState((){chats[groupName]=['Группа создана на этом устройстве.'];groupMembers[groupName]=members;});
-    await _saveChats();if(mounted)openChat(groupName);
+    if(EfirAuthService.instance.isSignedIn&&EfirAuthService.isConfigured){
+      final memberIds=members.map((name)=>remoteUserIds[name]).whereType<String>().where((id)=>id.isNotEmpty).toSet().toList();
+      if(memberIds.length!=members.length){
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Для создания общей группы выберите участников, уже зарегистрированных в Эфире.')));
+        return;
+      }
+      try{
+        final id=await EfirAuthService.instance.createGroupChat(groupName,memberIds);
+        remoteChatIds[groupName]=id;
+        groupMembers[groupName]=members;
+        await _loadRemoteChats();
+        if(mounted)openChat(groupName);
+      }catch(e){
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось создать группу на сервере. Проверьте участников и подключение.')));
+        debugPrint('Эфир group create: $e');
+      }
+    }else{
+      setState((){chats[groupName]=['Группа создана на этом устройстве.'];groupMembers[groupName]=members;});
+      await _saveChats();if(mounted)openChat(groupName);
+    }
   }
   Future<void> _shareStory() async {
     final kind=await showModalBottomSheet<String>(
