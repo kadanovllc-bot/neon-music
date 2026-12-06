@@ -17,7 +17,7 @@ const maxJSONBodyBytes = 1 << 20
 var (
 	errEmptyJSONBody = errors.New("request body is required")
 	errInvalidJSON   = errors.New("request body must contain one JSON object")
-	usernamePattern  = regexp.MustCompile(`^[a-z0-9_]{3,32}$`)
+	profileUsernamePattern  = regexp.MustCompile(`^[a-z0-9_]{3,32}$`)
 )
 
 type profileInput struct {
@@ -35,7 +35,7 @@ func validateProfileInput(input profileInput) (profileInput, error) {
 	input.Bio = strings.TrimSpace(input.Bio)
 	input.WebsiteURL = strings.TrimSpace(input.WebsiteURL)
 
-	if !usernamePattern.MatchString(input.Username) {
+	if !profileUsernamePattern.MatchString(input.Username) {
 		return profileInput{}, errors.New("username must be 3-32 lowercase letters, digits, or underscores")
 	}
 	if input.DisplayName == "" || utf8.RuneCountInString(input.DisplayName) > 80 {
