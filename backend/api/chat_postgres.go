@@ -53,9 +53,8 @@ func(s *postgresChatStore)CreateDirect(ctx context.Context,userID,recipientID st
  tx,err:=s.db.BeginTx(ctx,nil);if err!=nil{return "",err};defer func(){_=tx.Rollback()}()
  if !isUUIDString(recipientID) {
   if !profileUsernamePattern.MatchString(strings.ToLower(recipientID)){return "",errChatInvalid}
-  var allow string
-  err=tx.QueryRowContext(ctx,`SELECT p.user_id::text,COALESCE(ps.allow_direct_messages,'everyone') FROM user_profiles p JOIN users u ON u.id=p.user_id LEFT JOIN user_privacy_settings ps ON ps.user_id=p.user_id WHERE lower(p.username)=$1 AND p.searchable_by_username=true AND p.profile_visibility='public' AND u.status='active'`,strings.ToLower(recipientID)).Scan(&recipientID,&allow)
-  if errors.Is(err,sql.ErrNoRows){return "",errChatNotFound};if err!=nil{return "",err};if allow!="everyone"{return "",errChatBlocked}
+  err=tx.QueryRowContext(ctx,`SELECT p.user_id::text FROM user_profiles p JOIN users u ON u.id=p.user_id WHERE lower(p.username)=$1 AND p.searchable_by_username=true AND p.profile_visibility='public' AND u.status='active'`,strings.ToLower(recipientID)).Scan(&recipientID)
+  if errors.Is(err,sql.ErrNoRows){return "",errChatNotFound};if err!=nil{return "",err}
  }
  if userID==recipientID{return "",errChatInvalid}
  rows,err:=tx.QueryContext(ctx,`SELECT id::text,status FROM users WHERE id IN ($1::uuid,$2::uuid) ORDER BY id FOR UPDATE`,userID,recipientID)
@@ -68,7 +67,6 @@ func(s *postgresChatStore)CreateDirect(ctx context.Context,userID,recipientID st
  if blocked{return "",errChatBlocked}
  var directPolicy string
  if err:=tx.QueryRowContext(ctx,`SELECT COALESCE(allow_direct_messages,'everyone') FROM user_privacy_settings WHERE user_id=$1::uuid`,recipientID).Scan(&directPolicy);err!=nil&&!errors.Is(err,sql.ErrNoRows){return "",err}
- if directPolicy!=""&&directPolicy!="everyone"{return "",errChatBlocked}
  var conversationID string
  err=tx.QueryRowContext(ctx,`
  SELECT c.id::text FROM conversations c
@@ -79,7 +77,9 @@ func(s *postgresChatStore)CreateDirect(ctx context.Context,userID,recipientID st
  ORDER BY c.created_at LIMIT 1
  `,userID,recipientID).Scan(&conversationID)
  if err!=nil&&!errors.Is(err,sql.ErrNoRows){return "",err}
+ if err==nil&&directPolicy=="nobody"{return "",errChatBlocked}
  if errors.Is(err,sql.ErrNoRows){
+  if directPolicy!=""&&directPolicy!="everyone"{return "",errChatBlocked}
   if err=tx.QueryRowContext(ctx,`INSERT INTO conversations(conversation_type,created_by) VALUES('direct',$1::uuid) RETURNING id::text`,userID).Scan(&conversationID);err!=nil{return "",err}
   if _,err=tx.ExecContext(ctx,`INSERT INTO conversation_members(conversation_id,user_id,role) VALUES($1::uuid,$2::uuid,'owner'),($1::uuid,$3::uuid,'member')`,conversationID,userID,recipientID);err!=nil{return "",err}
  }
@@ -130,7 +130,7 @@ func(s *postgresChatStore)SendMessage(ctx context.Context,userID,conversationID,
  var member bool
  if err=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1::uuid AND user_id=$2::uuid)`,conversationID,userID).Scan(&member);err!=nil{return chatMessage{},err};if !member{return chatMessage{},errChatNotFound}
  var blocked bool
- if err=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM conversations c JOIN conversation_members other_member ON other_member.conversation_id=c.id AND other_member.user_id<>$2::uuid WHERE c.id=$1::uuid AND c.conversation_type='direct' AND (EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=$2::uuid AND b.blocked_user_id=other_member.user_id) OR (b.blocker_user_id=other_member.user_id AND b.blocked_user_id=$2::uuid)) OR EXISTS (SELECT 1 FROM user_privacy_settings ps WHERE ps.user_id=other_member.user_id AND ps.allow_direct_messages<>'everyone')) )`,conversationID,userID).Scan(&blocked);err!=nil{return chatMessage{},err};if blocked{return chatMessage{},errChatBlocked}
+ if err=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM conversations c JOIN conversation_members other_member ON other_member.conversation_id=c.id AND other_member.user_id<>$2::uuid WHERE c.id=$1::uuid AND c.conversation_type='direct' AND (EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=$2::uuid AND b.blocked_user_id=other_member.user_id) OR (b.blocker_user_id=other_member.user_id AND b.blocked_user_id=$2::uuid)) OR EXISTS (SELECT 1 FROM user_privacy_settings ps WHERE ps.user_id=other_member.user_id AND ps.allow_direct_messages='nobody')) )`,conversationID,userID).Scan(&blocked);err!=nil{return chatMessage{},err};if blocked{return chatMessage{},errChatBlocked}
  var msg chatMessage
  err=tx.QueryRowContext(ctx,`
  INSERT INTO messages(conversation_id,sender_id,body,message_kind,client_message_id,created_at)
