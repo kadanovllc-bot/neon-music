@@ -22,7 +22,11 @@ func TestPostgresDeviceRepositoryIntegration(t *testing.T){
  if first.ID!=second.ID||second.AppVersion!="1.1"{t.Fatalf("device token upsert failed: first=%+v second=%+v",first,second)}
  items,err:=store.ListDevices(ctx,account.UserID);if err!=nil{t.Fatal(err)}
  if len(items)!=1||items[0].DeviceLabel!="Huawei Pura 70 updated"{t.Fatalf("unexpected device list: %+v",items)}
+ tokens,err:=store.PushTokensForUser(ctx,account.UserID);if err!=nil{t.Fatal(err)}
+ if len(tokens)!=1||tokens[0]!=token{t.Fatalf("unexpected HMS tokens: %+v",tokens)}
  if err:=store.RevokeDevice(ctx,account.UserID,first.ID,now.Add(2*time.Minute));err!=nil{t.Fatal(err)}
+ tokens,err=store.PushTokensForUser(ctx,account.UserID);if err!=nil{t.Fatal(err)}
+ if len(tokens)!=0{t.Fatalf("revoked device token still active: %+v",tokens)}
  items,err=store.ListDevices(ctx,account.UserID);if err!=nil{t.Fatal(err)}
  if len(items)!=0{t.Fatalf("revoked device still active: %+v",items)}
  if _,err:=store.RegisterDevice(ctx,account.UserID,deviceRegistration{DeviceLabel:"Huawei Pura 70",Platform:"android",PushProvider:"hms",PushToken:token},now.Add(3*time.Minute));err!=nil{t.Fatal(err)}
