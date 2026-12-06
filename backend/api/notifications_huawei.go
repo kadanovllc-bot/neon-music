@@ -16,7 +16,7 @@ import (
  "time"
 )
 
-type pushTokenStore interface{PushTokensForUser(context.Context,string)(map[string][]string,error)}
+type pushTokenStore interface{PushTokensForUser(context.Context,string)(map[string][]string,error);RevokePushToken(context.Context,string,string)error}
 func(s *postgresDeviceStore)PushTokensForUser(ctx context.Context,userID string)(map[string][]string,error){
  if s==nil||s.db==nil{return nil,errors.New("device database unavailable")}
  rows,err:=s.db.QueryContext(ctx,`SELECT push_provider,push_token FROM user_devices WHERE user_id=$1::uuid AND push_token IS NOT NULL AND revoked_at IS NULL AND push_provider IN ('hms','fcm','apns','webpush') ORDER BY last_seen_at DESC LIMIT 80`,userID)
@@ -27,18 +27,37 @@ func(s *postgresDeviceStore)PushTokensForUser(ctx context.Context,userID string)
 }
 
 type pushSender interface{Send(context.Context,[]string,string,string)error}
+type pushTokenInvalidError struct{Provider,Token string}
+func(e *pushTokenInvalidError)Error()string{return e.Provider+" push token is no longer valid"}
 type pushSenderRegistry map[string]pushSender
-func(r pushSenderRegistry)SendToUser(ctx context.Context,tokens map[string][]string,title,body string)error{
+func(r pushSenderRegistry)SendToUser(ctx context.Context,tokens map[string][]string,title,body string,onInvalid ...func(string,string)error)error{
  providers:=make([]string,0,len(tokens))
  for provider:=range tokens{
   if r[provider]==nil{return fmt.Errorf("push provider %s is not configured",provider)}
   providers=append(providers,provider)
  }
  sort.Strings(providers)
+ var deliveryErrors []error
  for _,provider:=range providers{
-  if err:=r[provider].Send(ctx,tokens[provider],title,body);err!=nil{return fmt.Errorf("%s push delivery failed: %w",provider,err)}
+  providerTokens:=tokens[provider]
+  // HMS supports efficient multi-token batches. FCM/APNs return token-specific
+  // errors, so send individually to isolate and revoke expired registrations.
+  if provider=="hms"||provider=="webpush" {
+   if err:=r[provider].Send(ctx,providerTokens,title,body);err!=nil{deliveryErrors=append(deliveryErrors,fmt.Errorf("%s push delivery failed: %w",provider,err))}
+   continue
+  }
+  for _,token:=range providerTokens{
+   if err:=r[provider].Send(ctx,[]string{token},title,body);err!=nil{
+    var invalid *pushTokenInvalidError
+    if errors.As(err,&invalid)&&len(onInvalid)>0{
+     if revokeErr:=onInvalid[0](invalid.Provider,invalid.Token);revokeErr!=nil{deliveryErrors=append(deliveryErrors,fmt.Errorf("revoke invalid %s token: %w",provider,revokeErr))}
+     continue
+    }
+    deliveryErrors=append(deliveryErrors,fmt.Errorf("%s push delivery failed: %w",provider,err))
+   }
+  }
  }
- return nil
+ return errors.Join(deliveryErrors...)
 }
 type huaweiPushConfig struct{AppID,ClientID,ClientSecret string}
 type huaweiPushSender struct{
@@ -99,7 +118,7 @@ func(s *huaweiPushSender)Send(ctx context.Context,tokens []string,title,body str
 func processNotificationJob(ctx context.Context,store notificationStore,devices pushTokenStore,senders pushSenderRegistry,workerID string,job notificationJob){
  jobCtx,cancel:=context.WithTimeout(ctx,25*time.Second);defer cancel()
  tokens,err:=devices.PushTokensForUser(jobCtx,job.RecipientUserID)
- if err==nil&&len(tokens)>0{err=senders.SendToUser(jobCtx,tokens,"Эфир","Новое сообщение")}
+ if err==nil&&len(tokens)>0{err=senders.SendToUser(jobCtx,tokens,"Эфир","Новое сообщение",devices.RevokePushToken)}
  if err==nil{err=store.MarkDelivered(jobCtx,job.ID,workerID,time.Now().UTC())}
  if err!=nil{if retryErr:=store.Retry(jobCtx,job.ID,workerID,time.Now().UTC(),err.Error(),8);retryErr!=nil{slogWarn("notification retry failed",retryErr)}}
 }
