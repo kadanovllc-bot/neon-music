@@ -8,7 +8,7 @@ import (
  "testing"
  "time"
 )
-type fakeChatStore struct { directID string; groupID string; groupErr error; groupTitle string; groupMembers []string; items []chatSummary; messages []chatMessage; sendErr error; markErr error; replyTo string }
+type fakeChatStore struct { directID string; groupID string; groupErr error; groupTitle string; groupMembers []string; items []chatSummary; messages []chatMessage; sendErr error; markErr error; replyTo string; reaction string; reactionEnabled bool; reactionErr error }
 func(f *fakeChatStore)CreateDirect(context.Context,string,string)(string,error){return f.directID,nil}
 func(f *fakeChatStore)CreateGroup(_ context.Context,_ string,title string,members []string)(string,error){f.groupTitle=title;f.groupMembers=members;return f.groupID,f.groupErr}
 func(f *fakeChatStore)ListChats(context.Context,string)([]chatSummary,error){return f.items,nil}
@@ -79,4 +79,25 @@ func TestSendChatMessageForwardsReplyReference(t *testing.T) {
  a.sendChatMessage(res,req)
  if res.Code!=http.StatusCreated { t.Fatalf("status=%d body=%s",res.Code,res.Body.String()) }
  if store.replyTo!="550e8400-e29b-41d4-a716-446655440010" { t.Fatalf("reply reference not forwarded: %q",store.replyTo) }
+}
+
+func(f *fakeChatStore)SetReaction(_ context.Context,_ string,_ string,_ string,reaction string,enabled bool)error{
+ f.reaction=reaction;f.reactionEnabled=enabled;return f.reactionErr
+}
+func TestSetChatReactionHandler(t *testing.T) {
+ store:=&fakeChatStore{}
+ a:=&authHTTP{chats:store}
+ req:=chatRequestContext(httptest.NewRequest(http.MethodPut,"/v1/chats/550e8400-e29b-41d4-a716-446655440000/messages/550e8400-e29b-41d4-a716-446655440010/reactions",strings.NewReader(`{"reaction":"❤️"}`)))
+ req.SetPathValue("id","550e8400-e29b-41d4-a716-446655440000")
+ req.SetPathValue("messageId","550e8400-e29b-41d4-a716-446655440010")
+ res:=httptest.NewRecorder();a.setChatReaction(res,req)
+ if res.Code!=http.StatusOK||store.reaction!="❤️"||!store.reactionEnabled { t.Fatalf("status=%d body=%s reaction=%q enabled=%v",res.Code,res.Body.String(),store.reaction,store.reactionEnabled) }
+}
+func TestSetChatReactionRejectsUnsupportedEmoji(t *testing.T) {
+ a:=&authHTTP{chats:&fakeChatStore{}}
+ req:=chatRequestContext(httptest.NewRequest(http.MethodPut,"/v1/chats/550e8400-e29b-41d4-a716-446655440000/messages/550e8400-e29b-41d4-a716-446655440010/reactions",strings.NewReader(`{"reaction":"🚀"}`)))
+ req.SetPathValue("id","550e8400-e29b-41d4-a716-446655440000")
+ req.SetPathValue("messageId","550e8400-e29b-41d4-a716-446655440010")
+ res:=httptest.NewRecorder();a.setChatReaction(res,req)
+ if res.Code!=http.StatusBadRequest { t.Fatalf("status=%d body=%s",res.Code,res.Body.String()) }
 }
