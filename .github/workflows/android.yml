@@ -79,7 +79,7 @@ jobs:
                       <data android:scheme="efir" android:host="chat" />
                   </intent-filter>
               """
-              m = re.sub(r'(</activity>)', intent_filter + r'\\1', m, count=1)
+              m = re.sub(r'(</activity>)', intent_filter + r'\1', m, count=1)
           manifest.write_text(m)
           PY
 
