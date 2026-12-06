@@ -46,14 +46,14 @@ func (a *authHTTP) routes(mux *http.ServeMux) {
 	mux.Handle("GET /v1/me/sessions", protected(http.HandlerFunc(a.listSessions)))
 	if a.devices != nil {
 		mux.Handle("GET /v1/me/devices", protected(http.HandlerFunc(a.listDevices)))
-		mux.Handle("POST /v1/me/devices", protected(http.HandlerFunc(a.registerDevice)))
-		mux.Handle("DELETE /v1/me/devices/{id}", protected(http.HandlerFunc(a.revokeDevice)))
+		mux.Handle("POST /v1/me/devices", a.limiter.middleware("device-register", 20, time.Hour, a.writeError, protected(http.HandlerFunc(a.registerDevice))))
+		mux.Handle("DELETE /v1/me/devices/{id}", a.limiter.middleware("device-revoke", 30, time.Minute, a.writeError, protected(http.HandlerFunc(a.revokeDevice))))
 	}
 	if a.chats != nil {
-		mux.Handle("POST /v1/chats/direct", protected(http.HandlerFunc(a.createDirectChat)))
+		mux.Handle("POST /v1/chats/direct", a.limiter.middleware("chat-create", 20, time.Minute, a.writeError, protected(http.HandlerFunc(a.createDirectChat))))
 		mux.Handle("GET /v1/chats", protected(http.HandlerFunc(a.listChats)))
 		mux.Handle("GET /v1/chats/{id}/messages", protected(http.HandlerFunc(a.listChatMessages)))
-		mux.Handle("POST /v1/chats/{id}/messages", protected(http.HandlerFunc(a.sendChatMessage)))
+		mux.Handle("POST /v1/chats/{id}/messages", a.limiter.middleware("chat-send", 60, time.Minute, a.writeError, protected(http.HandlerFunc(a.sendChatMessage))))
 		mux.Handle("POST /v1/chats/{id}/read", protected(http.HandlerFunc(a.markChatRead)))
 	}
 	if a.profiles != nil {
