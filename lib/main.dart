@@ -818,12 +818,42 @@ class _ChatsPageState extends State<ChatsPage> {
     'Relax Music': ['Отправил трек ♫'],
   };
   final unreadCounts=<String,int>{};
+  final remoteChatIds=<String,String>{};
   final groupMembers=<String,List<String>>{};
 
   @override
   void initState() {
     super.initState();
-    _loadChats();
+    _loadChats().then((_)=>_loadRemoteChats());
+  }
+
+  Future<void> _loadRemoteChats() async {
+    try {
+      await EfirAuthService.instance.restoreSession();
+      if (!EfirAuthService.instance.isSignedIn || !EfirAuthService.isConfigured) return;
+      final remote = await EfirAuthService.instance.listChats();
+      if (!mounted) return;
+      setState(() {
+        for (final item in remote) {
+          final name = item.otherDisplayName.isNotEmpty ? item.otherDisplayName : (item.otherUsername.isNotEmpty ? item.otherUsername : item.id);
+          remoteChatIds[name] = item.id;
+          chats[name] = item.lastMessage.isEmpty ? <String>[] : <String>[item.lastMessage];
+          unreadCounts[name] = item.unreadCount;
+        }
+      });
+      await _saveChats();
+    } catch (e) { debugPrint('Эфир remote chats: $e'); }
+  }
+
+  Future<void> _sendRemoteMessage(String name, String conversationId, String value) async {
+    var body = value;
+    if (body.startsWith('Вы: ')) body = body.substring(5);
+    try {
+      await EfirAuthService.instance.sendMessage(conversationId, body, DateTime.now().microsecondsSinceEpoch.toString());
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сообщение сохранено локально, но сервер пока не подтвердил отправку.')));
+      debugPrint('Эфир send message: $e');
+    }
   }
 
   Future<void> _loadChats() async {
@@ -859,7 +889,21 @@ class _ChatsPageState extends State<ChatsPage> {
     super.dispose();
   }
 
-  void openChat(String name) {
+  Future<void> openChat(String name) async {
+    final conversationId = remoteChatIds[name];
+    if (conversationId != null && EfirAuthService.instance.isSignedIn) {
+      try {
+        final remote = await EfirAuthService.instance.listMessages(conversationId);
+        final currentUser = EfirAuthService.instance.userId;
+        if (!mounted) return;
+        setState(() {
+          chats[name] = remote.map((m) => m.senderId == currentUser ? 'Вы: ${m.body}' : m.body).toList();
+          unreadCounts[name] = 0;
+        });
+        await EfirAuthService.instance.markChatRead(conversationId);
+      } catch (e) { debugPrint('Эфир load messages: $e'); }
+    }
+    if (!mounted) return;
     setState(()=>unreadCounts[name]=0);
     _saveChats();
     Navigator.push(context, MaterialPageRoute(
@@ -869,6 +913,7 @@ class _ChatsPageState extends State<ChatsPage> {
         onSend: (value) {
           setState(() => chats[name]!.add(value));
           _saveChats();
+          if (conversationId != null) unawaited(_sendRemoteMessage(name, conversationId, value));
         },
         onChanged: _saveChats,
       ),
@@ -887,7 +932,7 @@ class _ChatsPageState extends State<ChatsPage> {
           autofocus: true,
           style: TextStyle(color: ink, fontSize: 12),
           decoration: InputDecoration(
-            hintText: 'Имя собеседника или группы',
+            hintText: EfirAuthService.instance.isSignedIn ? 'Имя пользователя Эфира' : 'Имя собеседника или группы',
             hintStyle: TextStyle(color: muted, fontSize: 10),
           ),
         ),
@@ -899,9 +944,24 @@ class _ChatsPageState extends State<ChatsPage> {
     );
     input.dispose();
     if (name != null && name.isNotEmpty) {
-      if (!chats.containsKey(name)) setState(() => chats[name] = []);
-      await _saveChats();
-      openChat(name);
+      if (EfirAuthService.instance.isSignedIn && EfirAuthService.isConfigured) {
+        try {
+          final id = await EfirAuthService.instance.createDirectChat(name);
+          remoteChatIds[name] = id;
+          await _loadRemoteChats();
+          final resolvedName = remoteChatIds.entries.firstWhere((e) => e.value == id, orElse: () => MapEntry(name, id)).key;
+          if (!chats.containsKey(resolvedName)) setState(() => chats[resolvedName] = []);
+          openChat(resolvedName);
+        } on EfirAuthException catch (e) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        } catch (_) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Не удалось создать чат. Проверьте подключение к серверу.')));
+        }
+      } else {
+        if (!chats.containsKey(name)) setState(() => chats[name] = []);
+        await _saveChats();
+        openChat(name);
+      }
     }
   }
 
