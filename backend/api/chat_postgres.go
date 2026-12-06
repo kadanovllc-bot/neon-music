@@ -36,6 +36,8 @@ type chatMessage struct {
 	ClientMessageID  string `json:"client_message_id,omitempty"`
 	ReplyToMessageID string `json:"reply_to_message_id,omitempty"`
 	CreatedAt        string `json:"created_at"`
+ DeliveredAt      string `json:"delivered_at,omitempty"`
+ ReadAt            string `json:"read_at,omitempty"`
 }
 type chatStore interface {
 	CreateDirect(context.Context, string, string) (string, error)
@@ -204,14 +206,14 @@ func (s *postgresChatStore) ListMessages(ctx context.Context, userID, conversati
 	if limit < 1 || limit > 100 {
 		limit = 50
 	}
-	query := `SELECT id::text,conversation_id::text,sender_id::text,body,message_kind,COALESCE(client_message_id,''),COALESCE(reply_to_message_id::text,''),created_at::text FROM messages WHERE conversation_id=$1::uuid AND deleted_at IS NULL`
+	query := `SELECT m.id::text,m.conversation_id::text,m.sender_id::text,m.body,m.message_kind,COALESCE(m.client_message_id,''),COALESCE(m.reply_to_message_id::text,''),m.created_at::text,COALESCE((SELECT max(r.delivered_at)::text FROM message_receipts r WHERE r.message_id=m.id AND r.user_id<>$2::uuid),''),COALESCE((SELECT max(r.read_at)::text FROM message_receipts r WHERE r.message_id=m.id AND r.user_id<>$2::uuid),'') FROM messages m WHERE m.conversation_id=$1::uuid AND m.deleted_at IS NULL`
 	args := []any{conversationID}
 	if before != "" {
 		args = append(args, before)
-		query += fmt.Sprintf(" AND created_at < $%d::timestamptz", len(args))
+		query += fmt.Sprintf(" AND m.created_at < $%d::timestamptz", len(args))
 	}
 	args = append(args, limit)
-	query += fmt.Sprintf(" ORDER BY created_at DESC,id DESC LIMIT $%d", len(args))
+	query += fmt.Sprintf(" ORDER BY m.created_at DESC,m.id DESC LIMIT $%d", len(args))
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -220,7 +222,7 @@ func (s *postgresChatStore) ListMessages(ctx context.Context, userID, conversati
 	items := make([]chatMessage, 0)
 	for rows.Next() {
 		var v chatMessage
-		if err := rows.Scan(&v.ID, &v.ConversationID, &v.SenderID, &v.Body, &v.Kind, &v.ClientMessageID, &v.ReplyToMessageID, &v.CreatedAt); err != nil {
+		if err := rows.Scan(&v.ID, &v.ConversationID, &v.SenderID, &v.Body, &v.Kind, &v.ClientMessageID, &v.ReplyToMessageID, &v.CreatedAt, &v.DeliveredAt, &v.ReadAt); err != nil {
 			return nil, err
 		}
 		items = append(items, v)
