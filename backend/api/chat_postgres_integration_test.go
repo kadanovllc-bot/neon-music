@@ -5,6 +5,7 @@ import (
  "errors"
  "fmt"
  "os"
+ "database/sql"
  "testing"
  "time"
 )
@@ -58,6 +59,17 @@ func TestPostgresChatRepositoryIntegration(t *testing.T){
  if _,err:=store.ListMessages(ctx,"550e8400-e29b-41d4-a716-446655440000",conversationID,"",50);!errors.Is(err,errChatNotFound){t.Fatalf("non-member access error=%v",err)}
  groupID,err:=store.CreateGroup(ctx,first.UserID,"Музыкальная команда",[]string{second.UserID});if err!=nil{t.Fatal(err)}
  groupMessage,err:=store.SendMessage(ctx,first.UserID,groupID,"group-client-"+suffix,"Привет группе",now.Add(3*time.Second));if err!=nil{t.Fatal(err)}
+ if err:=store.EditMessage(ctx,first.UserID,groupID,groupMessage.ID,"Обновлённое сообщение",now.Add(4*time.Second));err!=nil{t.Fatalf("edit own group message: %v",err)}
+ var editedBody string;var editedAt sql.NullTime
+ if err:=db.QueryRowContext(ctx,`SELECT body,edited_at FROM messages WHERE id=$1::uuid`,groupMessage.ID).Scan(&editedBody,&editedAt);err!=nil{t.Fatal(err)}
+ if editedBody!="Обновлённое сообщение"||!editedAt.Valid{t.Fatalf("message edit not persisted: body=%q edited_at=%v",editedBody,editedAt)}
+ if err:=store.EditMessage(ctx,second.UserID,groupID,groupMessage.ID,"Чужое изменение",now.Add(5*time.Second));!errors.Is(err,errChatNotFound){t.Fatalf("editing another user's message error=%v",err)}
+ if err:=store.DeleteMessage(ctx,second.UserID,groupID,groupMessage.ID,now.Add(6*time.Second));!errors.Is(err,errChatNotFound){t.Fatalf("deleting another user's message error=%v",err)}
+ if err:=store.DeleteMessage(ctx,first.UserID,groupID,groupMessage.ID,now.Add(7*time.Second));err!=nil{t.Fatalf("delete own message: %v",err)}
+ var deletedAt sql.NullTime
+ if err:=db.QueryRowContext(ctx,`SELECT deleted_at FROM messages WHERE id=$1::uuid`,groupMessage.ID).Scan(&deletedAt);err!=nil{t.Fatal(err)}
+ if !deletedAt.Valid{t.Fatal("message soft delete timestamp was not stored")}
+
  if groupMessage.ConversationID!=groupID{t.Fatalf("group message conversation=%s want=%s",groupMessage.ConversationID,groupID)}
  groupInbox,err:=store.ListChats(ctx,second.UserID);if err!=nil{t.Fatal(err)}
  foundGroup:=false
