@@ -59,6 +59,8 @@ class EfirAuthService {
   final data=await _request('POST','/v1/auth/register',{'email':email,'password':password,'username':username,'display_name':displayName,'device_label':deviceLabel},auth:false);
   await _saveTokens(data);
  }
+ Future<Map<String,dynamic>> getProfile()async=>_request('GET','/v1/me/profile',null);
+ Future<Map<String,dynamic>> updateProfile({required String username,required String displayName,required String bio})async=>_request('PUT','/v1/me/profile',{'username':username,'display_name':displayName,'bio':bio,'profile_visibility':'public','searchable_by_username':true});
  Future<List<EfirDeviceSession>> listSessions()async{
   final data=await _request('GET','/v1/me/sessions',null);
   return ((data['sessions'] as List?)??[]).whereType<Map>().map((e)=>EfirDeviceSession.fromJson(Map<String,dynamic>.from(e))).toList();
