@@ -162,6 +162,13 @@ class EfirAuthService {
   }
  }
 
+ Future<void> editChatMessage(String conversationId,String messageId,String body)async{
+  await _request('PATCH','/v1/chats/$conversationId/messages/$messageId',{'body':body});
+ }
+ Future<void> deleteChatMessage(String conversationId,String messageId)async{
+  await _request('DELETE','/v1/chats/$conversationId/messages/$messageId',null);
+ }
+
  Future<Map<String,dynamic>> getProfile()async=>_request('GET','/v1/me/profile',null);
  Future<Map<String,dynamic>> updateProfile({required String username,required String displayName,required String bio,required String profileVisibility,required bool searchableByUsername})async=>_request('PUT','/v1/me/profile',{'username':username,'display_name':displayName,'bio':bio,'profile_visibility':profileVisibility,'searchable_by_username':searchableByUsername});
  Future<List<EfirDeviceSession>> listSessions()async{
