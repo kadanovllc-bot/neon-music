@@ -262,7 +262,7 @@ type fixedWindowLimiter struct {
 	maxEntries int
 	operations uint64
 }
-type rateWindow struct { started time.Time; count int }
+type rateWindow struct { started time.Time; count int; window time.Duration }
 
 func newFixedWindowLimiter(maxEntries int) *fixedWindowLimiter {
 	if maxEntries < 1 { maxEntries = 1 }
@@ -275,13 +275,13 @@ func (l *fixedWindowLimiter) allow(key string, now time.Time, limit int, window 
 	l.operations++
 	if l.operations%128 == 0 {
 		for k, entry := range l.entries {
-			if now.Sub(entry.started) >= window { delete(l.entries, k) }
+			if now.Sub(entry.started) >= entry.window { delete(l.entries, k) }
 		}
 	}
 	entry, exists := l.entries[key]
 	if !exists {
 		if len(l.entries) >= l.maxEntries { return false }
-		l.entries[key] = rateWindow{started: now, count: 1}
+		l.entries[key] = rateWindow{started: now, count: 1, window: window}
 		return true
 	}
 	if now.Sub(entry.started) >= window || now.Before(entry.started) {
