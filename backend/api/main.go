@@ -219,13 +219,18 @@ func main() {
 	rootCtx, stopWorkers := context.WithCancel(context.Background())
 	defer stopWorkers()
 	if db != nil && deviceRepository != nil {
+		senders := make(pushSenderRegistry)
 		if config, configured := huaweiPushConfigFromEnv(); configured {
+			senders["hms"] = newHuaweiPushSender(config)
+			slog.Info("Huawei Push Kit provider enabled")
+		}
+		if len(senders) > 0 {
 			hostname, _ := os.Hostname()
 			workerID := fmt.Sprintf("%s-%d", hostname, os.Getpid())
-			go runNotificationWorker(rootCtx, newPostgresNotificationStore(db), deviceRepository, newHuaweiPushSender(config), workerID)
-			slog.Info("Huawei notification worker started", "worker_id", workerID)
+			go runNotificationWorker(rootCtx, newPostgresNotificationStore(db), deviceRepository, senders, workerID)
+			slog.Info("notification worker started", "worker_id", workerID, "providers", len(senders))
 		} else {
-			slog.Info("Huawei Push Kit credentials are not configured; notification worker is disabled")
+			slog.Info("no push providers configured; notification worker is disabled")
 		}
 	}
 
