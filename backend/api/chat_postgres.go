@@ -5,6 +5,7 @@ import (
  "database/sql"
  "errors"
  "fmt"
+ "strings"
  "time"
 )
 
@@ -46,8 +47,16 @@ func newPostgresChatStore(db *sql.DB)*postgresChatStore{return &postgresChatStor
 
 func(s *postgresChatStore)CreateDirect(ctx context.Context,userID,recipientID string)(string,error){
  if s==nil||s.db==nil{return "",errors.New("chat database unavailable")}
- if userID==recipientID||recipientID==""{return "",errChatInvalid}
+ recipientID=strings.TrimSpace(recipientID)
+ if recipientID==""{return "",errChatInvalid}
  tx,err:=s.db.BeginTx(ctx,nil);if err!=nil{return "",err};defer func(){_=tx.Rollback()}()
+ if !isUUIDString(recipientID) {
+  if !profileUsernamePattern.MatchString(strings.ToLower(recipientID)){return "",errChatInvalid}
+  var allow string
+  err=tx.QueryRowContext(ctx,`SELECT p.user_id::text,COALESCE(ps.allow_direct_messages,'everyone') FROM user_profiles p JOIN users u ON u.id=p.user_id LEFT JOIN user_privacy_settings ps ON ps.user_id=p.user_id WHERE lower(p.username)=$1 AND p.searchable_by_username=true AND p.profile_visibility='public' AND u.status='active'`,strings.ToLower(recipientID)).Scan(&recipientID,&allow)
+  if errors.Is(err,sql.ErrNoRows){return "",errChatNotFound};if err!=nil{return "",err};if allow!="everyone"{return "",errChatBlocked}
+ }
+ if userID==recipientID{return "",errChatInvalid}
  rows,err:=tx.QueryContext(ctx,`SELECT id::text,status FROM users WHERE id IN ($1::uuid,$2::uuid) ORDER BY id FOR UPDATE`,userID,recipientID)
  if err!=nil{return "",err};found:=0;active:=true
  for rows.Next(){var id,status string;if err:=rows.Scan(&id,&status);err!=nil{rows.Close();return "",err};found++;if status!="active"{active=false}}
