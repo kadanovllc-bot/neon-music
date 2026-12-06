@@ -116,6 +116,8 @@ func(s *postgresChatStore)SendMessage(ctx context.Context,userID,conversationID,
  tx,err:=s.db.BeginTx(ctx,nil);if err!=nil{return chatMessage{},err};defer func(){_=tx.Rollback()}()
  var member bool
  if err=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1::uuid AND user_id=$2::uuid)`,conversationID,userID).Scan(&member);err!=nil{return chatMessage{},err};if !member{return chatMessage{},errChatNotFound}
+ var blocked bool
+ if err=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM conversations c JOIN conversation_members other_member ON other_member.conversation_id=c.id AND other_member.user_id<>$2::uuid WHERE c.id=$1::uuid AND c.conversation_type='direct' AND EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=$2::uuid AND b.blocked_user_id=other_member.user_id) OR (b.blocker_user_id=other_member.user_id AND b.blocked_user_id=$2::uuid)) )`,conversationID,userID).Scan(&blocked);err!=nil{return chatMessage{},err};if blocked{return chatMessage{},errChatBlocked}
  var msg chatMessage
  err=tx.QueryRowContext(ctx,`
  INSERT INTO messages(conversation_id,sender_id,body,message_kind,client_message_id,created_at)
