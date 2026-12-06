@@ -30,12 +30,12 @@ class EfirChatSummary {
   lastMessageAt:j['last_message_at'] as String? ?? '',unreadCount:(j['unread_count'] as num?)?.toInt()??0);
 }
 class EfirChatMessage {
- final String id,conversationId,senderId,body,kind,clientMessageId,createdAt;
- const EfirChatMessage({required this.id,required this.conversationId,required this.senderId,required this.body,required this.kind,required this.clientMessageId,required this.createdAt});
+ final String id,conversationId,senderId,body,kind,clientMessageId,replyToMessageId,createdAt;
+ const EfirChatMessage({required this.id,required this.conversationId,required this.senderId,required this.body,required this.kind,required this.clientMessageId,required this.replyToMessageId,required this.createdAt});
  factory EfirChatMessage.fromJson(Map<String,dynamic> j)=>EfirChatMessage(
   id:j['id'] as String? ?? '',conversationId:j['conversation_id'] as String? ?? '',
   senderId:j['sender_id'] as String? ?? '',body:j['body'] as String? ?? '',
-  kind:j['kind'] as String? ?? 'text',clientMessageId:j['client_message_id'] as String? ?? '',
+  kind:j['kind'] as String? ?? 'text',clientMessageId:j['client_message_id'] as String? ?? '',replyToMessageId:j['reply_to_message_id'] as String? ?? '',
   createdAt:j['created_at'] as String? ?? '');
 }
 
@@ -153,6 +153,14 @@ class EfirAuthService {
   return EfirChatMessage.fromJson(data);
  }
  Future<void> markChatRead(String conversationId)async{await _request('POST','/v1/chats/$conversationId/read',<String,dynamic>{});}
+ Future<void> setMessageReaction(String conversationId,String messageId,String reaction,{bool enabled=true})async{
+  if(enabled){
+   await _request('PUT','/v1/chats/$conversationId/messages/$messageId/reactions',{'reaction':reaction});
+  }else{
+   final query=Uri(queryParameters:{'reaction':reaction}).query;
+   await _request('DELETE','/v1/chats/$conversationId/messages/$messageId/reactions?$query',null);
+  }
+ }
 
  Future<Map<String,dynamic>> getProfile()async=>_request('GET','/v1/me/profile',null);
  Future<Map<String,dynamic>> updateProfile({required String username,required String displayName,required String bio,required String profileVisibility,required bool searchableByUsername})async=>_request('PUT','/v1/me/profile',{'username':username,'display_name':displayName,'bio':bio,'profile_visibility':profileVisibility,'searchable_by_username':searchableByUsername});
