@@ -1549,7 +1549,8 @@ class _ChatPageState2 extends State<ChatPage> {
       _messageRefreshTimer=Timer.periodic(const Duration(seconds:5),(_)=>unawaited(_refreshRemoteMessages()));
       if(widget.conversationId!=null && EfirAuthService.instance.isSignedIn){
         _chatEventSubscription=EfirAuthService.instance.chatEvents().listen((event){
-          if(event['type']=='chat.message' && event['conversation_id']==widget.conversationId){
+          final eventType=event['type'] as String? ?? '';
+          if(eventType.startsWith('chat.') && event['conversation_id']==widget.conversationId){
             unawaited(_refreshRemoteMessages());
           }
         },onError:(Object error){debugPrint('Эфир live chat stream: $error');});
