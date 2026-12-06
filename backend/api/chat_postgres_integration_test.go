@@ -1,0 +1,37 @@
+package main
+
+import (
+ "context"
+ "errors"
+ "fmt"
+ "os"
+ "testing"
+ "time"
+)
+func TestPostgresChatRepositoryIntegration(t *testing.T){
+ databaseURL:=os.Getenv("DATABASE_URL");if databaseURL==""{t.Skip("DATABASE_URL is not configured")}
+ ctx,cancel:=context.WithTimeout(context.Background(),25*time.Second);defer cancel()
+ db,err:=openDatabase(ctx,databaseURL);if err!=nil{t.Fatal(err)};defer db.Close()
+ now:=time.Now().UTC();suffix:=fmt.Sprintf("%d",now.UnixNano());tail:=suffix[len(suffix)-8:]
+ accounts:=newPostgresAccountStore(db)
+ first,err:=accounts.Register(ctx,accountRegistration{Email:"chat-a-"+suffix+"@example.test",Username:"chat_a_"+tail,DisplayName:"Chat A",Password:"CorrectHorseBattery!2026",DeviceLabel:"chat integration"},now);if err!=nil{t.Fatal(err)}
+ second,err:=accounts.Register(ctx,accountRegistration{Email:"chat-b-"+suffix+"@example.test",Username:"chat_b_"+tail,DisplayName:"Chat B",Password:"CorrectHorseBattery!2026",DeviceLabel:"chat integration"},now);if err!=nil{t.Fatal(err)}
+ store:=newPostgresChatStore(db)
+ conversationID,err:=store.CreateDirect(ctx,first.UserID,second.UserID);if err!=nil{t.Fatal(err)}
+ sameID,err:=store.CreateDirect(ctx,second.UserID,first.UserID);if err!=nil{t.Fatal(err)}
+ if sameID!=conversationID{t.Fatalf("direct conversation not idempotent: %s != %s",sameID,conversationID)}
+ sent,err:=store.SendMessage(ctx,first.UserID,conversationID,"client-"+suffix,"hello from Efir",now);if err!=nil{t.Fatal(err)}
+ duplicate,err:=store.SendMessage(ctx,first.UserID,conversationID,"client-"+suffix,"hello from Efir",now.Add(time.Second));if err!=nil{t.Fatal(err)}
+ if duplicate.ID!=sent.ID{t.Fatalf("retry created a second message: %s != %s",duplicate.ID,sent.ID)}
+ if _,err:=store.SendMessage(ctx,first.UserID,conversationID,"client-"+suffix,"different payload",now);!errors.Is(err,errChatIdempotencyConflict){t.Fatalf("idempotency conflict error=%v",err)}
+ inbox,err:=store.ListChats(ctx,second.UserID);if err!=nil{t.Fatal(err)}
+ if len(inbox)!=1||inbox[0].UnreadCount!=1{t.Fatalf("unexpected recipient inbox: %+v",inbox)}
+ messages,err:=store.ListMessages(ctx,second.UserID,conversationID,"",50);if err!=nil{t.Fatal(err)}
+ if len(messages)!=1||messages[0].Body!="hello from Efir"{t.Fatalf("unexpected messages: %+v",messages)}
+ if err:=store.MarkRead(ctx,second.UserID,conversationID,now.Add(2*time.Second));err!=nil{t.Fatal(err)}
+ inbox,err=store.ListChats(ctx,second.UserID);if err!=nil{t.Fatal(err)}
+ if inbox[0].UnreadCount!=0{t.Fatalf("unread count after read=%d",inbox[0].UnreadCount)}
+ if _,err:=store.ListMessages(ctx,"550e8400-e29b-41d4-a716-446655440000",conversationID,"",50);!errors.Is(err,errChatNotFound){t.Fatalf("non-member access error=%v",err)}
+ if _,err:=db.ExecContext(ctx,\`INSERT INTO user_blocks(blocker_user_id,blocked_user_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING\`,first.UserID,second.UserID);err!=nil{t.Fatal(err)}
+ if _,err:=store.SendMessage(ctx,first.UserID,conversationID,"blocked-"+suffix,"blocked message",now);!errors.Is(err,errChatBlocked){t.Fatalf("blocked send error=%v",err)}
+}
