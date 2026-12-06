@@ -47,7 +47,7 @@ func TestPostgresProfileRepositoryIntegration(t *testing.T) {
 	if updated.Username != "updated_"+suffix[len(suffix)-8:] || updated.Bio != "Synced biography" || updated.ProfileVisibility != "members" || updated.SearchableByUsername {
 		t.Fatalf("unexpected update: %+v", updated)
 	}
-	if _, err := store.UpdateProfile(ctx, first.UserID, userProfile{Username: "bad", DisplayName: "Invalid", ProfileVisibility: "public"}, now); !errors.Is(err, errProfileInvalid) {
+	if _, err := store.UpdateProfile(ctx, first.UserID, userProfile{Username: "ba", DisplayName: "Invalid", ProfileVisibility: "public"}, now); !errors.Is(err, errProfileInvalid) {
 		t.Fatalf("invalid username error=%v", err)
 	}
 	_, err = store.UpdateProfile(ctx, second.UserID, userProfile{Username: updated.Username, DisplayName: "Collision", ProfileVisibility: "public"}, now)
