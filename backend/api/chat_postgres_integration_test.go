@@ -26,6 +26,10 @@ func TestPostgresChatRepositoryIntegration(t *testing.T){
  var queued int
  if err:=db.QueryRowContext(ctx,`SELECT count(*) FROM notification_outbox WHERE message_id=$1::uuid AND recipient_user_id=$2::uuid AND status='pending'`,sent.ID,second.UserID).Scan(&queued);err!=nil{t.Fatal(err)}
  if queued!=1{t.Fatalf("expected one durable notification, got %d",queued)}
+ notificationJobs,err:=newPostgresNotificationStore(db).ClaimPending(ctx,"chat-integration-worker",100,now.Add(time.Minute));if err!=nil{t.Fatal(err)}
+ foundJob:=false
+ for _,job:=range notificationJobs{if job.ID!=""&&job.MessageID==sent.ID&&job.RecipientUserID==second.UserID{foundJob=true;if err:=newPostgresNotificationStore(db).MarkDelivered(ctx,job.ID,"chat-integration-worker",now.Add(2*time.Minute));err!=nil{t.Fatal(err)}}}
+ if !foundJob{t.Fatalf("notification outbox did not lease message %s",sent.ID)}
  if _,err:=store.SendMessage(ctx,first.UserID,conversationID,"client-"+suffix,"different payload",now);!errors.Is(err,errChatIdempotencyConflict){t.Fatalf("idempotency conflict error=%v",err)}
  inbox,err:=store.ListChats(ctx,second.UserID);if err!=nil{t.Fatal(err)}
  if len(inbox)!=1||inbox[0].UnreadCount!=1{t.Fatalf("unexpected recipient inbox: %+v",inbox)}
