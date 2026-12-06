@@ -20,6 +20,8 @@ func TestPostgresChatRepositoryIntegration(t *testing.T){
  conversationID,err:=store.CreateDirect(ctx,first.UserID,second.UserID);if err!=nil{t.Fatal(err)}
  sameID,err:=store.CreateDirect(ctx,second.UserID,"chat_a_"+tail);if err!=nil{t.Fatal(err)}
  if sameID!=conversationID{t.Fatalf("direct conversation not idempotent: %s != %s",sameID,conversationID)}
+ if _,err:=db.ExecContext(ctx,`UPDATE user_privacy_settings SET allow_direct_messages='members' WHERE user_id=$1::uuid`,second.UserID);err!=nil{t.Fatal(err)}
+ membersOnlyID,err:=store.CreateDirect(ctx,first.UserID,second.UserID);if err!=nil||membersOnlyID!=conversationID{t.Fatalf("existing conversation should remain available to members: id=%s err=%v",membersOnlyID,err)}
  sent,err:=store.SendMessage(ctx,first.UserID,conversationID,"client-"+suffix,"hello from Efir",now);if err!=nil{t.Fatal(err)}
  duplicate,err:=store.SendMessage(ctx,first.UserID,conversationID,"client-"+suffix,"hello from Efir",now.Add(time.Second));if err!=nil{t.Fatal(err)}
  if duplicate.ID!=sent.ID{t.Fatalf("retry created a second message: %s != %s",duplicate.ID,sent.ID)}
@@ -38,6 +40,10 @@ func TestPostgresChatRepositoryIntegration(t *testing.T){
  if err:=store.MarkRead(ctx,second.UserID,conversationID,now.Add(2*time.Second));err!=nil{t.Fatal(err)}
  inbox,err=store.ListChats(ctx,second.UserID);if err!=nil{t.Fatal(err)}
  if inbox[0].UnreadCount!=0{t.Fatalf("unread count after read=%d",inbox[0].UnreadCount)}
+ if _,err:=db.ExecContext(ctx,`UPDATE user_privacy_settings SET allow_direct_messages='nobody' WHERE user_id=$1::uuid`,second.UserID);err!=nil{t.Fatal(err)}
+ if _,err:=store.CreateDirect(ctx,first.UserID,second.UserID);!errors.Is(err,errChatBlocked){t.Fatalf("nobody policy direct creation error=%v",err)}
+ if _,err:=store.SendMessage(ctx,first.UserID,conversationID,"nobody-"+suffix,"privacy blocked",now);!errors.Is(err,errChatBlocked){t.Fatalf("nobody policy send error=%v",err)}
+ if _,err:=db.ExecContext(ctx,`UPDATE user_privacy_settings SET allow_direct_messages='everyone' WHERE user_id=$1::uuid`,second.UserID);err!=nil{t.Fatal(err)}
  if _,err:=store.ListMessages(ctx,"550e8400-e29b-41d4-a716-446655440000",conversationID,"",50);!errors.Is(err,errChatNotFound){t.Fatalf("non-member access error=%v",err)}
  if _,err:=db.ExecContext(ctx,`INSERT INTO user_blocks(blocker_user_id,blocked_user_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING`,first.UserID,second.UserID);err!=nil{t.Fatal(err)}
  if _,err:=store.SendMessage(ctx,first.UserID,conversationID,"blocked-"+suffix,"blocked message",now);!errors.Is(err,errChatBlocked){t.Fatalf("blocked send error=%v",err)}
