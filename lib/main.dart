@@ -1075,6 +1075,17 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
         messages: chats[name]!,
         conversationId: conversationId,
         remoteMessageIds: remoteMessageIds,
+        onEditRemote: conversationId==null?null:(index,body)async{
+          final id=remoteMessageIds[index];if(id==null)return;
+          await EfirAuthService.instance.editChatMessage(conversationId,id,body);
+        },
+        onDeleteRemote: conversationId==null?null:(index)async{
+          final id=remoteMessageIds[index];if(id==null)return;
+          await EfirAuthService.instance.deleteChatMessage(conversationId,id);
+          final shifted=<int,String>{};
+          for(final entry in remoteMessageIds.entries){if(entry.key<index)shifted[entry.key]=entry.value;else if(entry.key>index)shifted[entry.key-1]=entry.value;}
+          remoteMessageIds..clear()..addAll(shifted);
+        },
         onSend: (value) {
           setState(() => chats[name]!.add(value));
           _saveChats();
@@ -1478,7 +1489,9 @@ class ChatPage extends StatefulWidget {
   final VoidCallback? onChanged;
   final String? conversationId;
   final Map<int,String> remoteMessageIds;
-  const ChatPage({super.key, required this.name, required this.messages, required this.onSend, this.onChanged, this.conversationId, this.remoteMessageIds=const {}});
+  final Future<void> Function(int,String)? onEditRemote;
+  final Future<void> Function(int)? onDeleteRemote;
+  const ChatPage({super.key, required this.name, required this.messages, required this.onSend, this.onChanged, this.conversationId, this.remoteMessageIds=const {},this.onEditRemote,this.onDeleteRemote});
   @override
   State<ChatPage> createState() => _ChatPageState2();
 }
@@ -1740,7 +1753,15 @@ class _ChatPageState2 extends State<ChatPage> {
           ],
         ));
         controller.dispose();
-        if (edited != null && edited.isNotEmpty) { setState(() => widget.messages[index] = edited); _changed(); }
+        if (edited != null && edited.isNotEmpty) {
+          try{
+            await widget.onEditRemote?.call(index,edited);
+            if(mounted){setState(() => widget.messages[index] = edited);_changed();}
+          }catch(e){
+            if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось изменить сообщение на сервере.')));
+            debugPrint('Эфир edit message: $e');
+          }
+        }
         break;
       case 'forward': await Share.share(message, subject: 'Сообщение из Эфира'); break;
       case 'react':
@@ -1771,6 +1792,13 @@ class _ChatPageState2 extends State<ChatPage> {
           ],
         ));
         if (ok == true) {
+          try{
+            await widget.onDeleteRemote?.call(index);
+          }catch(e){
+            if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось удалить сообщение на сервере.')));
+            debugPrint('Эфир delete message: $e');
+            break;
+          }
           setState(() {
             widget.messages.removeAt(index); reactions.remove(index);
             if (pinnedIndex == index) pinnedIndex = null;
