@@ -3,7 +3,18 @@ name: Build Эфир APK — Frozen UI
 on:
   push:
     branches: [main]
+    paths:
+      - "lib/**"
+      - "pubspec.yaml"
+      - "shorebird.yaml"
+      - "EFIR_restored_source.zip"
+      - "assets/**"
+      - ".github/workflows/efir-frozen-ui.yml"
   workflow_dispatch:
+
+concurrency:
+  group: efir-frozen-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
