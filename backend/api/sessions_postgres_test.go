@@ -19,6 +19,9 @@ func TestPostgresSessionStoreRequiresDatabase(t *testing.T) {
 	if err := store.RevokeSession(context.Background(), "user", "session", "logout", now); !errors.Is(err, errSessionDatabaseUnavailable) {
 		t.Fatalf("RevokeSession error = %v", err)
 	}
+	if active, err := store.IsSessionActive(context.Background(), "user", "session", now); active || !errors.Is(err, errSessionDatabaseUnavailable) {
+		t.Fatalf("IsSessionActive = %v, %v", active, err)
+	}
 }
 
 func TestRefreshSessionLifetime(t *testing.T) {
