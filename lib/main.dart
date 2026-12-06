@@ -2182,14 +2182,19 @@ class EfirSessionsPage extends StatefulWidget {
  @override State<EfirSessionsPage> createState()=>_EfirSessionsPageState();
 }
 class _EfirSessionsPageState extends State<EfirSessionsPage>{
- List<EfirDeviceSession> _items=[];bool _busy=true;
- Future<void> _load()async{try{final result=await EfirAuthService.instance.listSessions();if(mounted)setState(()=>_items=result);}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось загрузить список устройств.')));}finally{if(mounted)setState(()=>_busy=false);}}
+ List<EfirDeviceSession> _items=[];List<Map<String,dynamic>> _devices=[];bool _busy=true;
+ Future<void> _load()async{try{final result=await EfirAuthService.instance.listSessions();final devices=await EfirAuthService.instance.listDevices();if(mounted)setState(()=>{_items=result,_devices=devices});}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось загрузить список устройств.')));}finally{if(mounted)setState(()=>_busy=false);}}
  Future<void> _revoke(EfirDeviceSession item)async{try{await EfirAuthService.instance.revokeSession(item.id);await _load();}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось завершить сеанс.')));}}
+ Future<void> _revokeDevice(Map<String,dynamic> device)async{try{await EfirAuthService.instance.revokeDevice(device['id'] as String);await _load();}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось отключить устройство.')));}}
  Future<void> _logoutAll()async{try{await EfirAuthService.instance.logoutAll();if(mounted)Navigator.of(context).popUntil((route)=>route.isFirst);}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось завершить все сеансы.')));}}
  @override void initState(){super.initState();_load();}
  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Активные устройства',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:_busy?Center(child:CircularProgressIndicator(color:teal)):ListView(padding:const EdgeInsets.all(18),children:[
-  if(_items.isEmpty)Text('Активных устройств нет',style:TextStyle(color:muted,fontSize:11)),
+  Section('АКТИВНЫЕ СЕАНСЫ'),
+  if(_items.isEmpty)Text('Активных сеансов нет',style:TextStyle(color:muted,fontSize:11)),
   ..._items.map((item)=>CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Glyph('user',color:teal,size:19),title:Text(item.deviceLabel.isEmpty?'Устройство без названия':item.deviceLabel,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text(item.current?'Текущее устройство':'Последняя активность: ${item.lastUsed.toLocal()}',style:TextStyle(color:muted,fontSize:9)),trailing:item.current?Text('Текущее',style:TextStyle(color:teal,fontSize:9)):IconButton(onPressed:()=>_revoke(item),icon:Icon(Icons.logout_rounded,color:muted,size:18))))),
+  const SizedBox(height:18),Section('ЗАРЕГИСТРИРОВАННЫЕ УСТРОЙСТВА'),
+  if(_devices.isEmpty)Text('Устройства появятся после входа в аккаунт.',style:TextStyle(color:muted,fontSize:10)),
+  ..._devices.map((device)=>CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Glyph('device',color:teal,size:18),title:Text((device['device_label'] as String? ?? 'Устройство'),style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text('${device['platform']??'—'} · ${device['last_seen_at']??''}',style:TextStyle(color:muted,fontSize:9)),trailing:IconButton(onPressed:()=>_revokeDevice(device),icon:Icon(Icons.close,color:muted,size:17))))),
   const SizedBox(height:14),OutlinedButton.icon(onPressed:_logoutAll,icon:const Icon(Icons.logout),label:const Text('Завершить все сеансы')),
  ]));
 }
