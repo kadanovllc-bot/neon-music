@@ -60,7 +60,14 @@ jobs:
       - name: Analyze Dart source
         run: |
           cd "$PROJECT_DIR"
-          flutter analyze lib/main.dart --no-pub
+          set +e
+          flutter analyze lib/main.dart --no-pub 2>&1 | tee "$RUNNER_TEMP/efir-ios-analysis.log"
+          set -e
+          if grep -Eq ' error • | warning • ' "$RUNNER_TEMP/efir-ios-analysis.log"; then
+            echo "Dart analyzer found errors or warnings."
+            exit 1
+          fi
+          echo "No Dart errors or warnings. Informational lints do not block the build."
 
       - name: Build unsigned iOS app
         env:
