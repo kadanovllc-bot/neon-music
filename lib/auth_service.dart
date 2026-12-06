@@ -30,13 +30,13 @@ class EfirChatSummary {
   lastMessageAt:j['last_message_at'] as String? ?? '',unreadCount:(j['unread_count'] as num?)?.toInt()??0);
 }
 class EfirChatMessage {
- final String id,conversationId,senderId,body,kind,clientMessageId,replyToMessageId,createdAt;
- const EfirChatMessage({required this.id,required this.conversationId,required this.senderId,required this.body,required this.kind,required this.clientMessageId,required this.replyToMessageId,required this.createdAt});
+ final String id,conversationId,senderId,body,kind,clientMessageId,replyToMessageId,createdAt,deliveredAt,readAt;
+ const EfirChatMessage({required this.id,required this.conversationId,required this.senderId,required this.body,required this.kind,required this.clientMessageId,required this.replyToMessageId,required this.createdAt,required this.deliveredAt,required this.readAt});
  factory EfirChatMessage.fromJson(Map<String,dynamic> j)=>EfirChatMessage(
   id:j['id'] as String? ?? '',conversationId:j['conversation_id'] as String? ?? '',
   senderId:j['sender_id'] as String? ?? '',body:j['body'] as String? ?? '',
   kind:j['kind'] as String? ?? 'text',clientMessageId:j['client_message_id'] as String? ?? '',replyToMessageId:j['reply_to_message_id'] as String? ?? '',
-  createdAt:j['created_at'] as String? ?? '');
+  createdAt:j['created_at'] as String? ?? '',deliveredAt:j['delivered_at'] as String? ?? '',readAt:j['read_at'] as String? ?? '');
 }
 
 class EfirAuthService {
