@@ -220,18 +220,21 @@ class EfirAuthService {
      }
      if(line.startsWith('data:'))dataLines.add(line.substring(5).trimLeft());
     }
-    // A long-lived connection resets the backoff; a flapping server does not.
     if(DateTime.now().difference(connectedAt)>=const Duration(seconds:30)){
      retryDelay=1;
-    } else {
-     retryDelay=(retryDelay*2).clamp(1,15).toInt();
     }
    }catch(error){
     // Reconnect below after a transient transport or server failure.
    }
    if(!isSignedIn)return;
+   // Back off for short-lived or failed connections; reset only after a stable stream.
+   if(retryDelay==1){
+    // Keep the initial delay after the first failed attempt, then grow it below.
+    retryDelay=2;
+   }else{
+    retryDelay=(retryDelay*2).clamp(1,15).toInt();
+   }
    await Future<void>.delayed(Duration(seconds:retryDelay));
-   retryDelay=(retryDelay*2).clamp(1,15).toInt();
   }
  }
 
