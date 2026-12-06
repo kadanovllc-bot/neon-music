@@ -26,15 +26,15 @@ import (
 const googleMessagingScope = "https://www.googleapis.com/auth/firebase.messaging"
 
 type fcmPushConfig struct {
-	ProjectID  string
+	ProjectID   string
 	ClientEmail string
-	PrivateKey *rsa.PrivateKey
+	PrivateKey  *rsa.PrivateKey
 }
 
 type fcmServiceAccount struct {
-	ProjectID  string `json:"project_id"`
+	ProjectID   string `json:"project_id"`
 	ClientEmail string `json:"client_email"`
-	PrivateKey string `json:"private_key"`
+	PrivateKey  string `json:"private_key"`
 }
 
 func parseRSAPrivateKey(pemValue string) (*rsa.PrivateKey, error) {
@@ -73,20 +73,20 @@ func fcmPushConfigFromEnv() (fcmPushConfig, bool, error) {
 }
 
 type fcmPushSender struct {
-	config fcmPushConfig
-	client *http.Client
-	oauthURL string
-	apiBaseURL string
-	mu sync.Mutex
-	accessToken string
+	config       fcmPushConfig
+	client       *http.Client
+	oauthURL     string
+	apiBaseURL   string
+	mu           sync.Mutex
+	accessToken  string
 	tokenExpires time.Time
 }
 
 func newFCMPushSender(config fcmPushConfig) *fcmPushSender {
 	return &fcmPushSender{
-		config: config,
-		client: &http.Client{Timeout: 12 * time.Second},
-		oauthURL: "https://oauth2.googleapis.com/token",
+		config:     config,
+		client:     &http.Client{Timeout: 12 * time.Second},
+		oauthURL:   "https://oauth2.googleapis.com/token",
 		apiBaseURL: "https://fcm.googleapis.com",
 	}
 }
@@ -100,11 +100,11 @@ func (s *fcmPushSender) token(ctx context.Context) (string, error) {
 	now := time.Now().UTC()
 	header, _ := json.Marshal(map[string]string{"alg": "RS256", "typ": "JWT"})
 	claims, _ := json.Marshal(map[string]any{
-		"iss": s.config.ClientEmail,
+		"iss":   s.config.ClientEmail,
 		"scope": googleMessagingScope,
-		"aud": s.oauthURL,
-		"iat": now.Unix(),
-		"exp": now.Add(time.Hour).Unix(),
+		"aud":   s.oauthURL,
+		"iat":   now.Unix(),
+		"exp":   now.Add(time.Hour).Unix(),
 	})
 	unsigned := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(claims)
 	digest := sha256.Sum256([]byte(unsigned))
@@ -115,7 +115,7 @@ func (s *fcmPushSender) token(ctx context.Context) (string, error) {
 	assertion := unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)
 	form := url.Values{
 		"grant_type": {"urn:ietf:params:oauth:grant-type:jwt-bearer"},
-		"assertion": {assertion},
+		"assertion":  {assertion},
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.oauthURL, strings.NewReader(form.Encode()))
 	if err != nil {
@@ -136,7 +136,7 @@ func (s *fcmPushSender) token(ctx context.Context) (string, error) {
 	}
 	var parsed struct {
 		AccessToken string `json:"access_token"`
-		ExpiresIn int `json:"expires_in"`
+		ExpiresIn   int    `json:"expires_in"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return "", err
@@ -164,7 +164,7 @@ func (s *fcmPushSender) Send(ctx context.Context, tokens []string, title, body s
 			continue
 		}
 		payload, err := json.Marshal(map[string]any{"message": map[string]any{
-			"token": token,
+			"token":        token,
 			"notification": map[string]string{"title": title, "body": body},
 		}})
 		if err != nil {
@@ -188,8 +188,10 @@ func (s *fcmPushSender) Send(ctx context.Context, tokens []string, title, body s
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
 			var providerError struct {
 				Error struct {
-					Status string `json:"status"`
-					Details []struct { ErrorCode string `json:"errorCode"` } `json:"details"`
+					Status  string `json:"status"`
+					Details []struct {
+						ErrorCode string `json:"errorCode"`
+					} `json:"details"`
 				} `json:"error"`
 			}
 			_ = json.Unmarshal(response, &providerError)
@@ -205,11 +207,11 @@ func (s *fcmPushSender) Send(ctx context.Context, tokens []string, title, body s
 }
 
 type apnsPushConfig struct {
-	TeamID string
-	KeyID string
-	BundleID string
+	TeamID     string
+	KeyID      string
+	BundleID   string
 	PrivateKey *ecdsa.PrivateKey
-	Sandbox bool
+	Sandbox    bool
 }
 
 func parseECDSAPrivateKey(pemValue string) (*ecdsa.PrivateKey, error) {
@@ -248,10 +250,10 @@ func apnsPushConfigFromEnv() (apnsPushConfig, bool, error) {
 }
 
 type apnsPushSender struct {
-	config apnsPushConfig
-	client *http.Client
-	apiBaseURL string
-	mu sync.Mutex
+	config        apnsPushConfig
+	client        *http.Client
+	apiBaseURL    string
+	mu            sync.Mutex
 	providerToken string
 	tokenIssuedAt time.Time
 }
@@ -326,7 +328,9 @@ func (s *apnsPushSender) Send(ctx context.Context, tokens []string, title, body 
 			return readErr
 		}
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
-			var providerError struct { Reason string `json:"reason"` }
+			var providerError struct {
+				Reason string `json:"reason"`
+			}
 			_ = json.Unmarshal(response, &providerError)
 			if res.StatusCode == http.StatusGone || providerError.Reason == "Unregistered" || providerError.Reason == "BadDeviceToken" {
 				return &pushTokenInvalidError{Provider: "apns", Token: deviceToken}

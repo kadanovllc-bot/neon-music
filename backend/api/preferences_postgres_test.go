@@ -11,7 +11,7 @@ func TestPostgresPreferenceStoreRejectsMissingDatabase(t *testing.T) {
 	var nilStore *postgresPreferenceStore
 	store := newPostgresPreferenceStore(nil)
 	for name, candidate := range map[string]*postgresPreferenceStore{
-		"nil store": nilStore,
+		"nil store":    nilStore,
 		"nil database": store,
 	} {
 		t.Run(name, func(t *testing.T) {

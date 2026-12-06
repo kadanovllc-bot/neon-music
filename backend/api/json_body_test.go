@@ -61,13 +61,12 @@ func TestDecodeJSONBodyEnforcesSizeLimit(t *testing.T) {
 	}
 }
 
-
 func TestValidateProfileInputNormalizesFields(t *testing.T) {
 	got, err := validateProfileInput(profileInput{
-		Username: "  Listener_01 ",
+		Username:    "  Listener_01 ",
 		DisplayName: "  My Name  ",
-		Bio: "  Hello  ",
-		WebsiteURL: " https://example.com/profile ",
+		Bio:         "  Hello  ",
+		WebsiteURL:  " https://example.com/profile ",
 	})
 	if err != nil {
 		t.Fatalf("validateProfileInput() error = %v", err)
@@ -79,7 +78,7 @@ func TestValidateProfileInputNormalizesFields(t *testing.T) {
 
 func TestValidateProfileInputRejectsInvalidFields(t *testing.T) {
 	tests := []struct {
-		name string
+		name  string
 		input profileInput
 	}{
 		{name: "short username", input: profileInput{Username: "ab", DisplayName: "Name"}},

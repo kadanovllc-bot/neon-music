@@ -2,13 +2,13 @@ package main
 
 import (
 	"context"
-	"errors"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
-	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -29,10 +29,10 @@ func TestPostgresAccountRegistrationIntegration(t *testing.T) {
 	store := newPostgresAccountStore(db)
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	input := accountRegistration{
-		Email: " Efir-" + suffix + "@Example.test ",
-		Username: "efir_" + suffix,
+		Email:       " Efir-" + suffix + "@Example.test ",
+		Username:    "efir_" + suffix,
 		DisplayName: "Efir Integration",
-		Password: "integration test password",
+		Password:    "integration test password",
 		DeviceLabel: "CI integration",
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
@@ -90,7 +90,6 @@ func TestPostgresAccountRegistrationIntegration(t *testing.T) {
 			privacyCount, notificationCount, preferenceCount)
 	}
 
-
 	// Login accepts normalized email casing and issues a distinct session.
 	loggedIn, err := store.Authenticate(ctx, "  EFIR-"+suffix+"@EXAMPLE.TEST ", input.Password, "Second device", now.Add(time.Minute))
 	if err != nil {
@@ -128,7 +127,7 @@ func TestPostgresAccountRegistrationIntegration(t *testing.T) {
 	httpAuth := &authHTTP{
 		accounts: store,
 		sessions: newPostgresSessionStore(db),
-		tokens: tokenManager,
+		tokens:   tokenManager,
 	}
 	httpHandler := newRouterWithAuth("integration", newPostgresPreferenceStore(db), httpAuth)
 	send := func(method, path string, payload any, bearer string) *httptest.ResponseRecorder {

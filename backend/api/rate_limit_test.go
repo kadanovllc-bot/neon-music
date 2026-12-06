@@ -40,7 +40,9 @@ func TestRateLimitMiddlewareReturns429(t *testing.T) {
 		req.RemoteAddr = "192.0.2.1:1234"
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
-		if rec.Code != want { t.Fatalf("request %d status=%d want=%d", i+1, rec.Code, want) }
+		if rec.Code != want {
+			t.Fatalf("request %d status=%d want=%d", i+1, rec.Code, want)
+		}
 	}
 }
 

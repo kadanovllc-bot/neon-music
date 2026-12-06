@@ -17,9 +17,9 @@ import (
 var (
 	errAccountDatabaseUnavailable = errors.New("account database unavailable")
 	errAccountRegistrationInvalid = errors.New("account registration is invalid")
-	errAccountConflict             = errors.New("account email or username is already registered")
-	errInvalidCredentials          = errors.New("invalid email or password")
-	usernamePattern                = regexp.MustCompile(`^[a-z0-9_]{3,32}$`)
+	errAccountConflict            = errors.New("account email or username is already registered")
+	errInvalidCredentials         = errors.New("invalid email or password")
+	usernamePattern               = regexp.MustCompile(`^[a-z0-9_]{3,32}$`)
 )
 
 type accountRegistration struct {

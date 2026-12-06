@@ -84,7 +84,7 @@ func preferenceHandler(store preferenceStore) http.Handler {
 			}
 			var input struct {
 				ExpectedRevision int64           `json:"expected_revision"`
-				Values            json.RawMessage `json:"values"`
+				Values           json.RawMessage `json:"values"`
 			}
 			decoder := json.NewDecoder(bytes.NewReader(body))
 			decoder.DisallowUnknownFields()

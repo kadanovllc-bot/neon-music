@@ -3,11 +3,11 @@ package main
 import (
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/subtle"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
-	"encoding/json"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -17,8 +17,8 @@ import (
 const accessTokenLifetime = 15 * time.Minute
 
 var (
-	errInvalidAccessToken = errors.New("invalid access token")
-	errAccessTokenSecret  = errors.New("access token secret must contain at least 32 bytes")
+	errInvalidAccessToken  = errors.New("invalid access token")
+	errAccessTokenSecret   = errors.New("access token secret must contain at least 32 bytes")
 	errInvalidRefreshToken = errors.New("invalid refresh token")
 )
 
@@ -117,7 +117,6 @@ func (m *accessTokenManager) sign(value string) []byte {
 	_, _ = mac.Write([]byte(value))
 	return mac.Sum(nil)
 }
-
 
 // generateRefreshToken creates an opaque 256-bit bearer secret. Only its
 // SHA-256 digest should be persisted in user_sessions.refresh_token_hash.

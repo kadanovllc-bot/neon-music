@@ -22,11 +22,11 @@ func newPostgresPreferenceStore(db *sql.DB) *postgresPreferenceStore {
 }
 
 var preferenceColumns = map[string]string{
-	"music": "music",
-	"podcasts": "podcasts",
-	"shorts": "shorts",
-	"chats": "chats",
-	"appearance": "appearance",
+	"music":         "music",
+	"podcasts":      "podcasts",
+	"shorts":        "shorts",
+	"chats":         "chats",
+	"appearance":    "appearance",
 	"accessibility": "accessibility",
 }
 
@@ -148,8 +148,8 @@ func (s *postgresPreferenceStore) PutPreference(ctx context.Context, userID, gro
 	}
 
 	return preferenceDocument{
-		Revision: revision,
-		Values: append(json.RawMessage(nil), values...),
+		Revision:  revision,
+		Values:    append(json.RawMessage(nil), values...),
 		UpdatedAt: updatedAt.UTC().Format(time.RFC3339Nano),
 	}, nil
 }

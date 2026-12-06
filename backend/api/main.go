@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -197,11 +197,11 @@ func main() {
 			}
 			auth = &authHTTP{
 				profiles: newPostgresProfileStore(db),
-				chats: newPostgresChatStore(db),
-				devices: deviceRepository,
+				chats:    newPostgresChatStore(db),
+				devices:  deviceRepository,
 				accounts: newPostgresAccountStore(db),
 				sessions: newPostgresSessionStore(db),
-				tokens: tokens,
+				tokens:   tokens,
 			}
 		}
 	}

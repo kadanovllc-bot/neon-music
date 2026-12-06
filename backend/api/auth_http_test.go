@@ -9,7 +9,9 @@ import (
 
 func TestAuthRoutesAreMountedAndValidateInput(t *testing.T) {
 	tokens, err := newAccessTokenManager([]byte("test-secret-with-at-least-32-bytes"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	auth := &authHTTP{tokens: tokens}
 	handler := newRouterWithAuth("test", nil, auth)
 
@@ -36,7 +38,9 @@ func TestAuthStrictJSONRejectsUnknownAndTrailingFields(t *testing.T) {
 	} {
 		req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
 		rec := httptest.NewRecorder()
-		var input struct { Email string `json:"email"` }
+		var input struct {
+			Email string `json:"email"`
+		}
 		if decodeStrictJSON(rec, req, &input, 1024) {
 			t.Fatalf("decodeStrictJSON accepted %q", body)
 		}
@@ -45,7 +49,9 @@ func TestAuthStrictJSONRejectsUnknownAndTrailingFields(t *testing.T) {
 
 func TestAccessTokenMiddlewareRejectsInvalidBearer(t *testing.T) {
 	tokens, err := newAccessTokenManager([]byte("test-secret-with-at-least-32-bytes"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	auth := &authHTTP{tokens: tokens}
 	handler := auth.authenticate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Fatal("protected handler must not run")
