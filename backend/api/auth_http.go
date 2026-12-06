@@ -538,11 +538,7 @@ func (a *authHTTP) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		a.writeError(w, r, http.StatusInternalServerError, "internal_error")
 	default:
-		if a.chats != nil {
-			if members, memberErr := a.chats.ListMemberIDs(r.Context(), id); memberErr == nil {
-				a.events().publish(members, chatLiveEvent{Type: "chat.message", ConversationID: id, Message: msg})
-			}
-		}
+		a.publishChatEvent(r.Context(), id, chatLiveEvent{Type: "chat.message", ConversationID: id, Message: msg})
 		writeJSON(w, http.StatusCreated, msg)
 	}
 }
@@ -566,6 +562,7 @@ func (a *authHTTP) markChatRead(w http.ResponseWriter, r *http.Request) {
 		a.writeError(w, r, http.StatusInternalServerError, "internal_error")
 		return
 	}
+	a.publishChatEvent(r.Context(), id, chatLiveEvent{Type: "chat.read", ConversationID: id})
 	writeJSON(w, http.StatusOK, map[string]string{"status": "read"})
 }
 
@@ -713,6 +710,7 @@ func (a *authHTTP) setChatReaction(w http.ResponseWriter, r *http.Request) {
 		if enabled {
 			status = "added"
 		}
+		a.publishChatEvent(r.Context(), conversationID, chatLiveEvent{Type: "chat.reaction", ConversationID: conversationID})
 		writeJSON(w, http.StatusOK, map[string]string{"status": status, "reaction": reaction})
 	}
 }
@@ -739,6 +737,7 @@ func (a *authHTTP) editChatMessage(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		a.writeError(w, r, http.StatusInternalServerError, "internal_error")
 	default:
+		a.publishChatEvent(r.Context(), r.PathValue("id"), chatLiveEvent{Type: "chat.message.edited", ConversationID: r.PathValue("id")})
 		writeJSON(w, http.StatusOK, map[string]string{"status": "edited"})
 	}
 }
@@ -757,8 +756,20 @@ func (a *authHTTP) deleteChatMessage(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		a.writeError(w, r, http.StatusInternalServerError, "internal_error")
 	default:
+		a.publishChatEvent(r.Context(), r.PathValue("id"), chatLiveEvent{Type: "chat.message.deleted", ConversationID: r.PathValue("id")})
 		writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 	}
+}
+
+func (a *authHTTP) publishChatEvent(ctx context.Context, conversationID string, event chatLiveEvent) {
+	if a.chats == nil {
+		return
+	}
+	members, err := a.chats.ListMemberIDs(ctx, conversationID)
+	if err != nil {
+		return
+	}
+	a.events().publish(members, event)
 }
 
 type chatLiveEvent struct {
