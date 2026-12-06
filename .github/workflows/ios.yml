@@ -1,0 +1,74 @@
+name: Build Эфир iOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "pubspec.yaml"
+      - "shorebird.yaml"
+      - "EFIR_restored_source.zip"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Restore canonical Efir source
+        run: |
+          set -e
+          test -f EFIR_restored_source.zip
+          unzip -q EFIR_restored_source.zip -d project
+          cp lib/main.dart project/lib/main.dart
+          cp lib/podcasts.dart project/lib/podcasts.dart
+          cp lib/music_catalog.dart project/lib/music_catalog.dart
+          cp lib/auth_service.dart project/lib/auth_service.dart
+          cp pubspec.yaml project/pubspec.yaml
+          cp shorebird.yaml project/shorebird.yaml
+          test -f project/lib/main.dart
+          test -f project/assets/mountain_cover.jpg
+          echo "PROJECT_DIR=project" >> "$GITHUB_ENV"
+
+      - name: Generate iOS project
+        run: |
+          cd "$PROJECT_DIR"
+          flutter create --platforms=ios --project-name neon_music .
+
+      - name: Resolve Flutter and CocoaPods dependencies
+        run: |
+          cd "$PROJECT_DIR"
+          flutter pub get
+          cd ios
+          pod install
+
+      - name: Analyze Dart source
+        run: |
+          cd "$PROJECT_DIR"
+          flutter analyze lib/main.dart --no-pub
+
+      - name: Build unsigned iOS app
+        env:
+          EFIR_API_BASE_URL: ${{ vars.EFIR_API_BASE_URL }}
+        run: |
+          cd "$PROJECT_DIR"
+          flutter build ios --release --no-codesign --dart-define=EFIR_API_BASE_URL="$EFIR_API_BASE_URL"
+          ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app "$RUNNER_TEMP/Efir-iOS-Runner.zip"
+
+      - name: Upload unsigned iOS app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Efir-iOS-Unsigned-App
+          path: ${{ runner.temp }}/Efir-iOS-Runner.zip
+          if-no-files-found: error
