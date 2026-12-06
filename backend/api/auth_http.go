@@ -58,6 +58,8 @@ func (a *authHTTP) routes(mux *http.ServeMux) {
 		mux.Handle("POST /v1/chats/{id}/read", protected(http.HandlerFunc(a.markChatRead)))
 		mux.Handle("PUT /v1/chats/{id}/messages/{messageId}/reactions", a.limiter.middleware("chat-reaction", 120, time.Minute, a.writeError, protected(http.HandlerFunc(a.setChatReaction))))
 		mux.Handle("DELETE /v1/chats/{id}/messages/{messageId}/reactions", a.limiter.middleware("chat-reaction", 120, time.Minute, a.writeError, protected(http.HandlerFunc(a.setChatReaction))))
+		mux.Handle("PATCH /v1/chats/{id}/messages/{messageId}", a.limiter.middleware("chat-edit", 60, time.Minute, a.writeError, protected(http.HandlerFunc(a.editChatMessage))))
+		mux.Handle("DELETE /v1/chats/{id}/messages/{messageId}", a.limiter.middleware("chat-delete", 60, time.Minute, a.writeError, protected(http.HandlerFunc(a.deleteChatMessage))))
 	}
 	if a.profiles != nil {
 		mux.Handle("GET /v1/me/profile", protected(http.HandlerFunc(a.getProfile)))
@@ -477,4 +479,23 @@ func (a *authHTTP) setChatReaction(w http.ResponseWriter,r *http.Request) {
   status:="removed"; if enabled { status="added" }
   writeJSON(w,http.StatusOK,map[string]string{"status":status,"reaction":reaction})
  }
+}
+
+func(a *authHTTP)editChatMessage(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ var input struct{Body string `json:"body"`}
+ if !decodeStrictJSON(w,r,&input,12<<10){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
+ err:=a.chats.EditMessage(r.Context(),claims.Subject,r.PathValue("id"),r.PathValue("messageId"),input.Body,time.Now().UTC())
+ switch{case errors.Is(err,errChatInvalid):a.writeError(w,r,http.StatusBadRequest,"invalid_message")
+ case errors.Is(err,errChatNotFound):a.writeError(w,r,http.StatusNotFound,"message_not_found")
+ case err!=nil:a.writeError(w,r,http.StatusInternalServerError,"internal_error")
+ default:writeJSON(w,http.StatusOK,map[string]string{"status":"edited"})}
+}
+func(a *authHTTP)deleteChatMessage(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ err:=a.chats.DeleteMessage(r.Context(),claims.Subject,r.PathValue("id"),r.PathValue("messageId"),time.Now().UTC())
+ switch{case errors.Is(err,errChatInvalid):a.writeError(w,r,http.StatusBadRequest,"invalid_message")
+ case errors.Is(err,errChatNotFound):a.writeError(w,r,http.StatusNotFound,"message_not_found")
+ case err!=nil:a.writeError(w,r,http.StatusInternalServerError,"internal_error")
+ default:writeJSON(w,http.StatusOK,map[string]string{"status":"deleted"})}
 }
