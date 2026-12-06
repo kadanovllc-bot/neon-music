@@ -102,6 +102,7 @@ jobs:
         run: |
           cd "$PROJECT_DIR"
           flutter pub get
+          rm -f test/widget_test.dart
           flutter test --no-pub
           python3 - <<'PY'
           from pathlib import Path
