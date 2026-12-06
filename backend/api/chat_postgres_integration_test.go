@@ -23,6 +23,17 @@ func TestPostgresChatRepositoryIntegration(t *testing.T){
  if _,err:=db.ExecContext(ctx,`UPDATE user_privacy_settings SET allow_direct_messages='members' WHERE user_id=$1::uuid`,second.UserID);err!=nil{t.Fatal(err)}
  membersOnlyID,err:=store.CreateDirect(ctx,first.UserID,second.UserID);if err!=nil||membersOnlyID!=conversationID{t.Fatalf("existing conversation should remain available to members: id=%s err=%v",membersOnlyID,err)}
  sent,err:=store.SendMessage(ctx,first.UserID,conversationID,"client-"+suffix,"hello from Efir",now);if err!=nil{t.Fatal(err)}
+ if err:=store.SetReaction(ctx,second.UserID,conversationID,sent.ID,"❤️",true);err!=nil{t.Fatalf("add reaction: %v",err)}
+ if err:=store.SetReaction(ctx,second.UserID,conversationID,sent.ID,"❤️",true);err!=nil{t.Fatalf("idempotent reaction add: %v",err)}
+ var reactionCount int
+ if err:=db.QueryRowContext(ctx,`SELECT count(*) FROM message_reactions WHERE message_id=$1::uuid AND user_id=$2::uuid AND reaction='❤️'`,sent.ID,second.UserID).Scan(&reactionCount);err!=nil{t.Fatal(err)}
+ if reactionCount!=1{t.Fatalf("expected one reaction after duplicate add, got %d",reactionCount)}
+ if err:=store.SetReaction(ctx,"550e8400-e29b-41d4-a716-446655440000",conversationID,sent.ID,"❤️",true);!errors.Is(err,errChatNotFound){t.Fatalf("non-member reaction error=%v",err)}
+ if err:=store.SetReaction(ctx,second.UserID,conversationID,sent.ID,"🚀",true);!errors.Is(err,errChatInvalid){t.Fatalf("unsupported reaction error=%v",err)}
+ if err:=store.SetReaction(ctx,second.UserID,conversationID,sent.ID,"❤️",false);err!=nil{t.Fatalf("remove reaction: %v",err)}
+ if err:=db.QueryRowContext(ctx,`SELECT count(*) FROM message_reactions WHERE message_id=$1::uuid AND user_id=$2::uuid`,sent.ID,second.UserID).Scan(&reactionCount);err!=nil{t.Fatal(err)}
+ if reactionCount!=0{t.Fatalf("expected reaction removal, got %d remaining",reactionCount)}
+
  duplicate,err:=store.SendMessage(ctx,first.UserID,conversationID,"client-"+suffix,"hello from Efir",now.Add(time.Second));if err!=nil{t.Fatal(err)}
  if duplicate.ID!=sent.ID{t.Fatalf("retry created a second message: %s != %s",duplicate.ID,sent.ID)}
  var queued int
