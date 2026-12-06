@@ -205,11 +205,11 @@ class EfirAuthService {
      if(line.startsWith('data:'))dataLines.add(line.substring(5).trimLeft());
     }
    }catch(error){
-    debugPrint('Эфир chat event stream: $error');
+    // Reconnect below after a transient transport or server failure.
    }
    if(!isSignedIn)return;
    await Future<void>.delayed(Duration(seconds:retryDelay));
-   retryDelay=(retryDelay*2).clamp(1,15);
+   retryDelay=(retryDelay*2).clamp(1,15).toInt();
   }
  }
 
