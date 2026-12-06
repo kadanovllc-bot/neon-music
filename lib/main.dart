@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'auth_service.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shorebird_updater/shorebird_updater.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
@@ -1924,8 +1925,9 @@ class _EfirAccountSettingsPageState extends State<EfirAccountSettingsPage>{
  Future<void> _save()async{final p=await SharedPreferences.getInstance();await p.setString('efir_account_name',name.text.trim());await p.setString('efir_account_about',about.text.trim());if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Данные профиля сохранены на устройстве')));}
  @override void dispose(){name.dispose();about.dispose();super.dispose();}
  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Аккаунт',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:ListView(padding:const EdgeInsets.all(18),children:[
+  CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Glyph('user',color:teal,size:20),title:Text('Вход и синхронизация',style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text('Подключить аккаунт Эфира',style:TextStyle(color:muted,fontSize:9)),trailing:Glyph('chevron',color:muted,size:14),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const EfirAuthPage())))),
   CardSurface(child:Column(children:[TextField(controller:name,style:TextStyle(color:ink,fontSize:12),decoration:InputDecoration(labelText:'Имя в Эфире',labelStyle:TextStyle(color:muted,fontSize:10))),TextField(controller:about,maxLines:3,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'О себе',labelStyle:TextStyle(color:muted,fontSize:10))),const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(style:FilledButton.styleFrom(backgroundColor:teal),onPressed:_save,child:const Text('Сохранить профиль')))])),
-  Section('СОСТОЯНИЕ АККАУНТА'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Профиль пока хранится только на этом устройстве. Вход по номеру телефона, восстановление аккаунта и синхронизация между устройствами будут доступны после подключения серверной части.',style:TextStyle(color:muted,fontSize:10,height:1.5))))
+  Section('СОСТОЯНИЕ АККАУНТА'),CardSurface(child:Padding(padding:const EdgeInsets.all(12),child:Text('Локальные имя и описание сохраняются на устройстве. Для серверного аккаунта, синхронизации и управления сессиями откройте «Вход и синхронизация». Телефонный вход и восстановление доступа пока не подключены.',style:TextStyle(color:muted,fontSize:10,height:1.5))))
  ]));}
 
 class EfirSecuritySettingsPage extends StatefulWidget{const EfirSecuritySettingsPage({super.key});@override State<EfirSecuritySettingsPage> createState()=>_EfirSecuritySettingsPageState();}
@@ -2057,4 +2059,77 @@ class EpisodePage extends StatelessWidget{
   Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Glyph('heart',color:muted,size:17),Glyph('download',color:muted,size:17),Glyph('settings',color:muted,size:17),Glyph('share',color:muted,size:17),Glyph('list',color:muted,size:17)]),
   Section('Описание'),Text('Как технологии меняют нашу жизнь? Разбираемся в главных трендах будущего вместе с экспертами.',style:TextStyle(color:muted,fontSize:10,height:1.55)),
  ]),bottomNavigationBar:BottomBar(index:1,onChange:onTabChanged));
+}
+
+
+class EfirAuthPage extends StatefulWidget {
+ const EfirAuthPage({super.key});
+ @override State<EfirAuthPage> createState()=>_EfirAuthPageState();
+}
+class _EfirAuthPageState extends State<EfirAuthPage> {
+ final _email=TextEditingController(),_password=TextEditingController(),_username=TextEditingController(),_displayName=TextEditingController();
+ bool _register=false,_busy=false,_obscure=true;
+ EfirAuthService get _auth=>EfirAuthService.instance;
+ @override void initState(){super.initState();_load();}
+ Future<void> _load() async {try{await _auth.restoreSession();if(mounted)setState((){});}catch(_){}}
+ Future<void> _submit() async {
+  if(_busy)return;setState(()=>_busy=true);
+  try{
+   if(_register){await _auth.register(email:_email.text.trim(),password:_password.text,username:_username.text.trim(),displayName:_displayName.text.trim(),deviceLabel:'Android');}
+   else{await _auth.login(email:_email.text.trim(),password:_password.text,deviceLabel:'Android');}
+   if(mounted){FocusScope.of(context).unfocus();setState((){});ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Аккаунт Эфира подключён')));}
+  }on EfirAuthException catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.message)));}
+  catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось связаться с сервером. Проверьте адрес API и подключение.')));}
+  finally{if(mounted)setState(()=>_busy=false);}
+ }
+ Future<void> _logout() async {setState(()=>_busy=true);try{await _auth.logout();if(mounted)setState((){});}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось завершить сеанс на сервере.')));}finally{if(mounted)setState(()=>_busy=false);}}
+ @override void dispose(){_email.dispose();_password.dispose();_username.dispose();_displayName.dispose();super.dispose();}
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Аккаунт Эфира',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),
+  body:ListView(padding:const EdgeInsets.all(18),children:[
+   CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    Row(children:[Glyph('lock',color:teal,size:18),const SizedBox(width:9),Expanded(child:Text('Защищённое подключение',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w700)))]),
+    const SizedBox(height:8),
+    Text(EfirAuthService.isConfigured?'Сервер API настроен. Токены хранятся в защищённом хранилище Android.':'Адрес сервера пока не задан. Для подключения сборку нужно запускать с EFIR_API_BASE_URL.',style:TextStyle(color:muted,fontSize:9,height:1.45)),
+   ])),
+   const SizedBox(height:12),
+   if(_auth.isSignedIn)...[
+    CardSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+     Text('Вы вошли в Эфир',style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700)),
+     const SizedBox(height:5),Text('ID аккаунта: \${_auth.userId??'—'}',style:TextStyle(color:muted,fontSize:9)),
+     const SizedBox(height:12),
+     OutlinedButton(onPressed:_busy?null:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const EfirSessionsPage())),child:const Text('Активные устройства')),
+     FilledButton(style:FilledButton.styleFrom(backgroundColor:teal),onPressed:_busy?null:_logout,child:Text(_busy?'Подождите…':'Выйти из аккаунта')),
+    ]))
+   ]else...[
+    SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Вход')),ButtonSegment(value:true,label:Text('Регистрация'))],selected:{_register},onSelectionChanged:(v)=>setState(()=>_register=v.first)),
+    const SizedBox(height:12),
+    if(_register)...[_field(_username,'Имя пользователя'),_field(_displayName,'Отображаемое имя')],
+    _field(_email,'Электронная почта',keyboard:TextInputType.emailAddress),
+    TextField(controller:_password,obscureText:_obscure,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:'Пароль',labelStyle:TextStyle(color:muted,fontSize:10),suffixIcon:IconButton(onPressed:()=>setState(()=>_obscure=!_obscure),icon:Icon(_obscure?Icons.visibility_outlined:Icons.visibility_off_outlined,size:17,color:muted)))),
+    const SizedBox(height:14),
+    SizedBox(width:double.infinity,child:FilledButton(style:FilledButton.styleFrom(backgroundColor:teal),onPressed:_busy||!EfirAuthService.isConfigured?null:_submit,child:_busy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):Text(_register?'Создать аккаунт':'Войти'))),
+   ],
+   const SizedBox(height:10),
+   Text('Регистрация доступна по электронной почте. Восстановление пароля и подтверждение email будут подключены отдельным этапом.',style:TextStyle(color:muted,fontSize:9,height:1.45)),
+  ]),
+ );
+ Widget _field(TextEditingController controller,String label,{TextInputType? keyboard})=>Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:controller,keyboardType:keyboard,autocorrect:false,style:TextStyle(color:ink,fontSize:11),decoration:InputDecoration(labelText:label,labelStyle:TextStyle(color:muted,fontSize:10))));
+}
+
+class EfirSessionsPage extends StatefulWidget {
+ const EfirSessionsPage({super.key});
+ @override State<EfirSessionsPage> createState()=>_EfirSessionsPageState();
+}
+class _EfirSessionsPageState extends State<EfirSessionsPage>{
+ List<EfirDeviceSession> _items=[];bool _busy=true;
+ Future<void> _load()async{try{final result=await EfirAuthService.instance.listSessions();if(mounted)setState(()=>_items=result);}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось загрузить список устройств.')));}finally{if(mounted)setState(()=>_busy=false);}}
+ Future<void> _revoke(EfirDeviceSession item)async{try{await EfirAuthService.instance.revokeSession(item.id);await _load();}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось завершить сеанс.')));}}
+ Future<void> _logoutAll()async{try{await EfirAuthService.instance.logoutAll();if(mounted)Navigator.of(context).popUntil((route)=>route.isFirst);}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось завершить все сеансы.')));}}
+ @override void initState(){super.initState();_load();}
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(backgroundColor:Colors.transparent,elevation:0,leading:IconButton(onPressed:()=>Navigator.pop(c),icon:Glyph('back',size:18)),title:Text('Активные устройства',style:TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w700))),body:_busy?Center(child:CircularProgressIndicator(color:teal)):ListView(padding:const EdgeInsets.all(18),children:[
+  if(_items.isEmpty)Text('Активных устройств нет',style:TextStyle(color:muted,fontSize:11)),
+  ..._items.map((item)=>CardSurface(child:ListTile(contentPadding:EdgeInsets.zero,leading:Glyph('user',color:teal,size:19),title:Text(item.deviceLabel.isEmpty?'Устройство без названия':item.deviceLabel,style:TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),subtitle:Text(item.current?'Текущее устройство':'Последняя активность: \${item.lastUsed.toLocal()}',style:TextStyle(color:muted,fontSize:9)),trailing:item.current?Text('Текущее',style:TextStyle(color:teal,fontSize:9)):IconButton(onPressed:()=>_revoke(item),icon:Icon(Icons.logout_rounded,color:muted,size:18))))),
+  const SizedBox(height:14),OutlinedButton.icon(onPressed:_logoutAll,icon:const Icon(Icons.logout),label:const Text('Завершить все сеансы')),
+ ]));
 }
