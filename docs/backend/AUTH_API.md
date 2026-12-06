@@ -19,12 +19,12 @@ Status: initial HTTP authentication routes, PostgreSQL repositories, per-process
 | POST | /v1/auth/register | Create account and profile in one transaction |
 | POST | /v1/auth/login | Verify password and issue token pair |
 | POST | /v1/auth/refresh | Rotate refresh token exactly once |
-| POST | /v1/auth/logout | Revoke current session |\n| POST | /v1/auth/logout-all | Revoke every active session |\n| GET | /v1/me/sessions | List active device sessions |\n| DELETE | /v1/me/sessions/{id} | Revoke selected device session |
-| POST | /v1/auth/logout-all | Revoke all active user sessions |
+| POST | /v1/auth/logout | Revoke current session |
+| POST | /v1/auth/logout-all | Revoke every active session |
+| GET | /v1/me/sessions | List active device sessions |
+| DELETE | /v1/me/sessions/{id} | Revoke selected device session |
 | GET | /v1/me | Return current user's profile |
 | PATCH | /v1/me/profile | Update current user's profile |
-| GET | /v1/me/sessions | List active sessions |
-| DELETE | /v1/me/sessions/{id} | Revoke selected session |
 
 ## Registration
 
