@@ -153,7 +153,7 @@ func(s *postgresChatStore)SendMessage(ctx context.Context,userID,conversationID,
    WHERE cm.conversation_id=$2::uuid AND cm.user_id<>$3::uuid
      AND cm.is_muted=false AND COALESCE(np.messages_enabled,true)=true
    ON CONFLICT(message_id,recipient_user_id) WHERE message_id IS NOT NULL DO NOTHING
-  `,msg.ID,conversationID,userID,body)
+  `,msg.ID,conversationID,userID)
   if err!=nil{return chatMessage{},err}
  }
  if err=tx.Commit();err!=nil{return chatMessage{},err};return msg,nil
