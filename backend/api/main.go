@@ -224,6 +224,20 @@ func main() {
 			senders["hms"] = newHuaweiPushSender(config)
 			slog.Info("Huawei Push Kit provider enabled")
 		}
+		if config, configured, err := fcmPushConfigFromEnv(); err != nil {
+			slog.Error("invalid FCM configuration", "error", err)
+			os.Exit(1)
+		} else if configured {
+			senders["fcm"] = newFCMPushSender(config)
+			slog.Info("Firebase Cloud Messaging provider enabled")
+		}
+		if config, configured, err := apnsPushConfigFromEnv(); err != nil {
+			slog.Error("invalid APNs configuration", "error", err)
+			os.Exit(1)
+		} else if configured {
+			senders["apns"] = newAPNsPushSender(config)
+			slog.Info("Apple Push Notification service provider enabled")
+		}
 		if len(senders) > 0 {
 			hostname, _ := os.Hostname()
 			workerID := fmt.Sprintf("%s-%d", hostname, os.Getpid())
