@@ -18,7 +18,7 @@ func TestPostgresChatRepositoryIntegration(t *testing.T){
  second,err:=accounts.Register(ctx,accountRegistration{Email:"chat-b-"+suffix+"@example.test",Username:"chat_b_"+tail,DisplayName:"Chat B",Password:"CorrectHorseBattery!2026",DeviceLabel:"chat integration"},now);if err!=nil{t.Fatal(err)}
  store:=newPostgresChatStore(db)
  conversationID,err:=store.CreateDirect(ctx,first.UserID,second.UserID);if err!=nil{t.Fatal(err)}
- sameID,err:=store.CreateDirect(ctx,second.UserID,first.UserID);if err!=nil{t.Fatal(err)}
+ sameID,err:=store.CreateDirect(ctx,second.UserID,"chat_a_"+tail);if err!=nil{t.Fatal(err)}
  if sameID!=conversationID{t.Fatalf("direct conversation not idempotent: %s != %s",sameID,conversationID)}
  sent,err:=store.SendMessage(ctx,first.UserID,conversationID,"client-"+suffix,"hello from Efir",now);if err!=nil{t.Fatal(err)}
  duplicate,err:=store.SendMessage(ctx,first.UserID,conversationID,"client-"+suffix,"hello from Efir",now.Add(time.Second));if err!=nil{t.Fatal(err)}
