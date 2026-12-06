@@ -169,6 +169,50 @@ class EfirAuthService {
   await _request('DELETE','/v1/chats/$conversationId/messages/$messageId',null);
  }
 
+
+ Stream<Map<String,dynamic>> chatEvents() async* {
+  if(!isConfigured||!isSignedIn)return;
+  var retryDelay=1;
+  while(isSignedIn){
+   try{
+    final uri=Uri.parse(apiBaseUrl).resolve('/v1/events');
+    final request=await _client.getUrl(uri).timeout(const Duration(seconds:10));
+    request.headers.set(HttpHeaders.acceptHeader,'text/event-stream');
+    if(_accessToken!=null)request.headers.set(HttpHeaders.authorizationHeader,'Bearer $_accessToken');
+    final response=await request.close().timeout(const Duration(seconds:15));
+    if(response.statusCode==401&&_refreshToken!=null){
+     await _refreshTokens();
+     continue;
+    }
+    if(response.statusCode<200||response.statusCode>=300){
+     await response.drain<void>();
+     throw EfirAuthException('Поток событий недоступен (HTTP ${response.statusCode}).');
+    }
+    retryDelay=1;
+    var dataLines=<String>[];
+    await for(final line in response.transform(utf8.decoder).transform(const LineSplitter())){
+     if(line.isEmpty){
+      if(dataLines.isNotEmpty){
+       final payload=dataLines.join('\\n');
+       dataLines=[];
+       try{
+        final decoded=jsonDecode(payload);
+        if(decoded is Map<String,dynamic>)yield decoded;
+       }catch(_){/* Ignore malformed event and keep stream alive. */}
+      }
+      continue;
+     }
+     if(line.startsWith('data:'))dataLines.add(line.substring(5).trimLeft());
+    }
+   }catch(error){
+    debugPrint('Эфир chat event stream: $error');
+   }
+   if(!isSignedIn)return;
+   await Future<void>.delayed(Duration(seconds:retryDelay));
+   retryDelay=(retryDelay*2).clamp(1,15);
+  }
+ }
+
  Future<Map<String,dynamic>> getProfile()async=>_request('GET','/v1/me/profile',null);
  Future<Map<String,dynamic>> updateProfile({required String username,required String displayName,required String bio,required String profileVisibility,required bool searchableByUsername})async=>_request('PUT','/v1/me/profile',{'username':username,'display_name':displayName,'bio':bio,'profile_visibility':profileVisibility,'searchable_by_username':searchableByUsername});
  Future<List<EfirDeviceSession>> listSessions()async{
