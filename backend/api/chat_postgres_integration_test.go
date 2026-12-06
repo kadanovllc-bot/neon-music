@@ -32,6 +32,6 @@ func TestPostgresChatRepositoryIntegration(t *testing.T){
  inbox,err=store.ListChats(ctx,second.UserID);if err!=nil{t.Fatal(err)}
  if inbox[0].UnreadCount!=0{t.Fatalf("unread count after read=%d",inbox[0].UnreadCount)}
  if _,err:=store.ListMessages(ctx,"550e8400-e29b-41d4-a716-446655440000",conversationID,"",50);!errors.Is(err,errChatNotFound){t.Fatalf("non-member access error=%v",err)}
- if _,err:=db.ExecContext(ctx,\`INSERT INTO user_blocks(blocker_user_id,blocked_user_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING\`,first.UserID,second.UserID);err!=nil{t.Fatal(err)}
+ if _,err:=db.ExecContext(ctx,`INSERT INTO user_blocks(blocker_user_id,blocked_user_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING`,first.UserID,second.UserID);err!=nil{t.Fatal(err)}
  if _,err:=store.SendMessage(ctx,first.UserID,conversationID,"blocked-"+suffix,"blocked message",now);!errors.Is(err,errChatBlocked){t.Fatalf("blocked send error=%v",err)}
 }
