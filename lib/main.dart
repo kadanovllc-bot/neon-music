@@ -839,6 +839,8 @@ class ChatsPage extends StatefulWidget {
 
 class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
   Timer? _inboxRefreshTimer;
+  Future<void>? _remoteChatsInFlight;
+  bool _flushingPendingMessages=false;
   int filter = 0;
   final searchController = TextEditingController();
   String query = '';
@@ -876,6 +878,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_loadRemoteChats(restoreSession: false));
+      unawaited(_flushPendingRemoteMessages());
       _startInboxRefresh();
     } else {
       _inboxRefreshTimer?.cancel();
@@ -898,7 +901,15 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
     } finally { _openingNotificationChat=false; }
   }
 
-  Future<void> _loadRemoteChats({bool restoreSession = true}) async {
+  Future<void> _loadRemoteChats({bool restoreSession = true}) {
+    final active=_remoteChatsInFlight;
+    if(active!=null)return active;
+    final future=_performRemoteChatsLoad(restoreSession:restoreSession);
+    _remoteChatsInFlight=future;
+    return future.whenComplete(()=>_remoteChatsInFlight=null);
+  }
+
+  Future<void> _performRemoteChatsLoad({required bool restoreSession}) async {
     try {
       if (restoreSession) await EfirAuthService.instance.restoreSession();
       if (!EfirAuthService.instance.isSignedIn || !EfirAuthService.isConfigured) return;
@@ -918,18 +929,72 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
       });
       await _saveChats();
       await _consumePendingNotificationChat();
+      await _flushPendingRemoteMessages();
     } catch (e) { debugPrint('Эфир remote chats: $e'); }
   }
 
   Future<void> _sendRemoteMessage(String name, String conversationId, String value) async {
-    var body = value;
-    if (body.startsWith('Вы: ')) body = body.substring(5);
+    var body=value;
+    if(body.startsWith('Вы: '))body=body.substring(5);
+    if(conversationId.isEmpty)return;
+    final clientMessageId=DateTime.now().microsecondsSinceEpoch.toString();
     try {
-      await EfirAuthService.instance.sendMessage(conversationId, body, DateTime.now().microsecondsSinceEpoch.toString());
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сообщение сохранено локально, но сервер пока не подтвердил отправку.')));
-      debugPrint('Эфир send message: $e');
+      await EfirAuthService.instance.sendMessage(conversationId,body,clientMessageId);
+    } catch(e) {
+      await _queuePendingRemoteMessage(conversationId,body,clientMessageId);
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Сообщение сохранено в очереди и будет отправлено при восстановлении соединения.')));
+      debugPrint('Эфир send message queued: $e');
     }
+  }
+
+  Future<void> _queuePendingRemoteMessage(String conversationId,String body,String clientMessageId) async {
+    final prefs=await SharedPreferences.getInstance();
+    final raw=prefs.getString('efir_pending_messages_v1');
+    final pending=<Map<String,dynamic>>[];
+    if(raw!=null){
+      try{
+        final decoded=jsonDecode(raw) as List;
+        for(final item in decoded){
+          if(item is Map)pending.add(Map<String,dynamic>.from(item));
+        }
+      }catch(e){debugPrint('Эфир pending message queue recovery: $e');}
+    }
+    if(!pending.any((item)=>item['client_message_id']==clientMessageId)){
+      pending.add({'conversation_id':conversationId,'body':body,'client_message_id':clientMessageId,'created_at':DateTime.now().toUtc().toIso8601String()});
+    }
+    await prefs.setString('efir_pending_messages_v1',jsonEncode(pending));
+  }
+
+  Future<void> _flushPendingRemoteMessages() async {
+    if(_flushingPendingMessages||!EfirAuthService.instance.isSignedIn||!EfirAuthService.isConfigured)return;
+    _flushingPendingMessages=true;
+    try{
+      final prefs=await SharedPreferences.getInstance();
+      final raw=prefs.getString('efir_pending_messages_v1');
+      if(raw==null||raw.isEmpty)return;
+      final decoded=jsonDecode(raw) as List;
+      final pending=decoded.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+      final remaining=<Map<String,dynamic>>[];
+      final blockedConversations=<String>{};
+      for(final item in pending){
+        final conversationId=item['conversation_id'] as String? ?? '';
+        if(conversationId.isEmpty)continue;
+        if(blockedConversations.contains(conversationId)){remaining.add(item);continue;}
+        try{
+          await EfirAuthService.instance.sendMessage(
+            conversationId,
+            item['body'] as String? ?? '',
+            item['client_message_id'] as String? ?? '',
+          );
+        }catch(e){
+          remaining.add(item);
+          blockedConversations.add(conversationId);
+          debugPrint('Эфир outbox retry deferred: $e');
+        }
+      }
+      await prefs.setString('efir_pending_messages_v1',jsonEncode(remaining));
+    }catch(e){debugPrint('Эфир outbox flush: $e');}
+    finally{_flushingPendingMessages=false;}
   }
 
   Future<void> _loadChats() async {
