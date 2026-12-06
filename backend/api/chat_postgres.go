@@ -38,6 +38,7 @@ type chatMessage struct {
 }
 type chatStore interface {
  CreateDirect(context.Context,string,string)(string,error)
+ CreateGroup(context.Context,string,string,[]string)(string,error)
  ListChats(context.Context,string)([]chatSummary,error)
  ListMessages(context.Context,string,string,string,int)([]chatMessage,error)
  SendMessage(context.Context,string,string,string,string,time.Time)(chatMessage,error)
@@ -164,4 +165,44 @@ func(s *postgresChatStore)MarkRead(ctx context.Context,userID,conversationID str
  if err!=nil{return err};n,err:=result.RowsAffected();if err!=nil{return err};if n==0{return errChatNotFound}
  _,err=s.db.ExecContext(ctx,`UPDATE message_receipts mr SET delivered_at=COALESCE(mr.delivered_at,$3),read_at=COALESCE(mr.read_at,$3) FROM messages m WHERE mr.message_id=m.id AND mr.user_id=$2::uuid AND m.conversation_id=$1::uuid AND m.sender_id<>$2::uuid`,conversationID,userID,now)
  return err
+}
+
+func (s *postgresChatStore) CreateGroup(ctx context.Context, creatorID, title string, requestedMembers []string) (string, error) {
+ if s==nil||s.db==nil{return "",errors.New("chat database unavailable")}
+ title=strings.TrimSpace(title)
+ if title==""||len(title)>120||len(requestedMembers)<1||len(requestedMembers)>99{return "",errChatInvalid}
+ tx,err:=s.db.BeginTx(ctx,nil);if err!=nil{return "",err};defer func(){_=tx.Rollback()}()
+ members:=make([]string,0,len(requestedMembers))
+ seen:=map[string]bool{creatorID:true}
+ for _,requested:=range requestedMembers{
+  requested=strings.TrimSpace(requested)
+  if requested==""{return "",errChatInvalid}
+  memberID:=requested
+  if !isUUIDString(memberID){
+   if !profileUsernamePattern.MatchString(strings.ToLower(memberID)){return "",errChatInvalid}
+   err=tx.QueryRowContext(ctx,`SELECT p.user_id::text FROM user_profiles p JOIN users u ON u.id=p.user_id
+    WHERE lower(p.username)=$1 AND p.searchable_by_username=true AND p.profile_visibility='public' AND u.status='active'`,strings.ToLower(memberID)).Scan(&memberID)
+   if errors.Is(err,sql.ErrNoRows){return "",errChatNotFound};if err!=nil{return "",err}
+  }
+  if seen[memberID]{return "",errChatInvalid}
+  seen[memberID]=true
+  var active bool
+  if err=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM users WHERE id=$1::uuid AND status='active')`,memberID).Scan(&active);err!=nil{return "",err}
+  if !active{return "",errChatNotFound}
+  var blocked bool
+  if err=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM user_blocks WHERE (blocker_user_id=$1::uuid AND blocked_user_id=$2::uuid) OR (blocker_user_id=$2::uuid AND blocked_user_id=$1::uuid))`,creatorID,memberID).Scan(&blocked);err!=nil{return "",err}
+  if blocked{return "",errChatBlocked}
+  members=append(members,memberID)
+ }
+ var creatorActive bool
+ if err=tx.QueryRowContext(ctx,`SELECT EXISTS(SELECT 1 FROM users WHERE id=$1::uuid AND status='active')`,creatorID).Scan(&creatorActive);err!=nil{return "",err}
+ if !creatorActive{return "",errChatNotFound}
+ var conversationID string
+ if err=tx.QueryRowContext(ctx,`INSERT INTO conversations(conversation_type,title,created_by) VALUES('group',$1,$2::uuid) RETURNING id::text`,title,creatorID).Scan(&conversationID);err!=nil{return "",err}
+ if _,err=tx.ExecContext(ctx,`INSERT INTO conversation_members(conversation_id,user_id,role) VALUES($1::uuid,$2::uuid,'owner')`,conversationID,creatorID);err!=nil{return "",err}
+ for _,memberID:=range members{
+  if _,err=tx.ExecContext(ctx,`INSERT INTO conversation_members(conversation_id,user_id,role) VALUES($1::uuid,$2::uuid,'member')`,conversationID,memberID);err!=nil{return "",err}
+ }
+ if err=tx.Commit();err!=nil{return "",err}
+ return conversationID,nil
 }
