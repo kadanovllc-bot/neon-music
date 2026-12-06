@@ -212,3 +212,39 @@ func TestDeleteChatMessageHandler(t *testing.T) {
 		t.Fatalf("status=%d body=%s", res.Code, res.Body.String())
 	}
 }
+
+
+func TestChatEventHubPublishesOnlyToSubscribedUserIDs(t *testing.T) {
+	hub := newChatEventHub()
+	recipient, cancelRecipient := hub.subscribe("recipient")
+	defer cancelRecipient()
+	unrelated, cancelUnrelated := hub.subscribe("unrelated")
+	defer cancelUnrelated()
+	event := chatLiveEvent{Type: "chat.message", ConversationID: "conversation-1", Message: chatMessage{ID: "message-1"}}
+	hub.publish([]string{"recipient"}, event)
+	select {
+	case got := <-recipient:
+		if got.Type != event.Type || got.ConversationID != event.ConversationID || got.Message.ID != event.Message.ID {
+			t.Fatalf("unexpected event: %+v", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("recipient did not receive live event")
+	}
+	select {
+	case got := <-unrelated:
+		t.Fatalf("unrelated user received event: %+v", got)
+	default:
+	}
+}
+
+func TestChatEventHubDropsOldestEventWhenSubscriberIsSlow(t *testing.T) {
+	hub := newChatEventHub()
+	ch, cancel := hub.subscribe("recipient")
+	defer cancel()
+	for i := 0; i < 20; i++ {
+		hub.publish([]string{"recipient"}, chatLiveEvent{ConversationID: "c", Message: chatMessage{ID: fmt.Sprintf("m-%d", i)}})
+	}
+	if got := <-ch; got.Message.ID != "m-4" {
+		t.Fatalf("expected bounded queue to retain newest events, got %q", got.Message.ID)
+	}
+}
