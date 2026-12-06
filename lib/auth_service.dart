@@ -193,6 +193,7 @@ class EfirAuthService {
   if(!isConfigured||!isSignedIn)return;
   var retryDelay=1;
   while(isSignedIn){
+   var stableConnection=false;
    try{
     final uri=Uri.parse(apiBaseUrl).resolve('/v1/events');
     final request=await _client.getUrl(uri).timeout(const Duration(seconds:10));
@@ -220,20 +221,13 @@ class EfirAuthService {
      }
      if(line.startsWith('data:'))dataLines.add(line.substring(5).trimLeft());
     }
-    if(DateTime.now().difference(connectedAt)>=const Duration(seconds:30)){
-     retryDelay=1;
-    }
+    stableConnection=DateTime.now().difference(connectedAt)>=const Duration(seconds:30);
    }catch(error){
     // Reconnect below after a transient transport or server failure.
    }
    if(!isSignedIn)return;
-   // Back off for short-lived or failed connections; reset only after a stable stream.
-   if(retryDelay==1){
-    // Keep the initial delay after the first failed attempt, then grow it below.
-    retryDelay=2;
-   }else{
-    retryDelay=(retryDelay*2).clamp(1,15).toInt();
-   }
+   // Reset only after a stable stream; otherwise increase delay up to 15 seconds.
+   retryDelay=stableConnection?1:(retryDelay*2).clamp(1,15).toInt();
    await Future<void>.delayed(Duration(seconds:retryDelay));
   }
  }
