@@ -30,13 +30,26 @@ type errorResponse struct {
 }
 
 func newRouter(version string) http.Handler {
-	return newRouterWithPreferences(version, nil, nil)
+	return newRouterWithAuth(version, nil, nil)
 }
 
 // newRouterWithPreferences mounts protected preference routes only when both
 // a persistent store and the application's real authentication middleware exist.
 func newRouterWithPreferences(version string, store preferenceStore, authenticate func(http.Handler) http.Handler) http.Handler {
+	return newRouterWithAuth(version, store, nil, authenticate)
+}
+
+func newRouterWithAuth(version string, store preferenceStore, auth *authHTTP, legacyAuthenticate ...func(http.Handler) http.Handler) http.Handler {
 	mux := http.NewServeMux()
+	if auth != nil {
+		auth.routes(mux)
+	}
+	var authenticate func(http.Handler) http.Handler
+	if auth != nil {
+		authenticate = auth.authenticate
+	} else if len(legacyAuthenticate) > 0 {
+		authenticate = legacyAuthenticate[0]
+	}
 	if store != nil && authenticate != nil {
 		protected := authenticate(preferenceHandler(store))
 		mux.Handle("GET /v1/me/preferences/{group}", protected)
@@ -168,13 +181,29 @@ func main() {
 	}
 
 	var store preferenceStore
+	var auth *authHTTP
 	if db != nil {
 		store = newPostgresPreferenceStore(db)
+		secret := strings.TrimSpace(os.Getenv("ACCESS_TOKEN_SECRET"))
+		if secret == "" {
+			slog.Warn("ACCESS_TOKEN_SECRET is not configured; authentication routes are disabled")
+		} else {
+			tokens, err := newAccessTokenManager([]byte(secret))
+			if err != nil {
+				slog.Error("invalid ACCESS_TOKEN_SECRET", "error", err)
+				os.Exit(1)
+			}
+			auth = &authHTTP{
+				accounts: newPostgresAccountStore(db),
+				sessions: newPostgresSessionStore(db),
+				tokens: tokens,
+			}
+		}
 	}
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           newRouterWithPreferences(version, store, nil),
+		Handler:           newRouterWithAuth(version, store, auth),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
