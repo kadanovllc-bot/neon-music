@@ -16,6 +16,12 @@ func TestPostgresSessionStoreRequiresDatabase(t *testing.T) {
 	if _, err := store.RotateRefreshToken(context.Background(), "token", "", now); !errors.Is(err, errSessionDatabaseUnavailable) {
 		t.Fatalf("RotateRefreshToken error = %v", err)
 	}
+	if _, err := store.ListActiveSessions(context.Background(), "user", "session", now); !errors.Is(err, errSessionDatabaseUnavailable) {
+		t.Fatalf("ListActiveSessions error = %v", err)
+	}
+	if _, err := store.RevokeAllSessions(context.Background(), "user", "security_reset", now); !errors.Is(err, errSessionDatabaseUnavailable) {
+		t.Fatalf("RevokeAllSessions error = %v", err)
+	}
 	if err := store.RevokeSession(context.Background(), "user", "session", "logout", now); !errors.Is(err, errSessionDatabaseUnavailable) {
 		t.Fatalf("RevokeSession error = %v", err)
 	}
