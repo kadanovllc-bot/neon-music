@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "lib/**"
+      - "test/**"
       - "pubspec.yaml"
       - "shorebird.yaml"
       - "EFIR_restored_source.zip"
@@ -46,6 +47,8 @@ jobs:
           cp lib/auth_service.dart project/lib/auth_service.dart
           cp lib/music_catalog.dart project/lib/music_catalog.dart
           cp pubspec.yaml project/pubspec.yaml
+          mkdir -p project/test
+          cp test/*.dart project/test/
           cp shorebird.yaml project/shorebird.yaml
           PROJECT_DIR="$(dirname "$(find project -name pubspec.yaml -print -quit)")"
           test -n "$PROJECT_DIR"
@@ -87,6 +90,7 @@ jobs:
         run: |
           cd "$PROJECT_DIR"
           flutter pub get
+          flutter test --no-pub
 
       - name: Force Android API 36 for app and cached plugins
         run: |
