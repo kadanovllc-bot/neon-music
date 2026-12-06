@@ -1574,6 +1574,7 @@ class _ChatPageState2 extends State<ChatPage> {
   @override
   void dispose() {
     _draftTimer?.cancel();
+    _messageRefreshTimer?.cancel();
     unawaited(_persistDraft());
     input.removeListener(_scheduleDraftSave);
     input.dispose();
