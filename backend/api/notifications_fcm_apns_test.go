@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+ "errors"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -88,4 +89,35 @@ func TestPushPrivateKeyParsers(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	ecPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: ecDER})
 	if _, err := parseECDSAPrivateKey(string(ecPEM)); err != nil { t.Fatal(err) }
+}
+
+func TestFCMSenderIdentifiesUnregisteredToken(t *testing.T) {
+ key, err := rsa.GenerateKey(rand.Reader, 2048)
+ if err != nil { t.Fatal(err) }
+ server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  if r.URL.Path=="/token" { _,_=w.Write([]byte(`{"access_token":"access","expires_in":3600}`)); return }
+  w.WriteHeader(http.StatusNotFound)
+  _,_=w.Write([]byte(`{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}`))
+ }))
+ defer server.Close()
+ sender:=newFCMPushSender(fcmPushConfig{ProjectID:"project",ClientEmail:"sender@example.com",PrivateKey:key})
+ sender.oauthURL=server.URL+"/token";sender.apiBaseURL=server.URL
+ err=sender.Send(context.Background(),[]string{"expired-token"},"Эфир","Новое сообщение")
+ var invalid *pushTokenInvalidError
+ if !errors.As(err,&invalid)||invalid.Provider!="fcm"||invalid.Token!="expired-token" { t.Fatalf("expected typed invalid FCM token error, got %v",err) }
+}
+
+func TestAPNsSenderIdentifiesUnregisteredToken(t *testing.T) {
+ key,err:=ecdsa.GenerateKey(elliptic.P256(),rand.Reader)
+ if err!=nil{t.Fatal(err)}
+ server:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  w.WriteHeader(http.StatusGone)
+  _,_=w.Write([]byte(`{"reason":"Unregistered"}`))
+ }))
+ defer server.Close()
+ sender:=newAPNsPushSender(apnsPushConfig{TeamID:"TEAM",KeyID:"KEY",BundleID:"ru.efir.app",PrivateKey:key})
+ sender.apiBaseURL=server.URL
+ err=sender.Send(context.Background(),[]string{"expired-apns-token"},"Эфир","Новое сообщение")
+ var invalid *pushTokenInvalidError
+ if !errors.As(err,&invalid)||invalid.Provider!="apns"||invalid.Token!="expired-apns-token" { t.Fatalf("expected typed invalid APNs token error, got %v",err) }
 }
