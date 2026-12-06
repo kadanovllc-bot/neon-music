@@ -1075,6 +1075,14 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
         messages: chats[name]!,
         conversationId: conversationId,
         remoteMessageIds: remoteMessageIds,
+        onRefreshRemote: conversationId==null?null:()async{
+          final latest=await EfirAuthService.instance.listMessages(conversationId);
+          final currentUser=EfirAuthService.instance.userId;
+          remoteMessageIds.clear();
+          for(var i=0;i<latest.length;i++){remoteMessageIds[i]=latest[i].id;}
+          await EfirAuthService.instance.markChatRead(conversationId);
+          return latest.map((m)=>m.senderId==currentUser?'Вы: ${m.body}':m.body).toList();
+        },
         onEditRemote: conversationId==null?null:(index,body)async{
           final id=remoteMessageIds[index];if(id==null)return;
           await EfirAuthService.instance.editChatMessage(conversationId,id,body);
@@ -1489,16 +1497,16 @@ class ChatPage extends StatefulWidget {
   final VoidCallback? onChanged;
   final String? conversationId;
   final Map<int,String> remoteMessageIds;
-  final Future<void> Function(int,String)? onEditRemote;
+  final Future<List<String>> Function()? onRefreshRemote;\n  final Future<void> Function(int,String)? onEditRemote;
   final Future<void> Function(int)? onDeleteRemote;
-  const ChatPage({super.key, required this.name, required this.messages, required this.onSend, this.onChanged, this.conversationId, this.remoteMessageIds=const {},this.onEditRemote,this.onDeleteRemote});
+  const ChatPage({super.key, required this.name, required this.messages, required this.onSend, this.onChanged, this.conversationId, this.remoteMessageIds=const {},this.onRefreshRemote,this.onEditRemote,this.onDeleteRemote});
   @override
   State<ChatPage> createState() => _ChatPageState2();
 }
 
 class _ChatPageState2 extends State<ChatPage> {
   final input = TextEditingController();
-  Timer? _draftTimer;
+  Timer? _draftTimer;\n  Timer? _messageRefreshTimer;\n  bool _refreshingRemoteMessages=false;
   final Map<int, String> reactions = {};
   String? replyTo;
   int? pinnedIndex;
@@ -1513,6 +1521,23 @@ class _ChatPageState2 extends State<ChatPage> {
     super.initState();
     input.addListener(_scheduleDraftSave);
     _loadSettings();
+    if(widget.onRefreshRemote!=null){
+      _messageRefreshTimer=Timer.periodic(const Duration(seconds:5),(_)=>unawaited(_refreshRemoteMessages()));
+    }
+  }
+
+  Future<void> _refreshRemoteMessages()async{
+    if(_refreshingRemoteMessages||!mounted||widget.onRefreshRemote==null)return;
+    _refreshingRemoteMessages=true;
+    try{
+      final latest=await widget.onRefreshRemote!();
+      if(!mounted)return;
+      if(latest.length!=widget.messages.length||!List.generate(latest.length,(i)=>i<widget.messages.length&&latest[i]==widget.messages[i]).every((v)=>v)){
+        setState(()=>widget.messages..clear()..addAll(latest));
+        widget.onChanged?.call();
+      }
+    }catch(e){debugPrint('Эфир active chat refresh: $e');}
+    finally{_refreshingRemoteMessages=false;}
   }
 
   void _scheduleDraftSave() {
