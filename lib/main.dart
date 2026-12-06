@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:app_links/app_links.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -194,23 +195,38 @@ class _EfirHomeState extends State<EfirHome>{
  final playlists=<String,List<String>>{}; final recentHistory=<String>[];
  int tab=0,current=0; bool shuffle=false,miniPlayerVisible=true; LoopMode loop=LoopMode.off;
  Timer? _persistTimer;
+ final AppLinks _appLinks=AppLinks();
+ StreamSubscription<Uri>? _notificationLinkSubscription;
  StreamSubscription<int?>? _indexSubscription;
  StreamSubscription<Duration>? _positionSubscription;
  Track? get active=>tracks.isEmpty?null:tracks[current.clamp(0,tracks.length-1).toInt()];
  @override void initState(){
   super.initState();
   efirPendingNotificationChat.addListener(_onPendingNotificationChat);
+  unawaited(_initializeNotificationLinks());
   _indexSubscription=audio.currentIndexStream.listen((i){if(i!=null){current=i;_schedulePlaybackSave();if(mounted)setState((){});}});
   _positionSubscription=audio.positionStream.listen((_)=>_schedulePlaybackSave());
   unawaited(_restoreLibrary());
  }
  @override void dispose(){
   efirPendingNotificationChat.removeListener(_onPendingNotificationChat);
+  _notificationLinkSubscription?.cancel();
   _persistTimer?.cancel();
   unawaited(_persistPlaybackState());
   _indexSubscription?.cancel();_positionSubscription?.cancel();
   // Keep the process-wide player alive for background playback.
   super.dispose();
+ }
+ Future<void> _initializeNotificationLinks() async {
+  _notificationLinkSubscription=_appLinks.uriLinkStream.listen(_handleNotificationLink,onError:(Object error){debugPrint('Эфир notification link stream: $error');});
+  try {
+   final initial=await _appLinks.getInitialLink();
+   if(initial!=null)_handleNotificationLink(initial);
+  } catch(e) { debugPrint('Эфир initial notification link: $e'); }
+ }
+ void _handleNotificationLink(Uri uri){
+  if(uri.scheme!='efir'||uri.host!='chat'||uri.pathSegments.isEmpty)return;
+  openEfirChatFromNotification(uri.pathSegments.first);
  }
  void _onPendingNotificationChat(){
   if(efirPendingNotificationChat.value==null)return;
