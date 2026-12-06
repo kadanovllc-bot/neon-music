@@ -10,6 +10,7 @@ import (
  "net/http"
  "net/url"
  "os"
+ "sort"
  "strings"
  "sync"
  "time"
@@ -28,10 +29,14 @@ func(s *postgresDeviceStore)PushTokensForUser(ctx context.Context,userID string)
 type pushSender interface{Send(context.Context,[]string,string,string)error}
 type pushSenderRegistry map[string]pushSender
 func(r pushSenderRegistry)SendToUser(ctx context.Context,tokens map[string][]string,title,body string)error{
- for provider,providerTokens:=range tokens{
-  sender:=r[provider]
-  if sender==nil{return fmt.Errorf("push provider %s is not configured",provider)}
-  if err:=sender.Send(ctx,providerTokens,title,body);err!=nil{return fmt.Errorf("%s push delivery failed: %w",provider,err)}
+ providers:=make([]string,0,len(tokens))
+ for provider:=range tokens{
+  if r[provider]==nil{return fmt.Errorf("push provider %s is not configured",provider)}
+  providers=append(providers,provider)
+ }
+ sort.Strings(providers)
+ for _,provider:=range providers{
+  if err:=r[provider].Send(ctx,tokens[provider],title,body);err!=nil{return fmt.Errorf("%s push delivery failed: %w",provider,err)}
  }
  return nil
 }
