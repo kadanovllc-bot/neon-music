@@ -35,3 +35,16 @@ Official references:
 - Huawei Flutter Push Kit integration guide: https://developer.huawei.com/consumer/en/doc/HMS-Plugin-Guides-V1/integrate-plugin-0000001050418527-V1/
 - Huawei Push Kit Flutter package: https://pub.dev/packages/huawei_push
 - Huawei Push Kit package example: https://pub.dev/packages/huawei_push/example
+
+
+## Server-side delivery worker
+
+The Go API starts a durable notification worker only when all three server environment variables are present:
+
+- `EFIR_HMS_APP_ID` — App ID from AppGallery Connect, used in the Push Kit send endpoint.
+- `EFIR_HMS_CLIENT_ID` — OAuth client ID.
+- `EFIR_HMS_CLIENT_SECRET` — OAuth client secret.
+
+The worker obtains and caches an OAuth access token, sends a generic “Эфир — Новое сообщение” notification to active HMS tokens, and marks the outbox event delivered. Provider/network failures use bounded exponential retry; expired worker leases are recovered. The message body is deliberately not copied into push notification payloads. If a recipient has no active HMS token, the queue event is marked delivered without sending.
+
+Set these values only in the backend hosting platform's secret manager. Never place them in GitHub source files, Flutter `--dart-define` values, or the APK. The worker is disabled until all credentials are supplied.
