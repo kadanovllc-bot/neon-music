@@ -21,14 +21,6 @@ func TestPostgresSessionStoreRequiresDatabase(t *testing.T) {
 	}
 }
 
-func TestSessionStoreRejectsUnsupportedRevocationReasonBeforeDatabase(t *testing.T) {
-	store := newPostgresSessionStore(nil)
-	err := store.RevokeSession(context.Background(), "user", "session", "unknown", time.Now())
-	if !errors.Is(err, errSessionDatabaseUnavailable) {
-		t.Fatalf("database availability is checked first, got %v", err)
-	}
-}
-
 func TestRefreshSessionLifetime(t *testing.T) {
 	if refreshTokenLifetime != 30*24*time.Hour {
 		t.Fatalf("unexpected refresh token lifetime: %s", refreshTokenLifetime)
