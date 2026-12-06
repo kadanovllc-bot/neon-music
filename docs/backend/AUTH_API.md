@@ -112,3 +112,12 @@ Authenticated chat endpoints:
 - `POST /v1/chats/{id}/read` updates the read receipts for incoming messages.
 
 This first delivery slice supports text in direct conversations. Group creation, attachments/media uploads, WebSocket live delivery, push notifications, typing/presence and background delivery workers remain separate implementation steps.
+
+
+## Device registration
+
+- `POST /v1/me/devices` registers an Android/iOS/web/desktop device and may attach a provider token (`hms`, `fcm`, `apns` or `webpush`).
+- `GET /v1/me/devices` lists active devices without exposing push tokens.
+- `DELETE /v1/me/devices/{id}` revokes the caller's device and clears its stored push token.
+
+Token storage and device revocation are implemented; actual provider delivery workers and HMS/FCM credentials are not yet configured.
