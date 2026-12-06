@@ -63,3 +63,15 @@ func TestProcessNotificationRetriesProviderFailure(t *testing.T){
  processNotificationJob(context.Background(),store,fakePushTokens{tokens:map[string][]string{"hms":{"hms-token"}}},pushSenderRegistry{"hms":sender},"worker",notificationJob{ID:"event-2",RecipientUserID:"user-2"})
  if store.delivered!=0||store.retried!=1||sender.calls!=1||store.retryError==""{t.Fatalf("store=%+v sender=%+v",store,sender)}
 }
+
+func TestPushSenderRegistryRoutesByProvider(t *testing.T) {
+ hms := &fakePushSender{}
+ registry := pushSenderRegistry{"hms": hms}
+ if err := registry.SendToUser(context.Background(), map[string][]string{"hms": {"hms-token"}}, "Эфир", "Новое сообщение"); err != nil {
+  t.Fatal(err)
+ }
+ if hms.calls != 1 { t.Fatalf("HMS sender calls = %d, want 1", hms.calls) }
+ if err := registry.SendToUser(context.Background(), map[string][]string{"fcm": {"fcm-token"}}, "Эфир", "Новое сообщение"); err == nil {
+  t.Fatal("expected an error for an unconfigured provider")
+ }
+}
