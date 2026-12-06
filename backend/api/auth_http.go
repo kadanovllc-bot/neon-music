@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
+	"sync"
+	"strconv"
 	"net/http"
 	"strings"
 	"time"
@@ -15,6 +18,7 @@ type authHTTP struct {
 	accounts *postgresAccountStore
 	sessions *postgresSessionStore
 	tokens   *accessTokenManager
+	limiter  *fixedWindowLimiter
 }
 
 type authTokenResponse struct {
@@ -27,10 +31,17 @@ type authTokenResponse struct {
 }
 
 func (a *authHTTP) routes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /v1/auth/register", a.register)
-	mux.HandleFunc("POST /v1/auth/login", a.login)
-	mux.HandleFunc("POST /v1/auth/refresh", a.refresh)
-	mux.Handle("POST /v1/auth/logout", a.authenticate(http.HandlerFunc(a.logout)))
+	if a.limiter == nil {
+		a.limiter = newFixedWindowLimiter(20000)
+	}
+	mux.Handle("POST /v1/auth/register", a.limiter.middleware("register", 3, time.Hour, a.writeError, http.HandlerFunc(a.register)))
+	mux.Handle("POST /v1/auth/login", a.limiter.middleware("login", 5, time.Minute, a.writeError, http.HandlerFunc(a.login)))
+	mux.Handle("POST /v1/auth/refresh", a.limiter.middleware("refresh", 30, time.Minute, a.writeError, http.HandlerFunc(a.refresh)))
+	protected := a.authenticate
+	mux.Handle("POST /v1/auth/logout", protected(http.HandlerFunc(a.logout)))
+	mux.Handle("POST /v1/auth/logout-all", protected(http.HandlerFunc(a.logoutAll)))
+	mux.Handle("GET /v1/me/sessions", protected(http.HandlerFunc(a.listSessions)))
+	mux.Handle("DELETE /v1/me/sessions/{id}", protected(http.HandlerFunc(a.revokeSession)))
 }
 
 func (a *authHTTP) register(w http.ResponseWriter, r *http.Request) {
@@ -123,6 +134,56 @@ func (a *authHTTP) logout(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "logged_out"})
 }
 
+func (a *authHTTP) logoutAll(w http.ResponseWriter, r *http.Request) {
+	claims, ok := accessClaimsFromContext(r.Context())
+	if !ok {
+		a.writeError(w, r, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	count, err := a.sessions.RevokeAllSessions(r.Context(), claims.Subject, "security_reset", time.Now().UTC())
+	if err != nil {
+		a.writeError(w, r, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "logged_out_all", "revoked_sessions": count})
+}
+
+func (a *authHTTP) listSessions(w http.ResponseWriter, r *http.Request) {
+	claims, ok := accessClaimsFromContext(r.Context())
+	if !ok {
+		a.writeError(w, r, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	items, err := a.sessions.ListActiveSessions(r.Context(), claims.Subject, claims.SessionID, time.Now().UTC())
+	if err != nil {
+		a.writeError(w, r, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sessions": items})
+}
+
+func (a *authHTTP) revokeSession(w http.ResponseWriter, r *http.Request) {
+	claims, ok := accessClaimsFromContext(r.Context())
+	if !ok {
+		a.writeError(w, r, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	sessionID := strings.TrimSpace(r.PathValue("id"))
+	if sessionID == "" || sessionID == claims.SessionID {
+		a.writeError(w, r, http.StatusBadRequest, "invalid_session")
+		return
+	}
+	if err := a.sessions.RevokeSession(r.Context(), claims.Subject, sessionID, "logout", time.Now().UTC()); err != nil {
+		if errors.Is(err, errRefreshSessionInvalid) {
+			a.writeError(w, r, http.StatusNotFound, "session_not_found")
+			return
+		}
+		a.writeError(w, r, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "session_revoked"})
+}
+
 func (a *authHTTP) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := strings.TrimSpace(r.Header.Get("Authorization"))
@@ -189,4 +250,61 @@ func decodeStrictJSON(w http.ResponseWriter, r *http.Request, target any, maxByt
 	}
 	var extra any
 	return decoder.Decode(&extra) == io.EOF
+}
+
+
+// fixedWindowLimiter bounds unauthenticated auth traffic per remote IP.
+// It intentionally ignores forwarded headers unless a trusted proxy layer
+// is explicitly configured in front of this service.
+type fixedWindowLimiter struct {
+	mu sync.Mutex
+	entries map[string]rateWindow
+	maxEntries int
+	operations uint64
+}
+type rateWindow struct { started time.Time; count int }
+
+func newFixedWindowLimiter(maxEntries int) *fixedWindowLimiter {
+	if maxEntries < 1 { maxEntries = 1 }
+	return &fixedWindowLimiter{entries: make(map[string]rateWindow), maxEntries: maxEntries}
+}
+
+func (l *fixedWindowLimiter) allow(key string, now time.Time, limit int, window time.Duration) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.operations++
+	if l.operations%128 == 0 {
+		for k, entry := range l.entries {
+			if now.Sub(entry.started) >= window { delete(l.entries, k) }
+		}
+	}
+	entry, exists := l.entries[key]
+	if !exists {
+		if len(l.entries) >= l.maxEntries { return false }
+		l.entries[key] = rateWindow{started: now, count: 1}
+		return true
+	}
+	if now.Sub(entry.started) >= window || now.Before(entry.started) {
+		l.entries[key] = rateWindow{started: now, count: 1}
+		return true
+	}
+	if entry.count >= limit { return false }
+	entry.count++
+	l.entries[key] = entry
+	return true
+}
+
+func (l *fixedWindowLimiter) middleware(route string, limit int, window time.Duration,
+	writeError func(http.ResponseWriter, *http.Request, int, string), next http.Handler,
+) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.RemoteAddr
+		if parsed, _, err := net.SplitHostPort(r.RemoteAddr); err == nil { host = parsed }
+		if !l.allow(route+"|"+host, time.Now().UTC(), limit, window) {
+			w.Header().Set("Retry-After", strconv.FormatInt(int64(window.Seconds()), 10))
+			writeError(w, r, http.StatusTooManyRequests, "rate_limited")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
