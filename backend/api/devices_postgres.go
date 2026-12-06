@@ -38,7 +38,12 @@ func(s *postgresDeviceStore)RegisterDevice(ctx context.Context,userID string,inp
  input.DeviceLabel=strings.TrimSpace(input.DeviceLabel);input.Platform=strings.ToLower(strings.TrimSpace(input.Platform));input.PushProvider=strings.ToLower(strings.TrimSpace(input.PushProvider));input.AppVersion=strings.TrimSpace(input.AppVersion);input.PushToken=strings.TrimSpace(input.PushToken)
  if input.Platform!="android"&&input.Platform!="ios"&&input.Platform!="web"&&input.Platform!="desktop"{return userDevice{},errDeviceInvalid}
  if len(input.DeviceLabel)>120||len(input.AppVersion)>40||len(input.PushToken)>4096||len(input.PushProvider)>30{return userDevice{},errDeviceInvalid}
- if input.PushToken!=""&&(input.PushProvider!="hms"&&input.PushProvider!="fcm"&&input.PushProvider!="apns"&&input.PushProvider!="webpush"){return userDevice{},errDeviceInvalid}
+ if input.PushToken!="" {
+  validProvider := (input.Platform=="android" && (input.PushProvider=="hms" || input.PushProvider=="fcm")) ||
+   (input.Platform=="ios" && input.PushProvider=="apns") ||
+   (input.Platform=="web" && input.PushProvider=="webpush")
+  if !validProvider { return userDevice{},errDeviceInvalid }
+ }
  if input.PushToken==""&&input.PushProvider!=""{return userDevice{},errDeviceInvalid}
  var d userDevice;var last,created time.Time
  var err error
