@@ -111,7 +111,7 @@ Authenticated chat endpoints:
 - `POST /v1/chats/{id}/messages` accepts `client_message_id` and `body`. Repeated identical submissions are idempotent; reusing the ID with a different body returns `409`.
 - `POST /v1/chats/{id}/read` updates the read receipts for incoming messages.
 
-This first delivery slice supports text in direct conversations. Group creation, attachments/media uploads, WebSocket live delivery, and typing/presence remain separate implementation steps. The durable notification outbox and Huawei Push Kit worker are implemented; live push delivery requires valid server credentials and registered HMS device tokens.
+This first delivery slice supports text in direct conversations. Group creation, attachments/media uploads, WebSocket live delivery, and typing/presence remain separate implementation steps. The durable notification outbox and provider-aware dispatch worker are implemented. The worker groups a user’s active device tokens by provider and routes each group through its registered adapter. HMS has a working sender; FCM and APNs sender adapters and their server credentials are still required before Android-with-Google and iOS push delivery can be enabled.
 
 
 ## Device registration
@@ -131,3 +131,16 @@ Accepted direct messages now enqueue one `notification_outbox` event per eligibl
 ### Huawei delivery worker configuration
 
 The API process starts its background outbox worker only when `EFIR_HMS_APP_ID`, `EFIR_HMS_CLIENT_ID` and `EFIR_HMS_CLIENT_SECRET` are all set in the server environment. The worker fetches active HMS tokens from `user_devices`, sends a privacy-preserving generic notification, and retries transient failures. Without credentials it remains disabled; queued events remain durable. Credentials must be configured in the backend secret manager, never in the mobile app.
+
+
+## Cross-platform push routing status
+
+The device API accepts only valid platform/provider pairs:
+- Android + Google services: `fcm`
+- Android without Google services: `hms`
+- iOS: `apns`
+- Web: `webpush`
+
+The database enforces the same matrix. Device tokens are grouped by provider during delivery, and a user may have several active devices across platforms. The Flutter auth client now records the actual native platform instead of labelling every installation as Android.
+
+Current implementation boundary: the provider registry and grouped token routing are active, and the Huawei HMS sender is implemented. FCM and APNs sender adapters, native token acquisition callbacks, and their provider credentials are not yet implemented/configured. Do not treat push delivery as cross-platform complete until those adapters and device-side SDK integrations pass provider sandbox tests.
