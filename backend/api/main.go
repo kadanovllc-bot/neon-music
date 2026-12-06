@@ -164,6 +164,7 @@ func main() {
 	}
 
 	var db *sql.DB
+	var deviceRepository *postgresDeviceStore
 	databaseURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
 	if databaseURL != "" {
 		dbCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
@@ -193,10 +194,11 @@ func main() {
 				slog.Error("invalid ACCESS_TOKEN_SECRET", "error", err)
 				os.Exit(1)
 			}
+			deviceRepository = newPostgresDeviceStore(db)
 			auth = &authHTTP{
 				profiles: newPostgresProfileStore(db),
 				chats: newPostgresChatStore(db),
-				devices: newPostgresDeviceStore(db),
+				devices: deviceRepository,
 				accounts: newPostgresAccountStore(db),
 				sessions: newPostgresSessionStore(db),
 				tokens: tokens,
@@ -214,12 +216,26 @@ func main() {
 		MaxHeaderBytes:    1 << 20,
 	}
 
+	rootCtx, stopWorkers := context.WithCancel(context.Background())
+	defer stopWorkers()
+	if db != nil && deviceRepository != nil {
+		if config, configured := huaweiPushConfigFromEnv(); configured {
+			hostname, _ := os.Hostname()
+			workerID := fmt.Sprintf("%s-%d", hostname, os.Getpid())
+			go runNotificationWorker(rootCtx, newPostgresNotificationStore(db), deviceRepository, newHuaweiPushSender(config), workerID)
+			slog.Info("Huawei notification worker started", "worker_id", workerID)
+		} else {
+			slog.Info("Huawei Push Kit credentials are not configured; notification worker is disabled")
+		}
+	}
+
 	stopped := make(chan os.Signal, 1)
 	signal.Notify(stopped, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(stopped)
 
 	go func() {
 		<-stopped
+		stopWorkers()
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if err := server.Shutdown(ctx); err != nil {
