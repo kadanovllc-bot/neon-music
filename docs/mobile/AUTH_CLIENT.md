@@ -38,4 +38,4 @@ The chat screen now restores the signed-in account, fetches the server inbox, lo
 
 ## Device registration
 
-After successful login or registration, the client registers the Android device with the API. The current build does not yet obtain an HMS Push Kit token, so this creates a device record without enabling push notifications. The device API can later attach a provider token without changing the account model.
+The client exposes methods to register, list and revoke devices. Automatic registration is intentionally held until HMS Push Kit is integrated, so the app does not create duplicate tokenless device records. Actual push notifications require an HMS token and provider configuration.
