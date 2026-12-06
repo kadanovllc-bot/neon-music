@@ -159,6 +159,14 @@ func TestPostgresAccountRegistrationIntegration(t *testing.T) {
 	if err := json.Unmarshal(loginResponse.Body.Bytes(), &httpTokens); err != nil || httpTokens.AccessToken == "" || httpTokens.RefreshToken == "" {
 		t.Fatalf("decode HTTP login token response: %v", err)
 	}
+	deviceList := send(http.MethodGet, "/v1/me/sessions", nil, httpTokens.AccessToken)
+	if deviceList.Code != http.StatusOK || !strings.Contains(deviceList.Body.String(), httpTokens.UserID) && !strings.Contains(deviceList.Body.String(), "sessions") {
+		t.Fatalf("list sessions status=%d body=%s", deviceList.Code, deviceList.Body.String())
+	}
+	revokeOther := send(http.MethodDelete, "/v1/me/sessions/"+loggedIn.Session.SessionID, nil, httpTokens.AccessToken)
+	if revokeOther.Code != http.StatusOK {
+		t.Fatalf("revoke other device status=%d body=%s", revokeOther.Code, revokeOther.Body.String())
+	}
 	preferencesResponse := send(http.MethodGet, "/v1/me/preferences/music", nil, httpTokens.AccessToken)
 	if preferencesResponse.Code != http.StatusOK {
 		t.Fatalf("authenticated preferences status=%d body=%s", preferencesResponse.Code, preferencesResponse.Body.String())
@@ -196,6 +204,10 @@ func TestPostgresAccountRegistrationIntegration(t *testing.T) {
 	logoutResponse := send(http.MethodPost, "/v1/auth/logout", nil, logoutTokens.AccessToken)
 	if logoutResponse.Code != http.StatusOK {
 		t.Fatalf("HTTP logout status=%d body=%s", logoutResponse.Code, logoutResponse.Body.String())
+	}
+	logoutAll := send(http.MethodPost, "/v1/auth/logout-all", nil, logoutTokens.AccessToken)
+	if logoutAll.Code != http.StatusOK {
+		t.Fatalf("logout-all status=%d body=%s", logoutAll.Code, logoutAll.Body.String())
 	}
 	loggedOutPreferences := send(http.MethodGet, "/v1/me/preferences/music", nil, logoutTokens.AccessToken)
 	if loggedOutPreferences.Code != http.StatusUnauthorized {
