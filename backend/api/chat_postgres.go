@@ -144,6 +144,17 @@ func(s *postgresChatStore)SendMessage(ctx context.Context,userID,conversationID,
  }else if err!=nil{return chatMessage{},err}else{
   _,err=tx.ExecContext(ctx,`INSERT INTO message_receipts(message_id,user_id) SELECT $1::uuid,cm.user_id FROM conversation_members cm WHERE cm.conversation_id=$2::uuid AND cm.user_id<>$3::uuid ON CONFLICT DO NOTHING`,msg.ID,conversationID,userID)
   if err!=nil{return chatMessage{},err}
+  _,err=tx.ExecContext(ctx,`
+   INSERT INTO notification_outbox(event_type,recipient_user_id,message_id,payload)
+   SELECT 'chat.message',cm.user_id,$1::uuid,
+          jsonb_build_object('conversation_id',$2::text,'sender_id',$3::text,'preview',left($4::text,160))
+   FROM conversation_members cm
+   LEFT JOIN user_notification_preferences np ON np.user_id=cm.user_id
+   WHERE cm.conversation_id=$2::uuid AND cm.user_id<>$3::uuid
+     AND cm.is_muted=false AND COALESCE(np.messages_enabled,true)=true
+   ON CONFLICT(message_id,recipient_user_id) WHERE message_id IS NOT NULL DO NOTHING
+  `,msg.ID,conversationID,userID,body)
+  if err!=nil{return chatMessage{},err}
  }
  if err=tx.Commit();err!=nil{return chatMessage{},err};return msg,nil
 }
