@@ -13,7 +13,7 @@ func TestAuthRoutesAreMountedAndValidateInput(t *testing.T) {
 	auth := &authHTTP{tokens: tokens}
 	handler := newRouterWithAuth("test", nil, auth)
 
-	req := httptest.NewRequest(http.MethodPost, "/v1/auth/register", strings.NewReader(`{"email":"bad"}`))
+	req := httptest.NewRequest(http.MethodPost, "/v1/auth/register", strings.NewReader(`{"email":}`))
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest {
