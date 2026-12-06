@@ -33,7 +33,7 @@ When signed in, the account settings screen loads the server profile and saves u
 
 ## Messenger synchronization
 
-The chat screen restores the signed-in account, fetches the server inbox, loads message history when a direct chat is opened, sends text messages with client-generated idempotency IDs, and marks incoming messages as read. Inbox refresh is single-flight and lifecycle-aware. If sending fails, the message is persisted in a local outbox and retried after the connection/session is restored; the same idempotency ID is reused so a timed-out request does not create duplicates. Live WebSocket updates are not yet enabled, so remote messages appear on the next inbox/history refresh.
+The chat screen restores the signed-in account, fetches the server inbox, loads message history when a direct chat is opened, sends text messages with client-generated idempotency IDs, and marks incoming messages as read. Inbox refresh is single-flight and lifecycle-aware. If sending fails, the message is persisted in a local outbox and retried after the connection/session is restored; the same idempotency ID is reused so a timed-out request does not create duplicates. The open conversation refreshes its history every five seconds while the app is in the foreground and stops polling when the conversation is closed. History fetch records incoming messages as delivered; the read endpoint records delivery and read timestamps in `message_receipts`. The client does not yet render per-message delivery/read badges, and live WebSocket updates are not yet enabled.
 
 
 ## Device registration
