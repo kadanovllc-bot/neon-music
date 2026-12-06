@@ -48,6 +48,7 @@ class EfirAuthService {
  static const _accessKey='efir_auth_access_v1',_refreshKey='efir_auth_refresh_v1',_userKey='efir_auth_user_v1';
  final HttpClient _client=HttpClient()..connectionTimeout=const Duration(seconds:8);
  String? _accessToken,_refreshToken,_userId;
+ Future<void>? _refreshInFlight;
  bool get isSignedIn=>_accessToken!=null&&_refreshToken!=null;
  String? get userId=>_userId;
  Future<void> _saveTokens(Map<String,dynamic> data)async{
@@ -60,17 +61,25 @@ class EfirAuthService {
   await _storage.write(key:_userKey,value:_userId);
  }
  Future<void> restoreSession()async{
+  if(_refreshInFlight!=null){await _refreshInFlight;return;}
   _accessToken=await _storage.read(key:_accessKey);
   _refreshToken=await _storage.read(key:_refreshKey);
   _userId=await _storage.read(key:_userKey);
   if(_refreshToken==null)return;
-  try{
-   final data=await _request('POST','/v1/auth/refresh',{'refresh_token':_refreshToken,'device_label':'Android'},auth:false,retry:false);
-   await _saveTokens(data);
-  }on EfirAuthException catch(e){
-   if(e.message=='Сеанс истёк. Войдите снова.')await _clearTokens();
-   rethrow;
-  }
+  try{await _refreshTokens();}
+  on EfirAuthException catch(e){if(e.message=='Сеанс истёк. Войдите снова.')await _clearTokens();rethrow;}
+ }
+ Future<void> _refreshTokens(){
+  final pending=_refreshInFlight;
+  if(pending!=null)return pending;
+  final token=_refreshToken;
+  if(token==null)return Future.error(const EfirAuthException('Сеанс истёк. Войдите снова.'));
+  final future=()async{
+   final data=await _request('POST','/v1/auth/refresh',{'refresh_token':token,'device_label':'Android'},auth:false,retry:false);
+   if(_refreshToken==token)await _saveTokens(data);
+  }();
+  _refreshInFlight=future;
+  return future.whenComplete(()=>_refreshInFlight=null);
  }
  Future<void> login({required String email,required String password,required String deviceLabel})async{
   final data=await _request('POST','/v1/auth/login',{'email':email,'password':password,'device_label':deviceLabel},auth:false);
