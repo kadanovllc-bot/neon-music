@@ -1052,6 +1052,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
 
   Future<void> openChat(String name) async {
     final conversationId = remoteChatIds[name];
+    final remoteMessageIds=<int,String>{};
     if (conversationId != null && EfirAuthService.instance.isSignedIn) {
       try {
         final remote = await EfirAuthService.instance.listMessages(conversationId);
@@ -1059,6 +1060,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
         if (!mounted) return;
         setState(() {
           chats[name] = remote.map((m) => m.senderId == currentUser ? 'Вы: ${m.body}' : m.body).toList();
+          for(var i=0;i<remote.length;i++){remoteMessageIds[i]=remote[i].id;}
           unreadCounts[name] = 0;
         });
         await EfirAuthService.instance.markChatRead(conversationId);
@@ -1071,6 +1073,8 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
       builder: (_) => ChatPage(
         name: name,
         messages: chats[name]!,
+        conversationId: conversationId,
+        remoteMessageIds: remoteMessageIds,
         onSend: (value) {
           setState(() => chats[name]!.add(value));
           _saveChats();
@@ -1472,7 +1476,9 @@ class ChatPage extends StatefulWidget {
   final List<String> messages;
   final ValueChanged<String> onSend;
   final VoidCallback? onChanged;
-  const ChatPage({super.key, required this.name, required this.messages, required this.onSend, this.onChanged});
+  final String? conversationId;
+  final Map<int,String> remoteMessageIds;
+  const ChatPage({super.key, required this.name, required this.messages, required this.onSend, this.onChanged, this.conversationId, this.remoteMessageIds=const {}});
   @override
   State<ChatPage> createState() => _ChatPageState2();
 }
@@ -1739,9 +1745,21 @@ class _ChatPageState2 extends State<ChatPage> {
       case 'forward': await Share.share(message, subject: 'Сообщение из Эфира'); break;
       case 'react':
         final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: surface, builder: (sheet) => SafeArea(
-          child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['❤️','👍','😂','🔥','👏','🎵'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList())),
+          child: Padding(padding: const EdgeInsets.all(18), child: Wrap(alignment: WrapAlignment.spaceAround, children: ['👍','❤️','😂','😮','😢','👏','🔥'].map((e) => IconButton(onPressed: () => Navigator.pop(sheet, e), icon: Text(e, style: const TextStyle(fontSize: 25)))).toList())),
         ));
-        if (emoji != null) setState(() => reactions[index] = emoji);
+        if (emoji != null) {
+          final remoteID=widget.remoteMessageIds[index];
+          if(remoteID!=null && widget.conversationId!=null && EfirAuthService.instance.isSignedIn){
+            try{
+              await EfirAuthService.instance.setMessageReaction(widget.conversationId!,remoteID,emoji);
+            }catch(e){
+              if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Не удалось синхронизировать реакцию. Повторите попытку.')));
+              debugPrint('Эфир reaction sync: $e');
+              return;
+            }
+          }
+          if(mounted)setState(() => reactions[index] = emoji);
+        }
         break;
       case 'pin': setState(() => pinnedIndex = pinnedIndex == index ? null : index); await _saveSettings(); break;
       case 'delete':
