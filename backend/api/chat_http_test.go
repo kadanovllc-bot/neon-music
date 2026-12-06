@@ -8,7 +8,7 @@ import (
  "testing"
  "time"
 )
-type fakeChatStore struct { directID string; groupID string; groupErr error; groupTitle string; groupMembers []string; items []chatSummary; messages []chatMessage; sendErr error; markErr error; replyTo string; reaction string; reactionEnabled bool; reactionErr error }
+type fakeChatStore struct { directID string; groupID string; groupErr error; groupTitle string; groupMembers []string; items []chatSummary; messages []chatMessage; sendErr error; markErr error; replyTo string; reaction string; reactionEnabled bool; reactionErr error; editBody string; editErr error; deleteErr error }
 func(f *fakeChatStore)CreateDirect(context.Context,string,string)(string,error){return f.directID,nil}
 func(f *fakeChatStore)CreateGroup(_ context.Context,_ string,title string,members []string)(string,error){f.groupTitle=title;f.groupMembers=members;return f.groupID,f.groupErr}
 func(f *fakeChatStore)ListChats(context.Context,string)([]chatSummary,error){return f.items,nil}
@@ -100,4 +100,21 @@ func TestSetChatReactionRejectsUnsupportedEmoji(t *testing.T) {
  req.SetPathValue("messageId","550e8400-e29b-41d4-a716-446655440010")
  res:=httptest.NewRecorder();a.setChatReaction(res,req)
  if res.Code!=http.StatusBadRequest { t.Fatalf("status=%d body=%s",res.Code,res.Body.String()) }
+}
+
+func(f *fakeChatStore)EditMessage(_ context.Context,_ string,_ string,_ string,body string,_ time.Time)error{f.editBody=body;return f.editErr}
+func(f *fakeChatStore)DeleteMessage(context.Context,string,string,string,time.Time)error{return f.deleteErr}
+func TestEditChatMessageHandler(t *testing.T){
+ store:=&fakeChatStore{};a:=&authHTTP{chats:store}
+ req:=chatRequestContext(httptest.NewRequest(http.MethodPatch,"/v1/chats/550e8400-e29b-41d4-a716-446655440000/messages/550e8400-e29b-41d4-a716-446655440010",strings.NewReader(`{"body":"edited text"}`)))
+ req.SetPathValue("id","550e8400-e29b-41d4-a716-446655440000");req.SetPathValue("messageId","550e8400-e29b-41d4-a716-446655440010")
+ res:=httptest.NewRecorder();a.editChatMessage(res,req)
+ if res.Code!=http.StatusOK||store.editBody!="edited text"{t.Fatalf("status=%d body=%s edit=%q",res.Code,res.Body.String(),store.editBody)}
+}
+func TestDeleteChatMessageHandler(t *testing.T){
+ store:=&fakeChatStore{};a:=&authHTTP{chats:store}
+ req:=chatRequestContext(httptest.NewRequest(http.MethodDelete,"/v1/chats/550e8400-e29b-41d4-a716-446655440000/messages/550e8400-e29b-41d4-a716-446655440010",nil))
+ req.SetPathValue("id","550e8400-e29b-41d4-a716-446655440000");req.SetPathValue("messageId","550e8400-e29b-41d4-a716-446655440010")
+ res:=httptest.NewRecorder();a.deleteChatMessage(res,req)
+ if res.Code!=http.StatusOK{t.Fatalf("status=%d body=%s",res.Code,res.Body.String())}
 }
