@@ -46,7 +46,10 @@ class EfirAuthService {
   try{
    final data=await _request('POST','/v1/auth/refresh',{'refresh_token':_refreshToken,'device_label':'Android'},auth:false,retry:false);
    await _saveTokens(data);
-  }catch(_){await _clearTokens();}
+  }on EfirAuthException catch(e){
+   if(e.message=='Сеанс истёк. Войдите снова.')await _clearTokens();
+   rethrow;
+  }
  }
  Future<void> login({required String email,required String password,required String deviceLabel})async{
   final data=await _request('POST','/v1/auth/login',{'email':email,'password':password,'device_label':deviceLabel},auth:false);
@@ -81,11 +84,11 @@ class EfirAuthService {
     final refreshed=await _request('POST','/v1/auth/refresh',{'refresh_token':_refreshToken,'device_label':'Android'},auth:false,retry:false);
     await _saveTokens(refreshed);
     return _request(method,path,body,auth:auth,retry:false);
-   }catch(_){await _clearTokens();throw const EfirAuthException('Сеанс завершён. Войдите снова.');}
+   }on EfirAuthException catch(e){if(e.message=='Сеанс истёк. Войдите снова.'){await _clearTokens();throw const EfirAuthException('Сеанс завершён. Войдите снова.');}rethrow;}
   }
   if(response.statusCode<200||response.statusCode>=300){
    final code=data['error'] as String? ?? '';
-   final message=switch(code){'invalid_credentials'=>'Неверная почта или пароль.','account_unavailable'=>'Эта почта или имя уже заняты.','invalid_registration'=>'Проверьте данные регистрации. Пароль должен содержать не менее 12 символов.','rate_limited'=>'Слишком много запросов. Попробуйте позже.','invalid_refresh_token'=>'Сеанс истёк. Войдите снова.',_=>'Запрос не выполнен (HTTP \${response.statusCode}).'};
+   final message=switch(code){'invalid_credentials'=>'Неверная почта или пароль.','account_unavailable'=>'Эта почта или имя уже заняты.','invalid_registration'=>'Проверьте данные регистрации. Пароль должен содержать не менее 12 символов.','rate_limited'=>'Слишком много запросов. Попробуйте позже.','invalid_refresh_token'=>'Сеанс истёк. Войдите снова.',_=>'Запрос не выполнен (HTTP ${response.statusCode}).'};
    throw EfirAuthException(message);
   }
   return data;
