@@ -142,11 +142,11 @@ func(s *postgresChatStore)SendMessage(ctx context.Context,userID,conversationID,
  INSERT INTO messages(conversation_id,sender_id,body,message_kind,client_message_id,reply_to_message_id,created_at)
  VALUES($1::uuid,$2::uuid,$3,'text',$4,NULLIF($5,'')::uuid,$6)
  ON CONFLICT(sender_id,client_message_id) WHERE client_message_id IS NOT NULL DO NOTHING
- RETURNING id::text,conversation_id::text,sender_id::text,body,message_kind,client_message_id,created_at::text
- `,conversationID,userID,body,clientID,replyTo,now).Scan(&msg.ID,&msg.ConversationID,&msg.SenderID,&msg.Body,&msg.Kind,&msg.ClientMessageID,&msg.CreatedAt)
+ RETURNING id::text,conversation_id::text,sender_id::text,body,message_kind,client_message_id,COALESCE(reply_to_message_id::text,''),created_at::text
+ `,conversationID,userID,body,clientID,replyTo,now).Scan(&msg.ID,&msg.ConversationID,&msg.SenderID,&msg.Body,&msg.Kind,&msg.ClientMessageID,&msg.ReplyToMessageID,&msg.CreatedAt)
  if errors.Is(err,sql.ErrNoRows){
-  err=tx.QueryRowContext(ctx,`SELECT id::text,conversation_id::text,sender_id::text,body,message_kind,client_message_id,created_at::text FROM messages WHERE sender_id=$1::uuid AND client_message_id=$2`,userID,clientID).Scan(&msg.ID,&msg.ConversationID,&msg.SenderID,&msg.Body,&msg.Kind,&msg.ClientMessageID,&msg.CreatedAt)
-  if err!=nil{return chatMessage{},err};if msg.ConversationID!=conversationID||msg.Body!=body{return chatMessage{},errChatIdempotencyConflict}
+  err=tx.QueryRowContext(ctx,`SELECT id::text,conversation_id::text,sender_id::text,body,message_kind,client_message_id,COALESCE(reply_to_message_id::text,''),created_at::text FROM messages WHERE sender_id=$1::uuid AND client_message_id=$2`,userID,clientID).Scan(&msg.ID,&msg.ConversationID,&msg.SenderID,&msg.Body,&msg.Kind,&msg.ClientMessageID,&msg.ReplyToMessageID,&msg.CreatedAt)
+  if err!=nil{return chatMessage{},err};if msg.ConversationID!=conversationID||msg.Body!=body||msg.ReplyToMessageID!=replyTo{return chatMessage{},errChatIdempotencyConflict}
  }else if err!=nil{return chatMessage{},err}else{
   _,err=tx.ExecContext(ctx,`INSERT INTO message_receipts(message_id,user_id) SELECT $1::uuid,cm.user_id FROM conversation_members cm WHERE cm.conversation_id=$2::uuid AND cm.user_id<>$3::uuid ON CONFLICT DO NOTHING`,msg.ID,conversationID,userID)
   if err!=nil{return chatMessage{},err}
