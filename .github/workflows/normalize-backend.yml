@@ -1,0 +1,40 @@
+name: Normalize backend Go sources
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/api/**"
+
+permissions:
+  contents: write
+
+jobs:
+  normalize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+          cache: false
+      - name: Format and resolve Go modules
+        working-directory: backend/api
+        run: |
+          gofmt -w .
+          go mod tidy
+      - name: Commit generated formatting and module checksums
+        run: |
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add backend/api
+            git commit -m "chore: format backend and add go module checksums"
+            git push
+          fi
+      - name: Verify backend
+        working-directory: backend/api
+        run: |
+          test -z "$(gofmt -l .)"
+          go test ./...
+          go vet ./...
