@@ -835,7 +835,8 @@ class ChatsPage extends StatefulWidget {
   State<ChatsPage> createState() => _ChatsPageState();
 }
 
-class _ChatsPageState extends State<ChatsPage> {
+class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
+  Timer? _inboxRefreshTimer;
   int filter = 0;
   final searchController = TextEditingController();
   String query = '';
@@ -854,8 +855,30 @@ class _ChatsPageState extends State<ChatsPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     efirPendingNotificationChat.addListener(_consumePendingNotificationChat);
     _loadChats().then((_)=>_loadRemoteChats()).then((_)=>_consumePendingNotificationChat());
+    _startInboxRefresh();
+  }
+
+  void _startInboxRefresh() {
+    _inboxRefreshTimer?.cancel();
+    _inboxRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(_loadRemoteChats(restoreSession: false));
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_loadRemoteChats(restoreSession: false));
+      _startInboxRefresh();
+    } else {
+      _inboxRefreshTimer?.cancel();
+      _inboxRefreshTimer = null;
+    }
   }
 
   Future<void> _consumePendingNotificationChat() async {
@@ -873,9 +896,9 @@ class _ChatsPageState extends State<ChatsPage> {
     } finally { _openingNotificationChat=false; }
   }
 
-  Future<void> _loadRemoteChats() async {
+  Future<void> _loadRemoteChats({bool restoreSession = true}) async {
     try {
-      await EfirAuthService.instance.restoreSession();
+      if (restoreSession) await EfirAuthService.instance.restoreSession();
       if (!EfirAuthService.instance.isSignedIn || !EfirAuthService.isConfigured) return;
       final remote = await EfirAuthService.instance.listChats();
       if (!mounted) return;
@@ -883,7 +906,11 @@ class _ChatsPageState extends State<ChatsPage> {
         for (final item in remote) {
           final name = item.otherDisplayName.isNotEmpty ? item.otherDisplayName : (item.otherUsername.isNotEmpty ? item.otherUsername : item.id);
           remoteChatIds[name] = item.id;
-          chats[name] = item.lastMessage.isEmpty ? <String>[] : <String>[item.lastMessage];
+          if (!chats.containsKey(name) || chats[name]!.isEmpty) {
+            chats[name] = item.lastMessage.isEmpty ? <String>[] : <String>[item.lastMessage];
+          } else if (chats[name]!.length == 1 && item.lastMessage.isNotEmpty) {
+            chats[name]![0] = item.lastMessage;
+          }
           unreadCounts[name] = item.unreadCount;
         }
       });
@@ -932,6 +959,8 @@ class _ChatsPageState extends State<ChatsPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _inboxRefreshTimer?.cancel();
     efirPendingNotificationChat.removeListener(_consumePendingNotificationChat);
     searchController.dispose();
     super.dispose();
