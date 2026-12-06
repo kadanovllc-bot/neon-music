@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -19,6 +20,7 @@ type authHTTP struct {
 	sessions *postgresSessionStore
 	tokens   *accessTokenManager
 	profiles profileStore
+	chats *postgresChatStore
 	limiter  *fixedWindowLimiter
 }
 
@@ -42,6 +44,13 @@ func (a *authHTTP) routes(mux *http.ServeMux) {
 	mux.Handle("POST /v1/auth/logout", protected(http.HandlerFunc(a.logout)))
 	mux.Handle("POST /v1/auth/logout-all", protected(http.HandlerFunc(a.logoutAll)))
 	mux.Handle("GET /v1/me/sessions", protected(http.HandlerFunc(a.listSessions)))
+	if a.chats != nil {
+		mux.Handle("POST /v1/chats/direct", protected(http.HandlerFunc(a.createDirectChat)))
+		mux.Handle("GET /v1/chats", protected(http.HandlerFunc(a.listChats)))
+		mux.Handle("GET /v1/chats/{id}/messages", protected(http.HandlerFunc(a.listChatMessages)))
+		mux.Handle("POST /v1/chats/{id}/messages", protected(http.HandlerFunc(a.sendChatMessage)))
+		mux.Handle("POST /v1/chats/{id}/read", protected(http.HandlerFunc(a.markChatRead)))
+	}
 	if a.profiles != nil {
 		mux.Handle("GET /v1/me/profile", protected(http.HandlerFunc(a.getProfile)))
 		mux.Handle("PUT /v1/me/profile", protected(http.HandlerFunc(a.putProfile)))
@@ -341,4 +350,51 @@ func (a *authHTTP) putProfile(w http.ResponseWriter,r *http.Request){
  case err!=nil:a.writeError(w,r,http.StatusInternalServerError,"internal_error")
  default:writeJSON(w,http.StatusOK,updated)
  }
+}
+
+
+func isUUIDString(value string) bool {
+ value=strings.TrimSpace(value);if len(value)!=36{return false}
+ for i,c:=range value { if i==8||i==13||i==18||i==23 {if c!='-'{return false};continue};if !strings.ContainsRune("0123456789abcdefABCDEF",c){return false} }
+ return true
+}
+func (a *authHTTP) createDirectChat(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ var input struct{RecipientUserID string \`json:"recipient_user_id"\`}
+ if !decodeStrictJSON(w,r,&input,4<<10)||!isUUIDString(input.RecipientUserID){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
+ id,err:=a.chats.CreateDirect(r.Context(),claims.Subject,input.RecipientUserID)
+ switch{case errors.Is(err,errChatInvalid):a.writeError(w,r,http.StatusBadRequest,"invalid_chat")
+ case errors.Is(err,errChatNotFound):a.writeError(w,r,http.StatusNotFound,"user_not_found")
+ case errors.Is(err,errChatBlocked):a.writeError(w,r,http.StatusForbidden,"chat_not_allowed")
+ case err!=nil:a.writeError(w,r,http.StatusInternalServerError,"internal_error")
+ default:writeJSON(w,http.StatusOK,map[string]string{"conversation_id":id})}
+}
+func (a *authHTTP) listChats(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ items,err:=a.chats.ListChats(r.Context(),claims.Subject);if err!=nil{a.writeError(w,r,http.StatusInternalServerError,"internal_error");return};writeJSON(w,http.StatusOK,map[string]any{"chats":items})
+}
+func (a *authHTTP) listChatMessages(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ id:=r.PathValue("id");if !isUUIDString(id){a.writeError(w,r,http.StatusBadRequest,"invalid_chat");return}
+ limit:=50;if raw:=r.URL.Query().Get("limit");raw!=""{n,err:=strconv.Atoi(raw);if err!=nil{a.writeError(w,r,http.StatusBadRequest,"invalid_request");return};limit=n}
+ items,err:=a.chats.ListMessages(r.Context(),claims.Subject,id,r.URL.Query().Get("before"),limit)
+ if errors.Is(err,errChatNotFound){a.writeError(w,r,http.StatusNotFound,"chat_not_found");return};if err!=nil{a.writeError(w,r,http.StatusInternalServerError,"internal_error");return};writeJSON(w,http.StatusOK,map[string]any{"messages":items})
+}
+func (a *authHTTP) sendChatMessage(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ id:=r.PathValue("id");if !isUUIDString(id){a.writeError(w,r,http.StatusBadRequest,"invalid_chat");return}
+ var input struct{ClientMessageID string \`json:"client_message_id"\`;Body string \`json:"body"\`}
+ if !decodeStrictJSON(w,r,&input,16<<10){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
+ msg,err:=a.chats.SendMessage(r.Context(),claims.Subject,id,input.ClientMessageID,input.Body,time.Now().UTC())
+ switch{case errors.Is(err,errChatInvalid):a.writeError(w,r,http.StatusBadRequest,"invalid_message")
+ case errors.Is(err,errChatNotFound):a.writeError(w,r,http.StatusNotFound,"chat_not_found")
+ case errors.Is(err,errChatIdempotencyConflict):a.writeError(w,r,http.StatusConflict,"message_id_conflict")
+ case err!=nil:a.writeError(w,r,http.StatusInternalServerError,"internal_error")
+ default:writeJSON(w,http.StatusCreated,msg)}
+}
+func (a *authHTTP) markChatRead(w http.ResponseWriter,r *http.Request){
+ claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
+ id:=r.PathValue("id");if !isUUIDString(id){a.writeError(w,r,http.StatusBadRequest,"invalid_chat");return}
+ err:=a.chats.MarkRead(r.Context(),claims.Subject,id,time.Now().UTC())
+ if errors.Is(err,errChatNotFound){a.writeError(w,r,http.StatusNotFound,"chat_not_found");return};if err!=nil{a.writeError(w,r,http.StatusInternalServerError,"internal_error");return};writeJSON(w,http.StatusOK,map[string]string{"status":"read"})
 }
