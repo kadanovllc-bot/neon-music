@@ -424,7 +424,7 @@ func (a *authHTTP) registerDevice(w http.ResponseWriter,r *http.Request){
  }
  if !decodeStrictJSON(w,r,&input,8<<10){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
  device,err:=a.devices.RegisterDevice(r.Context(),claims.Subject,deviceRegistration{DeviceLabel:input.DeviceLabel,Platform:input.Platform,PushToken:input.PushToken,PushProvider:input.PushProvider,AppVersion:input.AppVersion},time.Now().UTC())
- if errors.Is(err,errDeviceInvalid){a.writeError(w,r,http.StatusBadRequest,"invalid_device")}
+ if errors.Is(err,errDeviceInvalid){a.writeError(w,r,http.StatusBadRequest,"invalid_device");return}
  if err!=nil&&!errors.Is(err,errDeviceInvalid){a.writeError(w,r,http.StatusInternalServerError,"internal_error");return}
  if err==nil{writeJSON(w,http.StatusOK,device)}
 }
