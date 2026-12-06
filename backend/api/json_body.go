@@ -15,9 +15,9 @@ import (
 const maxJSONBodyBytes = 1 << 20
 
 var (
-	errEmptyJSONBody = errors.New("request body is required")
-	errInvalidJSON   = errors.New("request body must contain one JSON object")
-	profileUsernamePattern  = regexp.MustCompile(`^[a-z0-9_]{3,32}$`)
+	errEmptyJSONBody       = errors.New("request body is required")
+	errInvalidJSON         = errors.New("request body must contain one JSON object")
+	profileUsernamePattern = regexp.MustCompile(`^[a-z0-9_]{3,32}$`)
 )
 
 type profileInput struct {

@@ -177,7 +177,9 @@ func (s *invalidTokenSender) Send(_ context.Context, tokens []string, _, _ strin
 func TestPushDeliveryRevokesExpiredProviderToken(t *testing.T) {
 	tokens := &fakePushTokens{tokens: map[string][]string{"fcm": {"expired-fcm-token"}}}
 	sender := &invalidTokenSender{provider: "fcm"}
-	err := (pushSenderRegistry{"fcm": sender}).SendToUser(context.Background(), tokens.tokens, "Эфир", "Новое сообщение", func(provider, token string) error { return tokens.RevokePushToken(context.Background(), provider, token) })
+	err := (pushSenderRegistry{"fcm": sender}).SendToUser(context.Background(), tokens.tokens, "Эфир", "Новое сообщение", func(provider, token string) error {
+		return tokens.RevokePushToken(context.Background(), provider, token)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
