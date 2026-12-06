@@ -962,9 +962,16 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
         }
       }catch(e){debugPrint('Эфир pending message queue recovery: $e');}
     }
+    final now=DateTime.now().toUtc();
+    pending.removeWhere((item){
+      final created=DateTime.tryParse(item['created_at'] as String? ?? '');
+      return created==null || now.difference(created.toUtc())>const Duration(days:7);
+    });
     if(!pending.any((item)=>item['client_message_id']==clientMessageId)){
-      pending.add({'conversation_id':conversationId,'body':body,'client_message_id':clientMessageId,'created_at':DateTime.now().toUtc().toIso8601String()});
+      pending.add({'conversation_id':conversationId,'body':body,'client_message_id':clientMessageId,'created_at':now.toIso8601String(),'attempts':0});
     }
+    // Keep the newest 500 queued messages to prevent unbounded local storage growth.
+    if(pending.length>500)pending.removeRange(0,pending.length-500);
     await prefs.setString('efir_pending_messages_v1',jsonEncode(pending));
   }
 
@@ -976,23 +983,30 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
       final raw=prefs.getString('efir_pending_messages_v1');
       if(raw==null||raw.isEmpty)return;
       final decoded=jsonDecode(raw) as List;
-      final pending=decoded.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+      final now=DateTime.now().toUtc();
+      final pending=decoded.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).where((item){
+        final created=DateTime.tryParse(item['created_at'] as String? ?? '');
+        return created!=null && now.difference(created.toUtc())<=const Duration(days:7);
+      }).take(500).toList();
       final remaining=<Map<String,dynamic>>[];
       final blockedConversations=<String>{};
+      var processed=0;
       for(final item in pending){
         final conversationId=item['conversation_id'] as String? ?? '';
-        if(conversationId.isEmpty)continue;
+        final messageBody=item['body'] as String? ?? '';
+        final clientMessageId=item['client_message_id'] as String? ?? '';
+        if(conversationId.isEmpty||clientMessageId.isEmpty||messageBody.trim().isEmpty)continue;
+        if(processed>=50){remaining.add(item);continue;}
         if(blockedConversations.contains(conversationId)){remaining.add(item);continue;}
         try{
-          await EfirAuthService.instance.sendMessage(
-            conversationId,
-            item['body'] as String? ?? '',
-            item['client_message_id'] as String? ?? '',
-          );
+          await EfirAuthService.instance.sendMessage(conversationId,messageBody,clientMessageId);
+          processed++;
         }catch(e){
+          final attempts=((item['attempts'] as num?)?.toInt()??0)+1;
+          item['attempts']=attempts;
           remaining.add(item);
           blockedConversations.add(conversationId);
-          debugPrint('Эфир outbox retry deferred: $e');
+          debugPrint('Эфир outbox retry deferred (attempt $attempts): $e');
         }
       }
       await prefs.setString('efir_pending_messages_v1',jsonEncode(remaining));
