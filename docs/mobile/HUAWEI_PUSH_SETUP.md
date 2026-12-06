@@ -58,3 +58,16 @@ The Go API starts a durable notification worker only when all three server envir
 The worker obtains and caches an OAuth access token, sends a generic “Эфир — Новое сообщение” notification to active HMS tokens, and marks the outbox event delivered. Provider/network failures use bounded exponential retry; expired worker leases are recovered. The message body is deliberately not copied into push notification payloads. If a recipient has no active HMS token, the queue event is marked delivered without sending.
 
 Set these values only in the backend hosting platform's secret manager. Never place them in GitHub source files, Flutter `--dart-define` values, or the APK. The worker is disabled until all credentials are supplied.
+
+
+## Cross-platform architecture
+
+HMS is one Android delivery adapter, not the app-wide notification system. The API stores provider-labelled tokens per device and routes grouped deliveries through a provider registry:
+- Android with Google Mobile Services: FCM
+- Huawei Android without GMS: HMS Push Kit
+- iPhone/iPad: APNs
+- Web clients: Web Push
+
+The Flutter authentication client now registers the native platform correctly (Android, iOS, or desktop). The backend rejects mismatched combinations such as an iOS device submitting an FCM token. A user can keep multiple active devices and tokens.
+
+Implementation status must remain explicit: provider-aware storage and dispatch are in place; HMS has a sender. FCM/APNs senders and native FCM/APNs token acquisition are still separate tasks and are not represented as working merely because the database accepts those provider labels.
