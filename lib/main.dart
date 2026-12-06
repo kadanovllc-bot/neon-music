@@ -2300,7 +2300,7 @@ class _EfirAuthPageState extends State<EfirAuthPage> {
  Future<void> _submit() async {
   if(_busy)return;setState(()=>_busy=true);
   try{
-   if(_register){await _auth.register(email:_email.text.trim(),password:_password.text,username:_username.text.trim(),displayName:_displayName.text.trim(),deviceLabel:'Android');}
+   if(_register){await _auth.register(email:_email.text.trim(),password:_password.text,username:_username.text.trim(),displayName:_displayName.text.trim(),deviceLabel:EfirAuthService.currentDeviceLabel);}
    else{await _auth.login(email:_email.text.trim(),password:_password.text,deviceLabel:'Android');}
    if(mounted){FocusScope.of(context).unfocus();setState((){});ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Аккаунт Эфира подключён')));}
   }on EfirAuthException catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.message)));}
