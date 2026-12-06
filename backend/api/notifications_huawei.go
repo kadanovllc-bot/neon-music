@@ -3,7 +3,6 @@ package main
 import (
  "bytes"
  "context"
- "database/sql"
  "encoding/json"
  "errors"
  "fmt"
@@ -76,7 +75,10 @@ func(s *huaweiPushSender)Send(ctx context.Context,tokens []string,title,body str
  if res.StatusCode<200||res.StatusCode>=300{return fmt.Errorf("Huawei Push Kit returned HTTP %d",res.StatusCode)}
  var result struct{Code string \`json:"code"\`;Msg string \`json:"msg"\`}
  if err:=json.Unmarshal(response,&result);err!=nil{return err}
- if result.Code!=""&&result.Code!="80000000"{return fmt.Errorf("Huawei Push Kit rejected message: code %s",result.Code)}
+ if result.Code!=""&&result.Code!="80000000"{
+  if result.Code=="80200001"||result.Code=="80200003"{s.mu.Lock();s.accessToken="";s.tokenExpires=time.Time{};s.mu.Unlock()}
+  return fmt.Errorf("Huawei Push Kit rejected message: code %s",result.Code)
+ }
  return nil
 }
 
@@ -99,4 +101,3 @@ func runNotificationWorker(ctx context.Context,store *postgresNotificationStore,
  }
 }
 func slogWarn(message string,err error){fmt.Fprintf(os.Stderr,"%s: %v\n",message,err)}
-var _ = sql.ErrNoRows
