@@ -134,6 +134,10 @@ class EfirAuthService {
   final data=await _request('POST','/v1/chats/direct',{'recipient':recipient});
   return data['conversation_id'] as String? ?? '';
  }
+ Future<String> createGroupChat(String title,List<String> members)async{
+  final data=await _request('POST','/v1/chats/groups',{'title':title,'members':members});
+  return data['conversation_id'] as String? ?? '';
+ }
  Future<List<EfirChatSummary>> listChats()async{
   final data=await _request('GET','/v1/chats',null);
   return ((data['chats'] as List?)??[]).whereType<Map>().map((e)=>EfirChatSummary.fromJson(Map<String,dynamic>.from(e))).toList();
