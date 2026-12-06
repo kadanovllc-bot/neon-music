@@ -34,3 +34,8 @@ When signed in, the account settings screen loads the server profile and saves u
 ## Messenger synchronization
 
 The chat screen now restores the signed-in account, fetches the server inbox, loads message history when a direct chat is opened, sends text messages with client-generated idempotency IDs, and marks incoming messages as read. Local drafts and local history remain available as a fallback. Live WebSocket updates and push notifications are not yet enabled, so remote messages appear on the next inbox/history refresh rather than instantly while the chat is closed.
+
+
+## Device registration
+
+After successful login or registration, the client registers the Android device with the API. The current build does not yet obtain an HMS Push Kit token, so this creates a device record without enabling push notifications. The device API can later attach a provider token without changing the account model.
