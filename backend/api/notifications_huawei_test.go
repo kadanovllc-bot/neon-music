@@ -2,11 +2,13 @@ package main
 
 import (
  "context"
+ "errors"
  "encoding/json"
  "net/http"
  "net/http/httptest"
  "strings"
  "testing"
+ "time"
 )
 func TestHuaweiPushSenderGetsTokenAndSendsNotification(t *testing.T){
  var tokenCalls,pushCalls int
@@ -40,4 +42,24 @@ func TestHuaweiPushSenderRejectsUnconfiguredOrFailedProvider(t *testing.T){
  defer server.Close()
  sender=newHuaweiPushSender(huaweiPushConfig{AppID:"app",ClientID:"id",ClientSecret:"secret"});sender.oauthURL=server.URL+"/oauth2/v3/token";sender.pushURL=server.URL
  if err:=sender.Send(context.Background(),[]string{"token"},"Эфир","Новое сообщение");err==nil{t.Fatal("expected provider rejection")}
+}
+
+type fakeNotificationStore struct{delivered,retried int;retryError string}
+func(f *fakeNotificationStore)ClaimPending(context.Context,string,int,time.Time)([]notificationJob,error){return nil,nil}
+func(f *fakeNotificationStore)MarkDelivered(context.Context,string,string,time.Time)error{f.delivered++;return nil}
+func(f *fakeNotificationStore)Retry(_ context.Context,_,_ string,_ time.Time,lastError string,_ int)error{f.retried++;f.retryError=lastError;return nil}
+func(f *fakeNotificationStore)ReleaseExpiredLeases(context.Context,time.Time,time.Duration)(int64,error){return 0,nil}
+type fakePushTokens struct{tokens []string;err error}
+func(f fakePushTokens)PushTokensForUser(context.Context,string)([]string,error){return f.tokens,f.err}
+type fakePushSender struct{err error;calls int}
+func(f *fakePushSender)Send(context.Context,[]string,string,string)error{f.calls++;return f.err}
+func TestProcessNotificationWithoutTokensCompletesQueueItem(t *testing.T){
+ store:=&fakeNotificationStore{};sender:=&fakePushSender{}
+ processNotificationJob(context.Background(),store,fakePushTokens{},sender,"worker",notificationJob{ID:"event-1",RecipientUserID:"user-1"})
+ if store.delivered!=1||store.retried!=0||sender.calls!=0{t.Fatalf("store=%+v sender=%+v",store,sender)}
+}
+func TestProcessNotificationRetriesProviderFailure(t *testing.T){
+ store:=&fakeNotificationStore{};sender:=&fakePushSender{err:errors.New("temporary provider failure")}
+ processNotificationJob(context.Background(),store,fakePushTokens{tokens:[]string{"hms-token"}},sender,"worker",notificationJob{ID:"event-2",RecipientUserID:"user-2"})
+ if store.delivered!=0||store.retried!=1||sender.calls!=1||store.retryError==""{t.Fatalf("store=%+v sender=%+v",store,sender)}
 }
