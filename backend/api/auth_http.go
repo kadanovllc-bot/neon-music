@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strconv"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -20,7 +19,7 @@ type authHTTP struct {
 	sessions *postgresSessionStore
 	tokens   *accessTokenManager
 	profiles profileStore
-	chats *postgresChatStore
+	chats chatStore
 	limiter  *fixedWindowLimiter
 }
 
@@ -334,12 +333,12 @@ func (a *authHTTP) getProfile(w http.ResponseWriter,r *http.Request){
 func (a *authHTTP) putProfile(w http.ResponseWriter,r *http.Request){
  claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
  var input struct{
-  Username string \`json:"username"\`
-  DisplayName string \`json:"display_name"\`
-  Bio string \`json:"bio"\`
-  WebsiteURL string \`json:"website_url"\`
-  ProfileVisibility string \`json:"profile_visibility"\`
-  SearchableByUsername bool \`json:"searchable_by_username"\`
+  Username string `json:"username"`
+  DisplayName string `json:"display_name"`
+  Bio string `json:"bio"`
+  WebsiteURL string `json:"website_url"`
+  ProfileVisibility string `json:"profile_visibility"`
+  SearchableByUsername bool `json:"searchable_by_username"`
  }
  if !decodeStrictJSON(w,r,&input,8<<10){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
  updated,err:=a.profiles.UpdateProfile(r.Context(),claims.Subject,userProfile{Username:input.Username,DisplayName:input.DisplayName,Bio:input.Bio,WebsiteURL:input.WebsiteURL,ProfileVisibility:input.ProfileVisibility,SearchableByUsername:input.SearchableByUsername},time.Now().UTC())
@@ -360,7 +359,7 @@ func isUUIDString(value string) bool {
 }
 func (a *authHTTP) createDirectChat(w http.ResponseWriter,r *http.Request){
  claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
- var input struct{RecipientUserID string \`json:"recipient_user_id"\`}
+ var input struct{RecipientUserID string `json:"recipient_user_id"`}
  if !decodeStrictJSON(w,r,&input,4<<10)||!isUUIDString(input.RecipientUserID){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
  id,err:=a.chats.CreateDirect(r.Context(),claims.Subject,input.RecipientUserID)
  switch{case errors.Is(err,errChatInvalid):a.writeError(w,r,http.StatusBadRequest,"invalid_chat")
@@ -383,7 +382,7 @@ func (a *authHTTP) listChatMessages(w http.ResponseWriter,r *http.Request){
 func (a *authHTTP) sendChatMessage(w http.ResponseWriter,r *http.Request){
  claims,ok:=accessClaimsFromContext(r.Context());if !ok{a.writeError(w,r,http.StatusUnauthorized,"unauthorized");return}
  id:=r.PathValue("id");if !isUUIDString(id){a.writeError(w,r,http.StatusBadRequest,"invalid_chat");return}
- var input struct{ClientMessageID string \`json:"client_message_id"\`;Body string \`json:"body"\`}
+ var input struct{ClientMessageID string `json:"client_message_id"`;Body string `json:"body"`}
  if !decodeStrictJSON(w,r,&input,16<<10){a.writeError(w,r,http.StatusBadRequest,"invalid_request");return}
  msg,err:=a.chats.SendMessage(r.Context(),claims.Subject,id,input.ClientMessageID,input.Body,time.Now().UTC())
  switch{case errors.Is(err,errChatInvalid):a.writeError(w,r,http.StatusBadRequest,"invalid_message")
