@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "lib/**"
+      - "test/**"
       - "pubspec.yaml"
       - "shorebird.yaml"
       - "EFIR_restored_source.zip"
@@ -47,6 +48,8 @@ jobs:
           cp lib/music_catalog.dart project/lib/music_catalog.dart
           cp lib/auth_service.dart project/lib/auth_service.dart
           cp pubspec.yaml project/pubspec.yaml
+          mkdir -p project/test
+          cp test/*.dart project/test/
           cp shorebird.yaml project/shorebird.yaml
           test -f project/lib/main.dart
           test -f project/assets/mountain_cover.jpg
@@ -98,6 +101,7 @@ jobs:
         run: |
           cd "$PROJECT_DIR"
           flutter pub get
+          flutter test --no-pub
           python3 - <<'PY'
           from pathlib import Path
           import re
