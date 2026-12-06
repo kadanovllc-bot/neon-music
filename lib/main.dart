@@ -839,6 +839,7 @@ class ChatsPage extends StatefulWidget {
 
 class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
   Timer? _inboxRefreshTimer;
+  StreamSubscription<Map<String,dynamic>>? _inboxEventSubscription;
   Future<void>? _remoteChatsInFlight;
   bool _flushingPendingMessages=false;
   int filter = 0;
@@ -862,8 +863,21 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     efirPendingNotificationChat.addListener(_consumePendingNotificationChat);
-    _loadChats().then((_)=>_loadRemoteChats()).then((_)=>_consumePendingNotificationChat());
+    _loadChats().then((_)=>_loadRemoteChats()).then((_) {
+      unawaited(_restartInboxEventStream());
+      unawaited(_consumePendingNotificationChat());
+    });
     _startInboxRefresh();
+  }
+
+  Future<void> _restartInboxEventStream() async {
+    await _inboxEventSubscription?.cancel();
+    _inboxEventSubscription=null;
+    if(!mounted||!EfirAuthService.instance.isSignedIn||!EfirAuthService.isConfigured)return;
+    _inboxEventSubscription=EfirAuthService.instance.chatEvents().listen((event){
+      final type=event['type'] as String? ?? '';
+      if(type.startsWith('chat.'))unawaited(_loadRemoteChats(restoreSession:false));
+    },onError:(Object error){debugPrint('Эфир inbox event stream: $error');});
   }
 
   void _startInboxRefresh() {
@@ -880,6 +894,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       unawaited(_loadRemoteChats(restoreSession: false));
       unawaited(_flushPendingRemoteMessages());
+      unawaited(_restartInboxEventStream());
       _startInboxRefresh();
     } else {
       _inboxRefreshTimer?.cancel();
@@ -1045,6 +1060,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _inboxRefreshTimer?.cancel();
+    unawaited(_inboxEventSubscription?.cancel());
     efirPendingNotificationChat.removeListener(_consumePendingNotificationChat);
     searchController.dispose();
     super.dispose();
