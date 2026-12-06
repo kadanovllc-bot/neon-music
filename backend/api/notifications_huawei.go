@@ -18,7 +18,7 @@ import (
 type pushTokenStore interface{PushTokensForUser(context.Context,string)([]string,error)}
 func(s *postgresDeviceStore)PushTokensForUser(ctx context.Context,userID string)([]string,error){
  if s==nil||s.db==nil{return nil,errors.New("device database unavailable")}
- rows,err:=s.db.QueryContext(ctx,\`SELECT push_token FROM user_devices WHERE user_id=$1::uuid AND platform='android' AND push_provider='hms' AND push_token IS NOT NULL AND revoked_at IS NULL ORDER BY last_seen_at DESC LIMIT 20\`,userID)
+ rows,err:=s.db.QueryContext(ctx,`SELECT push_token FROM user_devices WHERE user_id=$1::uuid AND platform='android' AND push_provider='hms' AND push_token IS NOT NULL AND revoked_at IS NULL ORDER BY last_seen_at DESC LIMIT 20`,userID)
  if err!=nil{return nil,err};defer rows.Close()
  tokens:=make([]string,0,4)
  for rows.Next(){var token string;if err:=rows.Scan(&token);err!=nil{return nil,err};if token=strings.TrimSpace(token);token!=""{tokens=append(tokens,token)}}
@@ -51,7 +51,7 @@ func(s *huaweiPushSender)token(ctx context.Context)(string,error){
  res,err:=s.client.Do(req);if err!=nil{return "",err};defer res.Body.Close()
  body,err:=io.ReadAll(io.LimitReader(res.Body,64<<10));if err!=nil{return "",err}
  if res.StatusCode<200||res.StatusCode>=300{return "",fmt.Errorf("Huawei OAuth returned HTTP %d",res.StatusCode)}
- var parsed struct{AccessToken string \`json:"access_token"\`;ExpiresIn int \`json:"expires_in"\`}
+ var parsed struct{AccessToken string `json:"access_token"`;ExpiresIn int `json:"expires_in"`}
  if err:=json.Unmarshal(body,&parsed);err!=nil{return "",err}
  if parsed.AccessToken==""||parsed.ExpiresIn<=0{return "",errors.New("Huawei OAuth response is incomplete")}
  s.accessToken=parsed.AccessToken;s.tokenExpires=time.Now().Add(time.Duration(parsed.ExpiresIn)*time.Second);return s.accessToken,nil
@@ -73,7 +73,7 @@ func(s *huaweiPushSender)Send(ctx context.Context,tokens []string,title,body str
  res,err:=s.client.Do(req);if err!=nil{return err};defer res.Body.Close()
  response,err:=io.ReadAll(io.LimitReader(res.Body,64<<10));if err!=nil{return err}
  if res.StatusCode<200||res.StatusCode>=300{return fmt.Errorf("Huawei Push Kit returned HTTP %d",res.StatusCode)}
- var result struct{Code string \`json:"code"\`;Msg string \`json:"msg"\`}
+ var result struct{Code string `json:"code"`;Msg string `json:"msg"`}
  if err:=json.Unmarshal(response,&result);err!=nil{return err}
  if result.Code!=""&&result.Code!="80000000"{
   if result.Code=="80200001"||result.Code=="80200003"{s.mu.Lock();s.accessToken="";s.tokenExpires=time.Time{};s.mu.Unlock()}
