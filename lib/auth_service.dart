@@ -89,6 +89,7 @@ class EfirAuthService {
  Future<void> register({required String email,required String password,required String username,required String displayName,required String deviceLabel})async{
   final data=await _request('POST','/v1/auth/register',{'email':email,'password':password,'username':username,'display_name':displayName,'device_label':deviceLabel},auth:false);
   await _saveTokens(data);
+  try{await registerCurrentDevice();}catch(_){}
  }
 
  Future<void> registerCurrentDevice({String? pushToken,String? pushProvider})async{
