@@ -207,7 +207,7 @@ func (s *postgresChatStore) ListMessages(ctx context.Context, userID, conversati
 		limit = 50
 	}
 	query := `SELECT m.id::text,m.conversation_id::text,m.sender_id::text,m.body,m.message_kind,COALESCE(m.client_message_id,''),COALESCE(m.reply_to_message_id::text,''),m.created_at::text,COALESCE((SELECT max(r.delivered_at)::text FROM message_receipts r WHERE r.message_id=m.id AND r.user_id<>$2::uuid),''),COALESCE((SELECT max(r.read_at)::text FROM message_receipts r WHERE r.message_id=m.id AND r.user_id<>$2::uuid),'') FROM messages m WHERE m.conversation_id=$1::uuid AND m.deleted_at IS NULL`
-	args := []any{conversationID}
+	args := []any{conversationID, userID}
 	if before != "" {
 		args = append(args, before)
 		query += fmt.Sprintf(" AND m.created_at < $%d::timestamptz", len(args))
