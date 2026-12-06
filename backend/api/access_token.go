@@ -2,9 +2,12 @@ package main
 
 import (
 	"crypto/hmac"
+	"crypto/rand"
+	"crypto/subtle"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -16,6 +19,7 @@ const accessTokenLifetime = 15 * time.Minute
 var (
 	errInvalidAccessToken = errors.New("invalid access token")
 	errAccessTokenSecret  = errors.New("access token secret must contain at least 32 bytes")
+	errInvalidRefreshToken = errors.New("invalid refresh token")
 )
 
 type accessTokenHeader struct {
@@ -112,4 +116,37 @@ func (m *accessTokenManager) sign(value string) []byte {
 	mac := hmac.New(sha256.New, m.secret)
 	_, _ = mac.Write([]byte(value))
 	return mac.Sum(nil)
+}
+
+
+// generateRefreshToken creates an opaque 256-bit bearer secret. Only its
+// SHA-256 digest should be persisted in user_sessions.refresh_token_hash.
+func generateRefreshToken() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", fmt.Errorf("generate refresh token: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+func hashRefreshToken(token string) (string, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil || len(raw) != 32 {
+		return "", errInvalidRefreshToken
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func verifyRefreshToken(token, storedHash string) bool {
+	actual, err := hashRefreshToken(token)
+	if err != nil {
+		return false
+	}
+	expected, err := hex.DecodeString(storedHash)
+	if err != nil || len(expected) != sha256.Size {
+		return false
+	}
+	actualBytes, _ := hex.DecodeString(actual)
+	return subtle.ConstantTimeCompare(actualBytes, expected) == 1
 }
