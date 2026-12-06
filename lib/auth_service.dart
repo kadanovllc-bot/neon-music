@@ -173,7 +173,7 @@ class EfirAuthService {
   if(text.isNotEmpty){try{data=Map<String,dynamic>.from(jsonDecode(text) as Map);}catch(_){throw const EfirAuthException('Сервер вернул некорректный ответ.');}}
   if(response.statusCode==401&&auth&&retry&&_refreshToken!=null&&path!='/v1/auth/refresh'){
    try{
-    final refreshed=await _request('POST','/v1/auth/refresh',{'refresh_token':_refreshToken,'device_label':'Android'},auth:false,retry:false);
+    final refreshed=await _request('POST','/v1/auth/refresh',{'refresh_token':_refreshToken,'device_label':_deviceLabel},auth:false,retry:false);
     await _saveTokens(refreshed);
     return _request(method,path,body,auth:auth,retry:false);
    }on EfirAuthException catch(e){if(e.message=='Сеанс истёк. Войдите снова.'){await _clearTokens();throw const EfirAuthException('Сеанс завершён. Войдите снова.');}rethrow;}
