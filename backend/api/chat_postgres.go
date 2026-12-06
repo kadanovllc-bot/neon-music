@@ -94,7 +94,7 @@ func(s *postgresChatStore)ListChats(ctx context.Context,userID string)([]chatSum
  (SELECT count(*) FROM message_receipts mr JOIN messages um ON um.id=mr.message_id WHERE mr.user_id=$1::uuid AND mr.read_at IS NULL AND um.conversation_id=c.id)
  FROM conversation_members mine JOIN conversations c ON c.id=mine.conversation_id
  LEFT JOIN LATERAL (
-  SELECT u.id AS user_id,u.display_name,p.username FROM conversation_members cm JOIN users u ON u.id=cm.user_id JOIN user_profiles p ON p.user_id=u.id
+  SELECT u.id AS user_id,u.display_name,p.username FROM conversation_members cm JOIN users u ON u.id=cm.user_id LEFT JOIN user_profiles p ON p.user_id=u.id
   WHERE cm.conversation_id=c.id AND cm.user_id<>$1::uuid ORDER BY cm.joined_at LIMIT 1
  ) other ON true
  LEFT JOIN LATERAL (
