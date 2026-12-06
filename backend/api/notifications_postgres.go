@@ -36,8 +36,8 @@ func(s *postgresNotificationStore)ClaimPending(ctx context.Context,workerID stri
   SELECT id FROM notification_outbox
   WHERE status='pending' AND available_at<=$1
   ORDER BY available_at,created_at
-  FOR UPDATE SKIP LOCKED
   LIMIT $2
+  FOR UPDATE SKIP LOCKED
  )
  UPDATE notification_outbox n
  SET status='processing',locked_at=$1,locked_by=$3,
