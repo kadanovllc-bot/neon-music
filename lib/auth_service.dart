@@ -18,6 +18,27 @@ class EfirDeviceSession {
   current:json['current'] as bool? ?? false,
  );
 }
+
+class EfirChatSummary {
+ final String id,type,title,otherUserId,otherDisplayName,otherUsername,lastMessage,lastMessageAt;
+ final int unreadCount;
+ const EfirChatSummary({required this.id,required this.type,required this.title,required this.otherUserId,required this.otherDisplayName,required this.otherUsername,required this.lastMessage,required this.lastMessageAt,required this.unreadCount});
+ factory EfirChatSummary.fromJson(Map<String,dynamic> j)=>EfirChatSummary(
+  id:j['id'] as String? ?? '',type:j['type'] as String? ?? 'direct',title:j['title'] as String? ?? '',
+  otherUserId:j['other_user_id'] as String? ?? '',otherDisplayName:j['other_display_name'] as String? ?? '',
+  otherUsername:j['other_username'] as String? ?? '',lastMessage:j['last_message'] as String? ?? '',
+  lastMessageAt:j['last_message_at'] as String? ?? '',unreadCount:(j['unread_count'] as num?)?.toInt()??0);
+}
+class EfirChatMessage {
+ final String id,conversationId,senderId,body,kind,clientMessageId,createdAt;
+ const EfirChatMessage({required this.id,required this.conversationId,required this.senderId,required this.body,required this.kind,required this.clientMessageId,required this.createdAt});
+ factory EfirChatMessage.fromJson(Map<String,dynamic> j)=>EfirChatMessage(
+  id:j['id'] as String? ?? '',conversationId:j['conversation_id'] as String? ?? '',
+  senderId:j['sender_id'] as String? ?? '',body:j['body'] as String? ?? '',
+  kind:j['kind'] as String? ?? 'text',clientMessageId:j['client_message_id'] as String? ?? '',
+  createdAt:j['created_at'] as String? ?? '');
+}
+
 class EfirAuthService {
  EfirAuthService._();
  static final instance=EfirAuthService._();
@@ -59,6 +80,26 @@ class EfirAuthService {
   final data=await _request('POST','/v1/auth/register',{'email':email,'password':password,'username':username,'display_name':displayName,'device_label':deviceLabel},auth:false);
   await _saveTokens(data);
  }
+
+ Future<String> createDirectChat(String recipient)async{
+  final data=await _request('POST','/v1/chats/direct',{'recipient':recipient});
+  return data['conversation_id'] as String? ?? '';
+ }
+ Future<List<EfirChatSummary>> listChats()async{
+  final data=await _request('GET','/v1/chats',null);
+  return ((data['chats'] as List?)??[]).whereType<Map>().map((e)=>EfirChatSummary.fromJson(Map<String,dynamic>.from(e))).toList();
+ }
+ Future<List<EfirChatMessage>> listMessages(String conversationId,{DateTime? before,int limit=50})async{
+  final query=Uri(queryParameters:{'limit':'$limit',if(before!=null)'before':before.toUtc().toIso8601String()}).query;
+  final data=await _request('GET','/v1/chats/$conversationId/messages?$query',null);
+  return ((data['messages'] as List?)??[]).whereType<Map>().map((e)=>EfirChatMessage.fromJson(Map<String,dynamic>.from(e))).toList().reversed.toList();
+ }
+ Future<EfirChatMessage> sendMessage(String conversationId,String body,String clientMessageId)async{
+  final data=await _request('POST','/v1/chats/$conversationId/messages',{'body':body,'client_message_id':clientMessageId});
+  return EfirChatMessage.fromJson(data);
+ }
+ Future<void> markChatRead(String conversationId)async{await _request('POST','/v1/chats/$conversationId/read',<String,dynamic>{});}
+
  Future<Map<String,dynamic>> getProfile()async=>_request('GET','/v1/me/profile',null);
  Future<Map<String,dynamic>> updateProfile({required String username,required String displayName,required String bio,required String profileVisibility,required bool searchableByUsername})async=>_request('PUT','/v1/me/profile',{'username':username,'display_name':displayName,'bio':bio,'profile_visibility':profileVisibility,'searchable_by_username':searchableByUsername});
  Future<List<EfirDeviceSession>> listSessions()async{
