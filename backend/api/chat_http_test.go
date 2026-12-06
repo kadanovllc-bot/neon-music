@@ -73,7 +73,7 @@ func TestCreateDirectChatHandler(t *testing.T) {
 }
 func TestCreateDirectChatRejectsInvalidUserID(t *testing.T) {
 	a := &authHTTP{chats: &fakeChatStore{}}
-	req := chatRequestContext(httptest.NewRequest(http.MethodPost, "/v1/chats/direct", strings.NewReader(`{"recipient":"bad"}`)))
+	req := chatRequestContext(httptest.NewRequest(http.MethodPost, "/v1/chats/direct", strings.NewReader(`{"recipient":"x"}`)))
 	res := httptest.NewRecorder()
 	a.createDirectChat(res, req)
 	if res.Code != http.StatusBadRequest {
