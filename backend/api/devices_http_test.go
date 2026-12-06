@@ -15,13 +15,13 @@ func(f *fakeDeviceStore)RevokeDevice(context.Context,string,string,time.Time)err
 func TestRegisterDeviceHandler(t *testing.T){
  store:=&fakeDeviceStore{registered:userDevice{ID:"device-1",Platform:"android"}}
  a:=&authHTTP{devices:store}
- req:=profileRequestContext(httptest.NewRequest(http.MethodPost,"/v1/me/devices",strings.NewReader(\`{"platform":"android","device_label":"Huawei Pura 70","app_version":"1.0"}\`)))
+ req:=profileRequestContext(httptest.NewRequest(http.MethodPost,"/v1/me/devices",strings.NewReader(`{"platform":"android","device_label":"Huawei Pura 70","app_version":"1.0"}`)))
  res:=httptest.NewRecorder();a.registerDevice(res,req)
  if res.Code!=http.StatusOK||!strings.Contains(res.Body.String(),"device-1"){t.Fatalf("status=%d body=%s",res.Code,res.Body.String())}
 }
 func TestRegisterDeviceRejectsUnknownFields(t *testing.T){
  a:=&authHTTP{devices:&fakeDeviceStore{}}
- req:=profileRequestContext(httptest.NewRequest(http.MethodPost,"/v1/me/devices",strings.NewReader(\`{"platform":"android","admin":true}\`)))
+ req:=profileRequestContext(httptest.NewRequest(http.MethodPost,"/v1/me/devices",strings.NewReader(`{"platform":"android","admin":true}`)))
  res:=httptest.NewRecorder();a.registerDevice(res,req)
  if res.Code!=http.StatusBadRequest{t.Fatalf("status=%d",res.Code)}
 }
