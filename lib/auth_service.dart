@@ -84,12 +84,21 @@ class EfirAuthService {
  Future<void> login({required String email,required String password,required String deviceLabel})async{
   final data=await _request('POST','/v1/auth/login',{'email':email,'password':password,'device_label':deviceLabel},auth:false);
   await _saveTokens(data);
+  try{await registerCurrentDevice();}catch(_){}
  }
  Future<void> register({required String email,required String password,required String username,required String displayName,required String deviceLabel})async{
   final data=await _request('POST','/v1/auth/register',{'email':email,'password':password,'username':username,'display_name':displayName,'device_label':deviceLabel},auth:false);
   await _saveTokens(data);
  }
 
+ Future<void> registerCurrentDevice({String? pushToken,String? pushProvider})async{
+  await _request('POST','/v1/me/devices',{'platform':'android','device_label':'Android',if(pushToken!=null)'push_token':pushToken,if(pushProvider!=null)'push_provider':pushProvider});
+ }
+ Future<List<Map<String,dynamic>>> listDevices()async{
+  final data=await _request('GET','/v1/me/devices',null);
+  return ((data['devices'] as List?)??[]).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
+ }
+ Future<void> revokeDevice(String id)async{await _request('DELETE','/v1/me/devices/$id',null);}
  Future<String> createDirectChat(String recipient)async{
   final data=await _request('POST','/v1/chats/direct',{'recipient':recipient});
   return data['conversation_id'] as String? ?? '';
