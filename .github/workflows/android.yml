@@ -11,6 +11,16 @@ on:
       - "EFIR_restored_source.zip"
       - "assets/**"
       - ".github/workflows/android.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "test/**"
+      - "pubspec.yaml"
+      - "shorebird.yaml"
+      - "EFIR_restored_source.zip"
+      - "assets/**"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
 
 concurrency:

@@ -266,7 +266,9 @@ class _EfirHomeState extends State<EfirHome>{
   try {final p=await SharedPreferences.getInstance();await p.setInt('efir_current_index',index);await p.setInt('efir_position_ms',position);await p.setBool('efir_was_playing',audio.playing);await p.setBool('efir_shuffle',shuffle);await p.setInt('efir_loop_mode',loop.index);await p.setBool('efir_loop_one',loop==LoopMode.one);await p.setStringList('efir_track_paths',tracks.map((t)=>t.path).toList());await p.setStringList('efir_favorites',favorites.toList());} catch(e){debugPrint('Playback state save: $e');}
  }
  void open(Widget w)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>w));
- void switchTab(int value){Navigator.of(context).pop();setState(()=>tab=value);}
+ Widget _profilePage()=>ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab)));
+ void openProfile()=>open(_profilePage());
+ void switchTab(int value){Navigator.of(context).pop();if(value==4){openProfile();return;}setState(()=>tab=value);}
  Future<void> add() async {
   try {
    final result=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true,withReadStream:true,withData:true);
@@ -357,12 +359,11 @@ class _EfirHomeState extends State<EfirHome>{
   final pages=<Widget>[
    CatalogPage(tracks:tracks,onlineSourceCount:musicCatalog.sources.length,onAdd:add,onPlay:play,onPlayer:player,miniPlayerHidden:!miniPlayerVisible,onShowMiniPlayer:()=>setState(()=>miniPlayerVisible=true),onSearch:()=>open(SearchPage(tracks:tracks,favorites:favorites,recentHistory:recentHistory,onPlay:play,onTabChanged:switchTab))),
    PodcastsPage(onEpisode:()=>open(EpisodePage(onTabChanged:switchTab)),onTabChanged:switchTab),ShortsPage(),ChatsPage(),
-   ProfilePage(trackCount:tracks.length,favoriteCount:favorites.length,onSettings:()=>open(SettingsPage(audio:audio,onTabChanged:switchTab)),onShortsSettings:()=>open(const ShortsSettingsPage()),onStudio:()=>open(const EfirStudioPage()),onPlaylists:()=>open(PlaylistsPage(tracks:tracks,playlists:playlists,onPlay:play,onCreate:createPlaylist,onAddTrack:addToPlaylist,onTabChanged:switchTab))),
   ];
   return Scaffold(body:SafeArea(child:Column(children:[
    Expanded(child:IndexedStack(index:tab,children:pages)),
    if(active!=null&&miniPlayerVisible)MiniPlayer(track:active!,audio:audio,onTap:player,onToggle:toggle,onPrevious:()=>skip(-1),onNext:()=>skip(1),onDismiss:()=>setState(()=>miniPlayerVisible=false)),
-   BottomBar(index:tab,onChange:(v)=>setState(()=>tab=v)),
+   BottomBar(index:tab,onChange:(v)=>setState(()=>tab=v),onProfile:openProfile),
   ])));
  }
 }
@@ -442,9 +443,64 @@ class Section extends StatelessWidget{
  @override Widget build(BuildContext c)=>Padding(padding:EdgeInsets.fromLTRB(19,14,19,7),child:Row(children:[Expanded(child:Text(title,style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w700))),if(right!=null)Text(right!,style:TextStyle(color:muted,fontSize:9))]));
 }
 class BottomBar extends StatelessWidget{
- final int index;final ValueChanged<int> onChange;BottomBar({super.key,required this.index,required this.onChange});
- static const labels=['Музыка','Подкаст','Shorts','Чаты','Профиль'],icons=['music','mic','shorts','chat','user'];
- @override Widget build(BuildContext c)=>Container(height:58.3,decoration:BoxDecoration(color:surface,border:Border(top:BorderSide(color:line,width:.7))),child:Row(children:List.generate(5,(i)=>Expanded(child:InkWell(onTap:()=>onChange(i),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Glyph(icons[i],size:16,color:index==i?teal:muted),SizedBox(height:3),Text(labels[i],style:TextStyle(fontSize:8.5,color:index==i?teal:muted))]))))));
+ final int index;final ValueChanged<int> onChange;final VoidCallback? onProfile;
+ BottomBar({super.key,required this.index,required this.onChange,this.onProfile});
+ static const labels=['Музыка','Подкасты','Shorts','Чат'],icons=['music','mic','shorts','chat'];
+ @override Widget build(BuildContext c){
+  final active=index>=0&&index<4?index:-1;
+  final shadow=BoxShadow(color:Colors.black.withOpacity(.055),blurRadius:18,offset:Offset(0,7));
+  return Padding(
+   padding:EdgeInsets.fromLTRB(14,7,14,9),
+   child:SizedBox(height:64,child:Row(children:[
+    Expanded(child:Container(
+     height:64,
+     decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(36),boxShadow:[shadow],border:Border.all(color:Colors.white.withOpacity(.9),width:1.2)),
+     padding:EdgeInsets.all(5),
+     child:Row(children:List.generate(4,(i){
+      final selected=active==i;
+      return Expanded(
+       flex:selected?17:10,
+       child:Material(
+        color:Colors.transparent,
+        child:InkWell(
+         borderRadius:BorderRadius.circular(32),
+         onTap:()=>onChange(i),
+         child:AnimatedContainer(
+          duration:Duration(milliseconds:180),
+          curve:Curves.easeOut,
+          decoration:BoxDecoration(color:selected?tile:Colors.transparent,borderRadius:BorderRadius.circular(32)),
+          padding:EdgeInsets.symmetric(horizontal:selected?9:2),
+          child:Row(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
+           Glyph(icons[i],size:25,color:selected?ink:muted),
+           if(selected)...[
+            SizedBox(width:7),
+            Flexible(child:Text(labels[i],maxLines:1,overflow:TextOverflow.fade,softWrap:false,style:TextStyle(color:ink,fontSize:13,fontWeight:FontWeight.w600)))
+           ]
+          ]),
+         ),
+        ),
+       ),
+      );
+     })),
+    )),
+    SizedBox(width:14),
+    Material(
+     color:surface,
+     shape:CircleBorder(),
+     child:InkWell(
+      customBorder:CircleBorder(),
+      onTap:onProfile??()=>onChange(4),
+      child:Container(
+       width:64,height:64,
+       decoration:BoxDecoration(shape:BoxShape.circle,boxShadow:[shadow],border:Border.all(color:Colors.white,width:3)),
+       padding:EdgeInsets.all(5),
+       child:ClipOval(child:Container(color:tile,child:Center(child:Glyph('user',size:27,color:muted)))),
+      ),
+     ),
+    ),
+   ])),
+  );
+ }
 }
 class CatalogPage extends StatelessWidget{
  final List<Track> tracks;final int onlineSourceCount;final VoidCallback onAdd,onPlayer,onSearch,onShowMiniPlayer;final ValueChanged<int> onPlay;final bool miniPlayerHidden;
@@ -2010,7 +2066,7 @@ class ProfilePage extends StatelessWidget{
  final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio;
  ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio});
  @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.fromLTRB(18,12,18,24),children:[
-  Center(child:ClipOval(child:Cover('assets/mountain_cover.jpg',size:76,radius:50))),SizedBox(height:8),
+  Center(child:ClipOval(child:Container(width:76,height:76,color:tile,child:Center(child:Glyph('user',size:38,color:muted))))),SizedBox(height:8),
   Center(child:Text('Eugeni Che',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),Center(child:Text('● В сети',style:TextStyle(color:teal,fontSize:9))),
   SizedBox(height:20),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[_stat(trackCount.toString(),'Треков'),_stat(favoriteCount.toString(),'Избранное'),_stat('12','Друзей')]),
   Section('МОЯ БИБЛИОТЕКА'),
