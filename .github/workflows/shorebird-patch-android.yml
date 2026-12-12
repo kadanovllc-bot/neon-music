@@ -2,11 +2,11 @@ name: Shorebird Patch Android — Эфир
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "lib/**"
-      - "EFIR_restored_source.zip"
-    branches: [main]
+    inputs:
+      release_version:
+        description: "Точная версия Android-релиза, установленного у пользователей (формат X.Y.Z+N)"
+        required: true
+        type: string
 
 concurrency:
   group: efir-shorebird-patch-${{ github.ref }}
@@ -123,9 +123,20 @@ jobs:
                   p.write_text(n)
           PY
 
+      - name: Validate target release version
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          set -e
+          if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]; then
+            echo "::error::Укажи точную версию релиза в формате X.Y.Z+N."
+            exit 1
+          fi
+          echo "RELEASE_VERSION=$RELEASE_VERSION" >> "$GITHUB_ENV"
+
       - name: Publish Shorebird patch without reinstalling the app
         run: |
           set -e
           cd "$PROJECT_DIR"
           shorebird --version
-          shorebird patch android --release-version=1.2.4+7 --track=stable
+          shorebird patch android --release-version="$RELEASE_VERSION" --track=stable
