@@ -447,7 +447,7 @@ class BottomBar extends StatelessWidget{
  BottomBar({super.key,required this.index,required this.onChange,this.onProfile});
  static const labels=['Музыка','Подкасты','Shorts','Чат'],icons=['music','mic','shorts','chat'];
  @override Widget build(BuildContext c){
-  final active=index.clamp(0,3);
+  final active=index>=0&&index<4?index:-1;
   final shadow=BoxShadow(color:Colors.black.withOpacity(.055),blurRadius:18,offset:Offset(0,7));
   return Padding(
    padding:EdgeInsets.fromLTRB(14,7,14,9),
@@ -494,7 +494,7 @@ class BottomBar extends StatelessWidget{
        width:64,height:64,
        decoration:BoxDecoration(shape:BoxShape.circle,boxShadow:[shadow],border:Border.all(color:Colors.white,width:3)),
        padding:EdgeInsets.all(5),
-       child:ClipOval(child:Cover('assets/mountain_cover.jpg',size:48,radius:30)),
+       child:ClipOval(child:Container(color:tile,child:Center(child:Glyph('user',size:27,color:muted)))),
       ),
      ),
     ),
@@ -2066,7 +2066,7 @@ class ProfilePage extends StatelessWidget{
  final VoidCallback onSettings,onPlaylists,onShortsSettings,onStudio;
  ProfilePage({super.key,required this.trackCount,required this.favoriteCount,required this.onSettings,required this.onPlaylists,required this.onShortsSettings,required this.onStudio});
  @override Widget build(BuildContext c)=>ListView(padding:EdgeInsets.fromLTRB(18,12,18,24),children:[
-  Center(child:ClipOval(child:Cover('assets/mountain_cover.jpg',size:76,radius:50))),SizedBox(height:8),
+  Center(child:ClipOval(child:Container(width:76,height:76,color:tile,child:Center(child:Glyph('user',size:38,color:muted))))),SizedBox(height:8),
   Center(child:Text('Eugeni Che',style:TextStyle(color:ink,fontSize:14,fontWeight:FontWeight.w700))),Center(child:Text('● В сети',style:TextStyle(color:teal,fontSize:9))),
   SizedBox(height:20),Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[_stat(trackCount.toString(),'Треков'),_stat(favoriteCount.toString(),'Избранное'),_stat('12','Друзей')]),
   Section('МОЯ БИБЛИОТЕКА'),
